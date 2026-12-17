@@ -7,7 +7,7 @@ Functional starter application based on the FA-IQM functional specification.
 Install Git and Docker Engine/Desktop with the Docker Compose v2 plugin. Authenticate Git to the private GitHub repository using your own authorized Git credential/SSH key.
 
 ```bash
-git clone https://github.com/pswarupmishra/faimqs-container.git && cd faimqs-container && docker compose up -d --build --wait
+git clone https://github.com/pswarupmishra/faimqs-container.git && cd faimqs-container && ./deploy.sh
 ```
 
 Open **http://localhost:8080**. The default host bind is localhost only. API health is at `/api/v1/health`, Swagger UI at `/docs`.
@@ -23,7 +23,7 @@ Change the initial password in User Management. The file is only the initial cre
 For subsequent updates:
 
 ```bash
-git pull --ff-only && docker compose up -d --build --wait
+git pull --ff-only && ./deploy.sh
 ```
 
 Stop with `docker compose down`; data remains in the named PostgreSQL volume. Do **not** use `down -v` unless you intentionally want to delete the database and bootstrap volume. Use `docker compose logs -f` for diagnosis.
@@ -34,7 +34,9 @@ Stop with `docker compose down`; data remains in the named PostgreSQL volume. Do
 - No Python or Node installation is needed on the host, but the first build requires access to the image and package registries.
 - Fresh local deployment creates the schema and default SQI rules; it does not import existing quality records or populate demo receipts. Load demo data only in a disposable database using the application's Configuration tools.
 - Copy `.env.example` to `.env` to override the host port, bind address, or bootstrap password. The example DB password is only for local development. Never commit credentials. Changing POSTGRES_PASSWORD after database initialization does not change an existing PostgreSQL role.
-- To use an already provisioned external PostgreSQL server, set DATABASE_URL in the root .env (use a dedicated database; URL-encode password characters). The Compose stack still starts its bundled database, but the backend uses the configured external one. Existing schema upgrades require backup/validation; automatic create_all is not a migration system.
+- In **Configuration → Database Configuration**, administrators can test and save an external PostgreSQL connection. Settings are stored with mode 0600 in `/run/faimqs/database.json` on `bootstrap_data`. Save validates connectivity; `docker compose restart backend` applies the selection. The current server remains active until restart. Database records and users are **not copied** when switching servers. Empty targets receive a fresh schema and initial admin; existing schemas need migration/validation. Use server backups and a separately validated migration for existing data. To recover an unreachable saved target, remove only the selection file with `docker compose run --rm --no-deps backend python -c "from pathlib import Path; Path('/run/faimqs/database.json').unlink(missing_ok=True)"`, then restart the backend. This restores the deployment DATABASE_URL without deleting either database.
+- `./deploy.sh` generates a unique PostgreSQL password in a local mode-0600 `.env` for fresh default deployments. Existing volumes retain their existing credentials.
+- To configure an external server before the first start, set DATABASE_URL in the root .env (use a dedicated database; URL-encode password characters). The Compose stack still starts its bundled database, but the backend uses the configured external one. Existing schema upgrades require backup/validation; automatic create_all is not a migration system.
 - For a shared plant deployment, use a unique database and admin password, restrict network access, put HTTPS in front of the application, validate authorization and migrations, and review the production checklist below.
 
 ## Stack
@@ -164,3 +166,11 @@ The application now includes a **Configuration** workspace with:
 - Overlap prevention for approved specifications in the same material/supplier scope
 
 At incoming receipt creation, FA-IQM resolves the approved specification using the **Receipt / Transaction Date**. The resolved specification ID is stored on the receipt. All sample requirements and laboratory PASS/FAIL evaluation then use that locked specification, preserving the quality rule that applied when the batch was received even if a newer specification becomes effective later.
+
+### Persistent storage and SQLite
+
+`postgres_data` holds PostgreSQL records. `bootstrap_data` holds the initial admin password and saved database connection settings. `docker compose down` preserves both; avoid `down -v` unless intentionally deleting all deployment state. Back up PostgreSQL with `pg_dump` and protect the configuration volume as it contains credentials. Environment overrides are stored outside source control.
+
+The runtime rejects SQLite URLs: there is no SQLite application database in a deployed container. In-memory SQLite is limited to disposable unit tests. The optional legacy SQLite importer reads an existing file without modifying it; keep that source file on persistent host storage (or a mounted volume) and retain its backup.
+
+Docker must be installed and its daemon running. The deployment command builds and starts the three services, waits for health checks, and preserves data on updates. A failed external database selection can prevent startup; use the recovery command above.

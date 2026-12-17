@@ -217,6 +217,9 @@ class Sample(Base):
     parent_sample_id = Column(String, ForeignKey("samples.id"), nullable=True)
     sample_type = Column(String, default="INITIAL")
     sample_status = Column(String, default="CREATED")
+    is_final = Column(Boolean, nullable=False, default=False, server_default="false")
+    finalized_at = Column(DateTime, nullable=True)
+    finalized_by = Column(String, nullable=True)
     sample_datetime = Column(DateTime, default=datetime.utcnow)
     sampling_location = Column(String, default="Ferro Alloy Store")
     sampling_method = Column(String, default="Composite")
@@ -324,13 +327,40 @@ class AttentionRunLog(Base):
     error_text = Column(Text, nullable=True)
 
 
+class WorkflowDefinition(Base):
+    __tablename__='workflow_definition'
+    id=Column(String,primary_key=True,default='global')
+    version=Column(Integer,nullable=False,default=1)
+    nodes_json=Column(Text,nullable=False)
+    edges_json=Column(Text,nullable=False)
+    resampling_enabled=Column(Boolean,nullable=False,default=True)
+    updated_at=Column(DateTime,nullable=False,default=datetime.utcnow)
+    updated_by=Column(String,nullable=False)
+
+class WorkflowDefinitionVersion(Base):
+    __tablename__='workflow_definition_versions'
+    id=Column(String,primary_key=True,default=uid)
+    version=Column(Integer,nullable=False,unique=True)
+    snapshot_json=Column(Text,nullable=False)
+    created_at=Column(DateTime,nullable=False,default=datetime.utcnow)
+    created_by=Column(String,nullable=False)
+
 # Derived eligibility, never a stored flag: check the entire identity chain,
 # including newer receipts outside the date range or current report page.
 _newer_receipt = Receipt.__table__.alias("newer_sampling_receipt")
-Receipt.can_resample = column_property(and_(
+_final_receipt = Receipt.__table__.alias("final_sampling_receipt")
+_sampling_eligible = and_(
+    ~exists(select(Sample.id).join(_final_receipt,Sample.receipt_id==_final_receipt.c.id).where(_final_receipt.c.material_identity==Receipt.material_identity,Sample.is_final.is_(True)).correlate(Receipt.__table__)),
     exists(select(Sample.id).where(Sample.receipt_id == Receipt.id).correlate(Receipt.__table__)),
     ~exists(select(_newer_receipt.c.id).where(
         _newer_receipt.c.material_identity == Receipt.material_identity,
         _newer_receipt.c.resample_sequence > Receipt.resample_sequence,
     ).correlate(Receipt.__table__)),
+)
+Receipt.can_mark_final = column_property(_sampling_eligible)
+Receipt.can_resample = column_property(and_(
+    ~exists(select(WorkflowDefinition.id).where(WorkflowDefinition.id=="global",WorkflowDefinition.resampling_enabled.is_(False))),
+    _sampling_eligible,
+    Receipt.inspection_status.in_(["ACCEPTED","ACCEPTED_WITH_DEVIATION","CONDITIONALLY_ACCEPTED","REJECTED"]),
+    exists(select(Disposition.id).where(Disposition.receipt_id==Receipt.id,Disposition.disposition==Receipt.inspection_status).correlate(Receipt.__table__)),
 ))

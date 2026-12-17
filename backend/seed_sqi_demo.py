@@ -136,6 +136,16 @@ def seed(db,anchor,allow_existing=False,*,_legacy_names=False):
                         rsid=uid();retests.append(dict(id=rsid,sample_no=tag+f'-R{n}' if _legacy_names else f'FA-VJNR-{index:06d}-R{n}',receipt_id=rid,parent_sample_id=sid,sample_type='RETEST',sample_status='RESULTS_APPROVED',sample_datetime=received+timedelta(hours=2+n),sampling_location='SQI DEMO Store',remarks='Synthetic resample; initial result retained'))
                         record(rsid,{el:round(mu+scale*rng.uniform(-.4,.4),6) for el,(mu,scale,_,_) in chem.items()},received+timedelta(hours=3+n))
                 dispos.append(dict(id=uid(),receipt_id=rid,disposition=status,reason_text='Synthetic demo: accepted after retest' if retest else 'Synthetic demo disposition',decided_at=received+timedelta(hours=6)))
+    # Synthetic training fixtures explicitly designate the last sample for released lots.
+    # This is not a backfill of production or existing historical records.
+    released_ids={r['id'] for r in receipts if r.get('release_state')=='RELEASED'}
+    final_by_receipt={}
+    for sample in initial+retests:
+        if sample['receipt_id'] in released_ids:
+            old=final_by_receipt.get(sample['receipt_id'])
+            if not old or sample['sample_datetime']>old['sample_datetime']: final_by_receipt[sample['receipt_id']]=sample
+    for sample in final_by_receipt.values():
+        sample.update(is_final=True,finalized_by='synthetic-demo',finalized_at=sample['sample_datetime'])
     bulk(db,Receipt,receipts);bulk(db,Sample,initial);bulk(db,Sample,retests);bulk(db,TestResult,tests);bulk(db,Disposition,dispos)
     if not _legacy_names:
         normalize_demo_names(db,apply=True)

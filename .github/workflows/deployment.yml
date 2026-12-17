@@ -1,0 +1,39 @@
+name: Validate application and persistent Docker deployment
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt
+      - run: python -m unittest discover -s tests
+        working-directory: backend
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: frontend
+  docker-persistence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./deploy.sh
+      - name: Verify persistent data and configuration across container recreation
+        run: |
+          docker compose exec -T db psql -U faimqs -d faimqs -v ON_ERROR_STOP=1 -c "CREATE TABLE deployment_persistence_check (value integer); INSERT INTO deployment_persistence_check VALUES (42);"
+          docker compose exec -T backend python -c "from app.database_settings import save_settings; save_settings({'mode':'managed'})"
+          docker compose down
+          ./deploy.sh
+          test "$(docker compose exec -T db psql -U faimqs -d faimqs -Atc 'SELECT value FROM deployment_persistence_check')" = 42
+          docker compose exec -T backend python -c "from app.database_settings import read_settings; assert read_settings()['mode']=='managed'"
+          curl --fail http://localhost:8080/api/v1/health
+      - name: Diagnose failed deployment
+        if: failure()
+        run: docker compose ps && docker compose logs --tail=80

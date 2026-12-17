@@ -34,3 +34,7 @@ backend/fa_iqm.zip
 # OS
 .DS_Store
 Thumbs.db
+
+# Local persisted connection settings and screenshots
+backend/.runtime/
+.local-runtime/

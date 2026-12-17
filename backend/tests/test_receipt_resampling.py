@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 from datetime import datetime, timedelta
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -8,7 +9,7 @@ from app.models import (Plant,SmsLocation,StoreLocation,Material,Supplier,Specif
                         QualityAttribute,AttributeGroup,Receipt,Sample,TestResult,ReceiptWorkflowLog)
 from app.schemas import ReceiptCreate,ReceiptOut,SampleCreate,ResultIn,DispositionIn
 from app.main import (create_receipt,receipt_identity_check,resample_form,receipt_detail,submit_receipt,create_sample,
-                      sample_action,save_results,submit_results,approve_results,disposition,receipts,material_quality_register,batch_analysis)
+                      mark_sample_final,sample_action,save_results,submit_results,approve_results,disposition,receipts,material_quality_register,batch_analysis)
 from app.receipt_identity import identity,ensure_receipt_identity_schema
 from app.sqi.data import extract
 
@@ -28,6 +29,65 @@ class ReceiptResamplingTests(unittest.TestCase):
         save_results(sid,[ResultIn(specification_attribute_id=self.sa,numeric_result=value)],db);submit_results(sid,db);approve_results(sid,db)
         disposition(r.id,DispositionIn(disposition='ACCEPTED' if value<=8 else 'REJECTED',reason_text='Test decision'),db)
         return db.get(Sample,sid)
+    def test_final_locks_resampling_and_drives_population(self):
+        r=self.create();sample=self.sample(r,9)
+        request=SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(username='admin',display_name='Administrator')))
+        self.assertEqual([],extract(self.db,[self.v],self.start-timedelta(days=1),self.start+timedelta(days=5),'FINAL',context=False))
+        result=mark_sample_final(sample.id,self.db,request)
+        self.assertTrue(result['is_final']);self.assertEqual('admin',result['finalized_by'])
+        self.db.expire_all()
+        self.assertFalse(self.db.get(Receipt,r.id).can_resample)
+        self.assertFalse(receipt_identity_check(self.fields,self.db)['can_resample'])
+        with self.assertRaises(HTTPException):resample_form(r.id,self.db)
+        with self.assertRaises(HTTPException):self.create(resample_of_id=r.id)
+        with self.assertRaises(HTTPException):create_sample(r.id,SampleCreate(),self.db)
+        rows=extract(self.db,[self.v],self.start-timedelta(days=1),self.start+timedelta(days=5),'FINAL',context=False)
+        self.assertEqual([sample.id],[row.sample_id for row in rows])
+        self.assertEqual('REJECTED',self.db.get(Receipt,r.id).release_state)
+    def test_older_sequence_cannot_be_finalized(self):
+        r=self.create();sample=self.sample(r,9)
+        self.create(resample_of_id=r.id,receipt_datetime=self.start+timedelta(days=2))
+        with self.assertRaises(HTTPException):mark_sample_final(sample.id,self.db,SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(username='admin',display_name='Administrator'))))
+    def test_unapproved_sample_cannot_be_final(self):
+        r=self.create();submit_receipt(r.id,self.db);sample=create_sample(r.id,SampleCreate(),self.db)
+        with self.assertRaises(HTTPException):mark_sample_final(sample['id'],self.db,SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(username='admin',display_name='Administrator'))))
+    def test_resampling_requires_completed_disposition(self):
+        r=self.create();submit_receipt(r.id,self.db);sid=create_sample(r.id,SampleCreate(),self.db)['id']
+        for action in ['collect','send-to-lab','receive-at-lab','start-testing']:
+            sample_action(sid,action,self.db)
+            self.db.expire_all();self.assertFalse(self.db.get(Receipt,r.id).can_resample)
+        save_results(sid,[ResultIn(specification_attribute_id=self.sa,numeric_result=7)],self.db)
+        submit_results(sid,self.db);approve_results(sid,self.db)
+        self.db.expire_all();self.assertFalse(self.db.get(Receipt,r.id).can_resample)
+        self.assertTrue(receipt_detail(r.id,self.db)['can_mark_final'])
+        self.assertFalse(receipt_identity_check(self.fields,self.db)['can_resample'])
+        with self.assertRaises(HTTPException):resample_form(r.id,self.db)
+        with self.assertRaises(HTTPException):self.create(resample_of_id=r.id)
+        disposition(r.id,DispositionIn(disposition='ACCEPTED'),self.db)
+        self.db.expire_all();self.assertTrue(self.db.get(Receipt,r.id).can_resample)
+        self.assertEqual(r.id,resample_form(r.id,self.db)['resample_of_id'])
+        self.create(resample_of_id=r.id,receipt_datetime=self.start+timedelta(days=1))
+    def test_hold_is_not_completed_disposition_for_resampling(self):
+        r=self.create();self.sample(r,7)
+        r.inspection_status='ON_HOLD';r.release_state='BLOCKED';self.db.commit();self.db.expire_all()
+        self.assertFalse(self.db.get(Receipt,r.id).can_resample)
+        with self.assertRaises(HTTPException):self.create(resample_of_id=r.id)
+    def test_overview_filters_match_dashboard_categories_and_search(self):
+        from app.main import dashboard
+        released=self.create();self.sample(released,7)
+        pending=self.create(vehicle_no='KA02AB1234');submit_receipt(pending.id,self.db)
+        counts=dashboard(self.db)
+        self.assertEqual(counts['released'],len(receipts(limit=500,overview='released',db=self.db)))
+        self.assertEqual([pending.id],[row.id for row in receipts(limit=500,overview='pending_sampling',db=self.db)])
+        self.assertEqual([],receipts(limit=500,overview='released',search=pending.receipt_no,db=self.db))
+        with self.assertRaises(HTTPException):receipts(limit=500,overview='invalid',db=self.db)
+    def test_workflow_policy_can_disable_resampling(self):
+        from app.models import WorkflowDefinition
+        r=self.create();self.sample(r,7)
+        self.db.add(WorkflowDefinition(id='global',version=1,nodes_json='[]',edges_json='[]',resampling_enabled=False,updated_by='admin'));self.db.commit();self.db.expire_all()
+        self.assertFalse(self.db.get(Receipt,r.id).can_resample)
+        self.assertTrue(self.db.get(Receipt,r.id).can_mark_final)
+        with self.assertRaises(HTTPException):self.create(resample_of_id=r.id)
     def test_full_workflow_and_populations(self):
         db=self.db; r=self.create(); rid=r.id;key=r.material_identity
         self.assertEqual(r.resample_sequence,0);self.assertEqual(key,identity(self.fields));self.assertFalse(r.has_sample)
@@ -47,10 +107,18 @@ class ReceiptResamplingTests(unittest.TestCase):
         self.assertEqual(db.get(Receipt,rid).inspection_status,'REJECTED');self.assertEqual(db.query(TestResult).filter_by(sample_id=first_id).one().numeric_result,9)
         d=receipt_detail(rrid,db);self.assertEqual(d['resample_source_receipt'],r.receipt_no);self.assertEqual(d['resample_sequence'],1);self.assertTrue(d['has_sample']);self.assertEqual(len(d['workflow_log']),11)
         self.assertTrue(any(x['field']=='Sampling sequence' for x in d['workflow_log'][0]['changes']))
+        audit=d['sample_audit_log']
+        self.assertEqual([0,1,2],[group['sequence'] for group in audit])
+        self.assertEqual([rid,rrid,third.id],[group['receipt_id'] for group in audit])
+        self.assertEqual(second.sample_no,audit[1]['samples'][0]['sample_no'])
+        for group in audit:
+            self.assertEqual(sorted(event['changed_at'] for event in group['events']),[event['changed_at'] for event in group['events']])
+            self.assertTrue(all('username' in event and 'changes' in event for event in group['events']))
+
         self.assertEqual(len(receipts(limit=10,db=db)),3);self.assertEqual(len(material_quality_register(limit=10,db=db)),3)
         args=(db,[self.v],self.start,self.start+timedelta(days=10))
         initial=extract(*args,'FIRST',context=False);final=extract(*args,'FINAL',context=False);retests=extract(*args,'RESAMPLES',context=False);all_rows=extract(*args,'ALL',context=False)
-        self.assertEqual([float(x.value) for x in initial],[9]);self.assertEqual([float(x.value) for x in final],[7]);self.assertEqual([float(x.value) for x in retests],[7]);self.assertEqual(len(all_rows),2);self.assertEqual(len({x.material_identity for x in all_rows}),1)
+        self.assertEqual([float(x.value) for x in initial],[9]);self.assertEqual(list(final),[]);self.assertEqual([float(x.value) for x in retests],[7]);self.assertEqual(len(all_rows),2);self.assertEqual(len({x.material_identity for x in all_rows}),1)
     def test_only_latest_sampling_sequence_can_resample(self):
         db=self.db
         r=self.create(); rid=r.id

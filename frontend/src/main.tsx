@@ -1,7 +1,21 @@
+import PopupBrand from "./PopupBrand";
 import React, { useEffect, useState } from "react";
+import qrcode from "qrcode-generator";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import SupplierQualityIntelligence from "./SupplierQualityIntelligence";
+import SqiDocuments from "./SqiDocuments";
+import AttentionSeverityHelp from "./AttentionSeverityHelp";
+import AttentionDocuments from "./AttentionDocuments";
+import AlertsDashboard from "./AlertsDashboard";
+import LaboratoryWorkbench from "./LaboratoryWorkbench";
+import ReadingControls from "./ReadingControls";
+import TatReport from "./TatReport";
+import DatabaseConfiguration from "./DatabaseConfiguration";
+import WorkflowConfiguration from "./WorkflowConfiguration";
+import "./compact-theme.css";
+import "./analysis-workspace.css";
+import "./clean-headers.css";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 const API_ROOT = API.replace(/\/api\/v1\/?$/, "");
@@ -26,19 +40,23 @@ function DataGrid({
   sortOptions,
   children,
   initialPageSize = 10,
+  initialDirection = "asc",
   exportName = "grid-data",
+  onSearchChange,
 }: {
   rows: any[];
   searchText: (row: any) => string;
   sortOptions: GridSort[];
   children: (pageRows: any[]) => React.ReactNode;
   initialPageSize?: number;
+  initialDirection?: "asc" | "desc";
   exportName?: string;
+  onSearchChange?: (query:string)=>void;
 }) {
   const [query, setQuery] = useState(""),
     [columnFilters, setColumnFilters] = useState<Record<string, string>>({}),
     [sortKey, setSortKey] = useState("0"),
-    [direction, setDirection] = useState("asc"),
+    [direction, setDirection] = useState<string>(initialDirection),
     [pageSize, setPageSize] = useState(initialPageSize),
     [page, setPage] = useState(1);
   const filtered = rows.filter((row) => {
@@ -88,7 +106,7 @@ function DataGrid({
           <input
             value={query}
             placeholder="Filter rows…"
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {setQuery(event.target.value);onSearchChange?.(event.target.value)}}
           />
         </label>
         <label>
@@ -171,6 +189,11 @@ function UserManagement({ notify }: any) {
 }
 
 function App() {
+  const [reportSection,setReportSection]=useState("sample");
+  const [overviewFilter,setOverviewFilter]=useState("total");
+  const overviewCategories:Record<string,string>={"Total Receipts":"total","Pending Sampling":"pending_sampling","Lab Pending":"lab_pending","Quality Review":"under_review","On Hold":"on_hold","Released":"released","Rejected":"rejected"};
+  const [attentionSection, setAttentionSection] = useState<"documents" | "workbook">("workbook");
+  const [sqiSection, setSqiSection] = useState<"documents" | "workbook">("workbook");
   const [authUser,setAuthUser]=useState<any>(null),[authChecking,setAuthChecking]=useState(true),
     [tab, setTab] = useState("dashboard"),
     [dash, setDash] = useState<AnyObj>({}),
@@ -234,7 +257,7 @@ const r = await apiFetch(API + path);
   };
   useEffect(()=>{const token=localStorage.getItem("faiqm_token");if(!token){setAuthChecking(false);return;}apiFetch(API+"/auth/me").then(async response=>{if(!response.ok)throw new Error();setAuthUser(await response.json());}).catch(()=>localStorage.removeItem("faiqm_token")).finally(()=>setAuthChecking(false));},[]);
   useEffect(()=>{if(authUser)load();},[authUser?.id]);
-  useEffect(()=>{if(authUser&&!authUser.pages?.includes(tab)&&!(tab==="detail"&&authUser.pages?.includes("receipts")))setTab(authUser.pages?.[0]||"")},[authUser,tab]);
+  useEffect(()=>{if(authUser&&!authUser.pages?.includes(tab)&&!(tab==="detail"&&authUser.pages?.includes("receipts"))&&!(tab==="alerts"&&authUser.pages?.includes("dashboard")))setTab(authUser.pages?.[0]||"")},[authUser,tab]);
   const logout=async()=>{await apiFetch(API+"/auth/logout",{method:"POST"}).catch(()=>null);localStorage.removeItem("faiqm_token");setAuthUser(null);setTab("dashboard")};
   const createReceipt = async (e: any) => {
     e.preventDefault();
@@ -284,7 +307,7 @@ const r = await apiFetch(API + url, {
   const openTests = async (s: any) =>
     setTests(await get("/samples/" + s.id + "/required-tests"));
   const saveTests = async (sid: string) => {
-    await act(
+    const saved=await act(
       "/samples/" + sid + "/results",
       "PUT",
       tests.map((t) => ({
@@ -296,13 +319,17 @@ const r = await apiFetch(API + url, {
         text_result: t.data_type !== "NUMERIC" ? t.result || null : null,
       })),
     );
+    if(saved===null)return null;
     await openTests({ id: sid });
+    return saved;
   };
   if(authChecking)return <div className="authLoading">Loading secure workspace…</div>;
   if(!authUser)return <LoginPage onLogin={setAuthUser}/>;
   const allowedPages:string[]=authUser.pages||[];
   const title =
-    tab === "dashboard"
+    tab === "alerts"
+      ? "Alerts Dashboard"
+      : tab === "dashboard"
       ? "Quality Control Center"
       : tab === "new"
         ? "Incoming Material Receipt"
@@ -317,7 +344,7 @@ const r = await apiFetch(API + url, {
               : tab === "analysis"
                 ? "Batch & Quality Analysis"
               : tab === "report"
-                ? "Material Quality Register"
+                ? (reportSection==="tat"?"TAT Report":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
                 : tab === "users"
                   ? "User Management"
                 : tab === "docs"
@@ -337,6 +364,7 @@ const r = await apiFetch(API + url, {
         </div>
         {[
           ["dashboard", "Dashboard"],
+          ["alerts", "Alerts Dashboard"],
           ["receipts", "Receipts"],
           ["analysis", "Analysis"],
           ["sqi", "Supplier Quality Intelligence"],
@@ -345,14 +373,19 @@ const r = await apiFetch(API + url, {
           ["config", "Configuration"],
           ["docs", "Documentation"],
           ["users", "User Management"],
-        ].filter(([k])=>allowedPages.includes(k) || (k === "receipts" && allowedPages.includes("new"))).map(([k, l]) => (
-          <button
-            key={k}
+        ].filter(([k])=>allowedPages.includes(k) || (k === "alerts" && allowedPages.includes("dashboard")) || (k === "receipts" && allowedPages.includes("new"))).map(([k, l]) => (
+          <React.Fragment key={k}><button
             className={tab === k || (k === "receipts" && (tab === "new" || tab === "detail")) ? "active" : ""}
             onClick={() => setTab(k === "receipts" && !allowedPages.includes("receipts") ? "new" : k)}
           >
             {l}
-          </button>
+          </button>{k === "sqi" && tab === "sqi" && <nav className="sqiSidebarSubmenu" aria-label="Supplier Quality Intelligence submenu">
+            <button type="button" className={sqiSection === "documents" ? "active" : ""} aria-current={sqiSection === "documents" ? "page" : undefined} onClick={() => { setSqiSection("documents"); window.scrollTo(0, 0); }}>Documents</button>
+            <button type="button" className={sqiSection === "workbook" ? "active" : ""} aria-current={sqiSection === "workbook" ? "page" : undefined} onClick={() => { setSqiSection("workbook"); window.scrollTo(0, 0); }}>Workbook</button>
+          </nav>}{k === "attention" && tab === "attention" && <nav className="sqiSidebarSubmenu" aria-label="Attention Engine submenu">
+            <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}>Documents</button>
+            <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}>Workbook</button>
+          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["tat","TAT Report"],["supplier","Supplier Performance"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0)}}>{label}</button>)}</nav>}</React.Fragment>
         ))}
         <div className="asideFoot">
           FERRO ALLOY STORE
@@ -366,7 +399,7 @@ const r = await apiFetch(API + url, {
             <h1>{title}</h1>
             <p>Ferro Alloy Store · Laboratory · Quality</p>
           </div>
-          <div className="userMenu"><span><b>{authUser.display_name}</b><small>{authUser.group_name}</small></span><button onClick={logout}>Sign Out</button></div>
+          <div className="userMenu"><div className="userIdentity"><b>{authUser.display_name}</b><small>{authUser.group_name}</small><ReadingControls key={authUser.id||authUser.username} userId={authUser.id||authUser.username}/></div><button onClick={logout}>Sign Out</button></div>
         </header>
         {msg && (
           <div className="message" onClick={() => setMsg("")}>
@@ -385,12 +418,13 @@ const r = await apiFetch(API + url, {
                 ["Released", dash.released],
                 ["Rejected", dash.rejected],
               ].map(([a, b]) => (
-                <BatchInfoTile key={String(a)} label={String(a)} value={b ?? 0} icon={overviewIcons[String(a)] || "chart"}/>
+                <button type="button" key={String(a)} className={`overviewFilterCard ${overviewFilter===overviewCategories[String(a)]?'selected':''}`} aria-pressed={overviewFilter===overviewCategories[String(a)]} aria-controls="overview-receipt-grid" aria-label={`Filter batches: ${a}`} onClick={()=>setOverviewFilter(overviewCategories[String(a)])}><BatchInfoTile label={String(a)} value={b ?? 0} icon={overviewIcons[String(a)] || "chart"}/></button>
               ))}
             </div></section>
             <section className="panel design4Section">
-              <ReportHeading icon="list">Recent Incoming Batches</ReportHeading>
-              <ReceiptTable rows={receipts.slice(0, 8)} open={openReceipt} resample={allowedPages.includes("new")?beginResampling:undefined} />
+              <ReportHeading icon="list">Incoming Batches · {Object.keys(overviewCategories).find(label=>overviewCategories[label]===overviewFilter)}</ReportHeading>
+              <p className="muted">Latest 500 matching receipts. Search to find other receipts in this category.</p>
+              <div id="overview-receipt-grid"><ReceiptTable overview={overviewFilter} rows={receipts} remoteSearch={apiFetch} open={openReceipt} resample={allowedPages.includes("new")?beginResampling:undefined} /></div>
             </section>
           </>
         )}
@@ -597,13 +631,20 @@ const r = await apiFetch(API + url, {
           />
         )}
         {tab === "config" && <ConfigPage notify={setMsg} refreshApp={load} />}{" "}
-        {tab === "attention" && <AttentionPage notify={setMsg} resample={allowedPages.includes("new")?beginResampling:undefined} />}
-        {tab === "sqi" && <SupplierQualityIntelligence api={API} fetcher={apiFetch} />}
+        {tab === "alerts" && <AlertsDashboard suppliers={suppliers} materials={materials} api={API} fetcher={apiFetch} canManage={allowedPages.includes("config")}/>}
+        {tab === "attention" && <>
+          {attentionSection === "documents" && <AttentionDocuments openWorkbook={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}/>}
+          <div hidden={attentionSection !== "workbook"}><AttentionPage notify={setMsg} resample={allowedPages.includes("new")?beginResampling:undefined}/></div>
+        </>}
+        {tab === "sqi" && <>
+          {sqiSection === "documents" && <SqiDocuments openWorkbook={() => { setSqiSection("workbook"); window.scrollTo(0, 0); }}/>}
+          <div hidden={sqiSection !== "workbook"}><SupplierQualityIntelligence api={API} fetcher={apiFetch} /></div>
+        </>}
         {tab === "analysis" && (
           <AnalysisPage resample={allowedPages.includes("new")?beginResampling:undefined} materials={materials} suppliers={suppliers} notify={setMsg} />
         )}
         {tab === "report" && (
-          <ReportPage resample={allowedPages.includes("new")?beginResampling:undefined} openReceipt={openReceipt} materials={materials} suppliers={suppliers} />
+          <ReportPage section={reportSection} resample={allowedPages.includes("new")?beginResampling:undefined} openReceipt={openReceipt} materials={materials} suppliers={suppliers} />
         )}
         {tab === "docs" && <DocumentationPage />}
         {tab === "users" && <UserManagement notify={setMsg} />}
@@ -1365,6 +1406,50 @@ function WesternElectricPanel({ series }: any) {
   </>;
 }
 
+function AnalysisObservationTable({ series, selectedReference }: any) {
+  return <DataGrid rows={series.points || []}
+    initialDirection="desc"
+    searchText={(point) => `${point.reference_id} ${point.supplier_batch_no} ${point.internal_batch_no} ${point.specification_version} ${point.status} ${point.value}`}
+    sortOptions={[["Result date", (point) => point.date], ["Reference", (point) => point.reference_id], ["Actual value", (point) => Number(point.value)], ["Status", (point) => point.status]]}
+    exportName={`attribute-observations-${series.code}`}>
+    {(rows) => <div className="tablewrap analysisObservationTable"><table>
+      <caption>{series.code} · {series.name} observations ({series.uom || "No UOM"})</caption>
+      <thead><tr><th>Reference</th><th>Result date</th><th>Sampling sequence</th><th>Supplier batch</th><th>Internal batch</th><th>Specification</th><th>LSL</th><th>Aim</th><th>USL</th><th>Actual</th><th>Status</th><th>Source results</th></tr></thead>
+      <tbody>{rows.map((point: any, index: number) => <tr key={index} className={point.reference_id === selectedReference ? "selectedObservation" : ""}>
+        <td><b>{point.reference_id}</b>{point.reference_id === selectedReference && <small className="selectedObservationLabel">Selected reference</small>}</td>
+        <td>{point.date ? new Date(point.date).toLocaleString() : "—"}</td>
+        <td>{point.resample_sequence ?? 0}{Number(point.resample_sequence) > 0 ? " · Resample" : " · Initial"}</td>
+        <td>{point.supplier_batch_no || "—"}</td><td>{point.internal_batch_no || "—"}</td><td>{point.specification_version || "—"}</td>
+        <td>{point.lsl ?? "—"}</td><td>{point.aim ?? "—"}</td><td>{point.usl ?? "—"}</td><td><b>{point.value ?? "—"}</b></td>
+        <td><Badge>{point.status || "PENDING"}</Badge></td><td>{point.source_count ?? 1}</td>
+      </tr>)}</tbody>
+    </table>{!rows.length && <div className="empty">No observations match the selected grid filter.</div>}</div>}
+  </DataGrid>;
+}
+
+function BatchAnalysisWorkspace({batch,series,loading,consolidation,referenceFields,close,refresh}:any){
+  const dialog=React.useRef<HTMLDialogElement>(null),body=React.useRef<HTMLDivElement>(null);
+  const [tab,setTab]=useState("overview"),[attribute,setAttribute]=useState(""),[view,setView]=useState("CHART"),[control,setControl]=useState(true);
+  useEffect(()=>{dialog.current?.showModal()},[]);
+  useEffect(()=>{body.current?.scrollTo({top:0})},[tab,attribute]);
+  const current=series.find((row:any)=>row.attribute_id===attribute)||series[0];
+  const fmt=(n:any)=>n==null?"—":Number(n).toLocaleString(undefined,{maximumFractionDigits:5});
+  const signals=series.reduce((n:number,row:any)=>n+westernElectricViolations(row).length,0);
+  return <dialog ref={dialog} className="batchAnalysisWorkspace" aria-labelledby="batch-analysis-title" onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+    <header className="bawHeader"><div><PopupBrand/><span className="bawOverline">BATCH INTELLIGENCE / ANALYSIS WORKSPACE</span><h2 id="batch-analysis-title">{batch.reference_id}</h2><p>{batch.supplier_name}<span> / </span>{batch.material_name}</p></div><div className="bawHeaderActions"><span className="bawStatus">{batch.status?.replace(/_/g," ")}</span><button type="button" aria-label="Close batch analysis" onClick={close}>×</button></div></header>
+    <nav className="bawTabs" role="tablist" aria-label="Batch analysis sections">{[["overview","SPC / SQC overview"],["technical","Technical analysis"],["statistics","Statistical analysis"]].map(([id,label])=><button type="button" key={id} id={`baw-tab-${id}`} role="tab" aria-selected={tab===id} aria-controls="baw-panel" onClick={()=>setTab(id)}>{label}</button>)}</nav>
+    <div ref={body} className="bawBody" id="baw-panel" role="tabpanel" aria-labelledby={`baw-tab-${tab}`}>
+    <div className="bawContext"><span><b>{series.length}</b> numerical attributes</span><span><b>{batch.receipt_count}</b> matching receipts</span><span>Consolidation <b>{consolidation}</b></span><span className="bawContextEnd">{signals} Western Electric signals</span><button type="button" disabled={loading} onClick={refresh}>Refresh results</button></div>
+    {loading?<div className="empty" role="status">Loading numerical analysis…</div>:!current?<div className="empty">No numerical test results are available for this population.</div>:<>
+    <div className="bawToolbar"><label>Numerical attribute<select value={current.attribute_id} onChange={e=>setAttribute(e.target.value)}>{series.map((row:any)=><option key={row.attribute_id} value={row.attribute_id}>{row.code} · {row.name}</option>)}</select></label><span>{current.stats.count} consolidated observations · {current.uom||"No unit"}</span>{tab==="overview"&&<div className="bawViewSwitch"><button aria-pressed={control} onClick={()=>setControl(true)}>SPC / SQC</button><button aria-pressed={!control} onClick={()=>setControl(false)}>Trend</button></div>}</div>
+    {tab==="overview"&&<><div className="bawMetrics">{[["Mean",fmt(current.stats.mean)],["Population sigma",fmt(current.stats.sigma)],["LCL / UCL",`${fmt(current.stats.lcl)} / ${fmt(current.stats.ucl)}`],["Cpk",fmt(current.stats.cpk)]].map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div><section className="bawChart"><div className="bawSectionTitle"><h3>{current.name}</h3><span>Chronological observations · selected reference highlighted</span></div><AnalysisTrendChart series={current} selectedReference={batch.reference_id} spc={control}/></section><p className="bawNote">Control limits describe the displayed population. Specification limits describe material requirements. These charts support investigation and do not change material disposition.</p></>}
+    {tab==="technical"&&<><section className="bawTechnicalContext"><h3>Population & traceability</h3><dl><div><dt>Reference identity</dt><dd>{referenceFields.map((field:string)=>ANALYSIS_REFERENCE_OPTIONS.find((row)=>row[0]===field)?.[1]).join(" + ")}</dd></div><div><dt>Consolidation policy</dt><dd>{consolidation=== "MEAN"?"Mean result per reference":consolidation==="LATEST"?"Latest result per reference":"All results per reference"}</dd></div><div><dt>Scope</dt><dd>Matching supplier and material population returned by the current analysis filters.</dd></div></dl></section><div className="bawSectionTitle"><h3>Observation evidence</h3><div className="bawViewSwitch"><button aria-pressed={view==="CHART"} onClick={()=>setView("CHART")}>Chart</button><button aria-pressed={view==="TABLE"} onClick={()=>setView("TABLE")}>Table</button></div></div>{view==="TABLE"?<AnalysisObservationTable series={current} selectedReference={batch.reference_id}/>:<AnalysisTrendChart series={current} selectedReference={batch.reference_id} spc={false}/>}</>}
+    {tab==="statistics"&&<><section className="bawStatSummary"><h3>Statistical summary</h3><div className="tablewrap"><table><thead><tr><th>Attribute</th><th>n</th><th>Mean</th><th>Sigma</th><th>Minimum</th><th>Maximum</th><th>LCL</th><th>UCL</th><th>Cpk</th></tr></thead><tbody>{series.map((row:any)=><tr key={row.attribute_id}><td>{row.code} · {row.name}</td>{[row.stats.count,row.stats.mean,row.stats.sigma,row.stats.minimum,row.stats.maximum,row.stats.lcl,row.stats.ucl,row.stats.cpk].map((n:any,i:number)=><td key={i}>{fmt(n)}</td>)}</tr>)}</tbody></table></div></section><details className="bawCalculation"><summary>Calculation method & interpretation</summary><p>Mean μ = Σx / n. Population sigma σ = √[Σ(x − μ)² / n]. Control limits = μ ± 3σ. Cpk is the minimum available specification distance divided by 3σ, using the latest observation’s specification limits. Cpk is unavailable when sigma is zero or specification limits are absent.</p><p>Statistics use the displayed consolidated population; these are descriptive estimates rather than an approved independent historical baseline. Rule counts include every detected window and can overlap.</p></details><WesternElectricPanel series={[current]}/></>}
+    </>}
+    </div><footer className="bawFooter"><span>Read-only analysis · original test results preserved</span><button type="button" onClick={close}>Close workspace</button></footer>
+  </dialog>;
+}
+
 function AnalysisPage({ materials, suppliers, notify, resample }: any) {
   const [referenceFields, setReferenceFields] = useState(["supplier_batch_no"]),
     [consolidation, setConsolidation] = useState("ALL"),
@@ -1375,7 +1460,6 @@ function AnalysisPage({ materials, suppliers, notify, resample }: any) {
     [detailSeries, setDetailSeries] = useState<any[]>([]),
     [detailLoading, setDetailLoading] = useState(false),
     [analysisMode, setAnalysisMode] = useState("TREND"),
-    [spcTab, setSpcTab] = useState("CHARTS"),
     [contextMenu, setContextMenu] = useState<any>(null);
   const loadAnalysis = async () => {
     setLoading(true);
@@ -1404,10 +1488,9 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
   useEffect(() => {
     loadAnalysis();
   }, [referenceFields.join("|"), consolidation]);
-  const openAnalysis = async (batch: any, mode: string) => {
+  const openAnalysis = async (batch: any, mode: string, refresh = false) => {
     setSelectedBatch(batch);
     setAnalysisMode(mode);
-    setSpcTab("CHARTS");
     setContextMenu(null);
     setDetailSeries([]);
     setDetailLoading(true);
@@ -1432,7 +1515,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
   return (
     <>
       <section className="panel analysisHeader">
-        <div className="panelTitle">
+        <div className="panelTitle analysisSectionHeader">
           <div>
             <ReportHeading icon="layers">Reference Identity & Consolidation</ReportHeading>
             <p className="muted">Choose the receipt fields that identify a supplier batch before searching.</p>
@@ -1471,7 +1554,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
         </div>
       </section>
       <section className="panel">
-        <div className="panelTitle">
+        <div className="panelTitle analysisSectionHeader">
           <div>
             <ReportHeading icon="filter">Find a Batch</ReportHeading>
             <p className="muted">Search using supplier and receipt attributes. Click for trends; right-click for SPC/SQC.</p>
@@ -1486,7 +1569,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
         </div>
       </section>
       <section className="panel">
-        <div className="panelTitle"><div><ReportHeading icon="list">Matching Batch References</ReportHeading><p className="muted">Grouped by {referenceFields.map((field) => ANALYSIS_REFERENCE_OPTIONS.find((item) => item[0] === field)?.[1]).join(" + ")} · {consolidation}</p></div></div>
+        <div className="panelTitle analysisSectionHeader"><div><ReportHeading icon="list">Matching Batch References</ReportHeading><p className="muted">Grouped by {referenceFields.map((field) => ANALYSIS_REFERENCE_OPTIONS.find((item) => item[0] === field)?.[1]).join(" + ")} · {consolidation}</p></div></div>
         {data.truncated && <div className="groupNotice">Showing references from the latest {data.loaded_receipts.toLocaleString()} of {data.total_receipts.toLocaleString()} matching receipts. Use supplier, material, or receipt-attribute filters to narrow the analysis.</div>}
         <DataGrid rows={data.batches} searchText={(batch) => `${batch.reference_id} ${batch.latest_receipt_no} ${batch.supplier_code} ${batch.supplier_name} ${batch.material_code} ${batch.material_name} ${batch.status}`} sortOptions={[["Receipt date", (batch) => batch.receipt_datetime], ["Reference ID", (batch) => batch.reference_id], ["Supplier", (batch) => batch.supplier_name], ["Material", (batch) => batch.material_name], ["Receipt matches", (batch) => batch.receipt_count]]} initialPageSize={25}>
         {(gridRows) =>
@@ -1505,23 +1588,8 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
         </DataGrid>
       </section>
       {contextMenu && <div className="analysisContextMenu" style={{ left: contextMenu.x, top: contextMenu.y }}><button type="button" onClick={() => openAnalysis(contextMenu.batch, "SPC")}>Open SPC / SQC Analysis</button><button type="button" onClick={() => setContextMenu(null)}>Cancel</button></div>}
-      {selectedBatch && (
-        <div className="modalBackdrop" onClick={() => setSelectedBatch(null)}>
-          <div className="analysisModal" onClick={(event) => event.stopPropagation()}>
-            <div className="panelTitle"><div><span className="eyebrow">{analysisMode === "SPC" ? "SPC / SQC ANALYSIS" : "NUMERICAL ATTRIBUTE TRENDS"}</span><ReportHeading icon="chart">{selectedBatch.reference_id}</ReportHeading><p className="muted">{selectedBatch.supplier_name} · {selectedBatch.material_name} · {consolidation}</p></div><button type="button" onClick={() => setSelectedBatch(null)}>×</button></div>
-            <ReportTiles><BatchInfoTile label="Reference" value={selectedBatch.reference_id} icon="tag"/><BatchInfoTile label="Supplier" value={selectedBatch.supplier_name} icon="factory"/><BatchInfoTile label="Material" value={selectedBatch.material_name} icon="layers"/><BatchInfoTile label="Consolidation" value={consolidation} icon="clipboard"/></ReportTiles>
-            {detailLoading && <div className="empty">Loading numerical analysis…</div>}
-            {!detailLoading && !detailSeries.length && <div className="empty">No numerical test results are available for the matching batches.</div>}
-            {analysisMode === "SPC" && !detailLoading && !!detailSeries.length && <div className="configTabs analysisTabs"><button className={spcTab === "CHARTS" ? "active" : ""} onClick={() => setSpcTab("CHARTS")}>SPC / SQC Charts</button><button className={spcTab === "WESTERN_ELECTRIC" ? "active" : ""} onClick={() => setSpcTab("WESTERN_ELECTRIC")}>Western Electric Rules</button></div>}
-            {analysisMode === "SPC" && spcTab === "WESTERN_ELECTRIC" && !detailLoading ? <WesternElectricPanel series={detailSeries} /> : <div className="analysisCharts">{detailSeries.map((series: any) => (
-              <section className="analysisChartCard" key={series.attribute_id}>
-                <div className="analysisChartTitle"><div><ReportHeading icon="chart" level={3}>{series.code} · {series.name}</ReportHeading><small>{series.stats.count} consolidated observation{series.stats.count === 1 ? "" : "s"} · {series.uom || "No UOM"}</small></div>{analysisMode === "SPC" && <SpcMetricTiles stats={series.stats}/>}</div>
-                <AnalysisTrendChart series={series} selectedReference={selectedBatch.reference_id} spc={analysisMode === "SPC"} />
-              </section>
-            ))}</div>}
-          </div>
-        </div>
-      )}
+      {selectedBatch && <BatchAnalysisWorkspace batch={selectedBatch} series={detailSeries} loading={detailLoading} consolidation={consolidation} referenceFields={referenceFields} close={()=>setSelectedBatch(null)} refresh={()=>openAnalysis(selectedBatch,analysisMode,true)}/>}
+
     </>
   );
 }
@@ -1556,7 +1624,7 @@ function SamplingOutcomeMatrix({group}: {group:SamplingMatrixGroup}) {
 function SupplierSamplingMatrixDialog({rows,initialSupplier,loading,error,close}: {rows:SamplingMatrixGroup[];initialSupplier:string;loading:boolean;error:string;close:()=>void}) {
   const [expanded,setExpanded]=useState<string[]>([]);
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==="Escape")close()};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key)},[close]);
-  return <div className="modalBackdrop" onClick={close}><section role="dialog" aria-modal="true" aria-label="Supplier sampling comparison" className="analysisModal samplingMatrixModal" onClick={event=>event.stopPropagation()}><div className="panelTitle"><div><ReportHeading icon="factory">Supplier Sampling Comparison</ReportHeading><p className="muted">Initial sampling (sequence 0) vs latest sampling (highest sequence)</p></div><button type="button" onClick={close} aria-label="Close sampling comparison">×</button></div><p className="muted samplingMatrixNote">Each cell is a percentage of distinct Material IDs in its card. Date filters select initial receipts; latest sequence is taken across all dates. No resampling = initial and latest are identical. In-process records remain in the denominator. Outcomes are receipt-level decisions, not individual laboratory results.</p>{loading?<div className="empty">Loading sampling comparison…</div>:error?<div className="message">{error}</div>:!rows.length?<div className="empty">No initial receipts match these filters.</div>:rows.filter(r=>!initialSupplier||r.id===initialSupplier).map(row=><section key={row.id} className="samplingSupplierCard"><button type="button" className="samplingSupplierHeader" aria-expanded={expanded.includes(row.id)} onClick={()=>setExpanded(old=>old.includes(row.id)?old.filter(id=>id!==row.id):[...old,row.id])}><BatchIcon name="factory"/><span><b>{row.code} · {row.name}</b><small>{expanded.includes(row.id)?"Hide":"Show"} material-level matrices</small></span><span aria-hidden="true">{expanded.includes(row.id)?"−":"+"}</span></button><SamplingOutcomeMatrix group={row}/>{expanded.includes(row.id)&&<div className="samplingMaterialCards">{(row.materials||[]).map(material=><section className="samplingMaterialCard" key={material.id}><ReportHeading icon="layers">{material.code} · {material.name}</ReportHeading><SamplingOutcomeMatrix group={material}/></section>)}</div>}</section>)}</section></div>;
+  return <div className="modalBackdrop" onClick={close}><section role="dialog" aria-modal="true" aria-label="Supplier sampling comparison" className="analysisModal samplingMatrixModal" onClick={event=>event.stopPropagation()}><div className="panelTitle"><div><PopupBrand/><ReportHeading icon="factory">Supplier Sampling Comparison</ReportHeading><p className="muted">Initial sampling (sequence 0) vs latest sampling (highest sequence)</p></div><button type="button" onClick={close} aria-label="Close sampling comparison">×</button></div><p className="muted samplingMatrixNote">Each cell is a percentage of distinct Material IDs in its card. Date filters select initial receipts; latest sequence is taken across all dates. No resampling = initial and latest are identical. In-process records remain in the denominator. Outcomes are receipt-level decisions, not individual laboratory results.</p>{loading?<div className="empty">Loading sampling comparison…</div>:error?<div className="message">{error}</div>:!rows.length?<div className="empty">No initial receipts match these filters.</div>:rows.filter(r=>!initialSupplier||r.id===initialSupplier).map(row=><section key={row.id} className="samplingSupplierCard"><button type="button" className="samplingSupplierHeader" aria-expanded={expanded.includes(row.id)} onClick={()=>setExpanded(old=>old.includes(row.id)?old.filter(id=>id!==row.id):[...old,row.id])}><BatchIcon name="factory"/><span><b>{row.code} · {row.name}</b><small>{expanded.includes(row.id)?"Hide":"Show"} material-level matrices</small></span><span aria-hidden="true">{expanded.includes(row.id)?"−":"+"}</span></button><SamplingOutcomeMatrix group={row}/>{expanded.includes(row.id)&&<div className="samplingMaterialCards">{(row.materials||[]).map(material=><section className="samplingMaterialCard" key={material.id}><ReportHeading icon="layers">{material.code} · {material.name}</ReportHeading><SamplingOutcomeMatrix group={material}/></section>)}</div>}</section>)}</section></div>;
 }
 
 function SupplierPerformanceReport({ materials, suppliers }: any) {
@@ -1587,11 +1655,13 @@ function SupplierPerformanceReport({ materials, suppliers }: any) {
       {(gridRows)=><div className="tablewrap"><table><thead><tr><th>Attribute</th><th>Quality State</th><th>Affected Receipts</th><th>Failed Results</th><th>Share of Outcome</th></tr></thead><tbody>{gridRows.map((row:any)=><tr key={`${row.attribute_id}-${row.quality_state}`} onContextMenu={event=>{event.preventDefault();openAttributeTrend(row)}} title="Right-click for SPC / SQC trend"><td><b>{row.attribute_code}</b><br/><small>{row.attribute_name}</small></td><td><Badge>{row.quality_state}</Badge></td><td>{row.receipt_count}</td><td>{row.failed_result_count}</td><td>{(summary[drillState]||0)?((row.receipt_count/summary[drillState])*100).toFixed(1):"0.0"}%</td></tr>)}</tbody></table>{!gridRows.length&&<div className="empty">No failed attributes contributed to this outcome in the selected period.</div>}</div>}
       </DataGrid>
     </section>
-    {trendAttribute&&<div className="modalBackdrop" onClick={()=>setTrendAttribute(null)}><div className="analysisModal performanceTrendModal" onClick={event=>event.stopPropagation()}><div className="panelTitle"><div><span className="eyebrow">SUPPLIER PERFORMANCE · SPC / SQC</span><ReportHeading icon="chart">{trendAttribute.attribute_code} · {trendAttribute.attribute_name}</ReportHeading><p className="muted">Filtered supplier, material and receipt-date population</p></div><button onClick={()=>setTrendAttribute(null)}>×</button></div>{trendLoading?<div className="empty">Loading SPC / SQC trend…</div>:trendSeries?.points?.length?<><div className="configTabs performanceTrendTabs"><button className={trendTab==="CHART"?"active":""} onClick={()=>setTrendTab("CHART")}>SPC / SQC Chart</button><button className={trendTab==="WESTERN"?"active":""} onClick={()=>setTrendTab("WESTERN")}>Western Electric Rules</button></div>{trendTab==="WESTERN"?<WesternElectricPanel series={[trendSeries]}/>:<section className="analysisChartCard"><div className="analysisChartTitle"><div><ReportHeading icon="chart" level={3}>{trendSeries.code} · {trendSeries.name}</ReportHeading><small>{trendSeries.stats.count} observations · {trendSeries.uom||"No UOM"}</small></div><SpcMetricTiles stats={trendSeries.stats}/></div><AnalysisTrendChart series={trendSeries} selectedReference="" spc={true}/></section>}</>:<div className="empty">No numerical results are available for this attribute.</div>}</div></div>}
+    {trendAttribute&&<div className="modalBackdrop" onClick={()=>setTrendAttribute(null)}><div className="analysisModal performanceTrendModal" onClick={event=>event.stopPropagation()}><div className="panelTitle"><div><PopupBrand/><span className="eyebrow">SUPPLIER PERFORMANCE · SPC / SQC</span><ReportHeading icon="chart">{trendAttribute.attribute_code} · {trendAttribute.attribute_name}</ReportHeading><p className="muted">Filtered supplier, material and receipt-date population</p></div><button onClick={()=>setTrendAttribute(null)}>×</button></div>{trendLoading?<div className="empty">Loading SPC / SQC trend…</div>:trendSeries?.points?.length?<><div className="configTabs performanceTrendTabs"><button className={trendTab==="CHART"?"active":""} onClick={()=>setTrendTab("CHART")}>SPC / SQC Chart</button><button className={trendTab==="WESTERN"?"active":""} onClick={()=>setTrendTab("WESTERN")}>Western Electric Rules</button></div>{trendTab==="WESTERN"?<WesternElectricPanel series={[trendSeries]}/>:<section className="analysisChartCard"><div className="analysisChartTitle"><div><ReportHeading icon="chart" level={3}>{trendSeries.code} · {trendSeries.name}</ReportHeading><small>{trendSeries.stats.count} observations · {trendSeries.uom||"No UOM"}</small></div><SpcMetricTiles stats={trendSeries.stats}/></div><AnalysisTrendChart series={trendSeries} selectedReference="" spc={true}/></section>}</>:<div className="empty">No numerical results are available for this attribute.</div>}</div></div>}
   </>;
 }
 
-function ReportPage(props:any){const [report,setReport]=useState("REGISTER");return <><div className="configTabs"><button className={report==="REGISTER"?"active":""} onClick={()=>setReport("REGISTER")}>Material Quality Register</button><button className={report==="SUPPLIER_PERFORMANCE"?"active":""} onClick={()=>setReport("SUPPLIER_PERFORMANCE")}>Supplier Performance</button></div>{report==="REGISTER"?<MaterialQualityReport {...props}/>:<SupplierPerformanceReport materials={props.materials} suppliers={props.suppliers}/>}</>}
+function ReportPage({section,...props}:any){
+ return section==='sample'?<MaterialQualityReport {...props}/>:section==='supplier'?<SupplierPerformanceReport materials={props.materials} suppliers={props.suppliers}/>:<TatReport api={API} fetcher={apiFetch} materials={props.materials} suppliers={props.suppliers} openReceipt={props.openReceipt}/>;
+}
 
 function MaterialQualityReport({ openReceipt, materials, suppliers, resample }: any) {
   const [rows, setRows] = useState<any[]>([]);
@@ -2061,6 +2131,7 @@ function FormattedAttentionReport({ data, resample }: any) {
 }
 
 function AttentionPage({ notify, resample }: any) {
+  const [severityRow, setSeverityRow] = useState<any>(null);
   const [view, setView] = useState("material");
   const [area, setArea] = useState("cockpit");
   const [summary, setSummary] = useState<any[]>([]);
@@ -2214,7 +2285,7 @@ function AttentionPage({ notify, resample }: any) {
                         <small>{row.name}</small>
                       </td>
                       <td>
-                        <Badge>{row.severity}</Badge>
+                        <button type="button" onClick={() => setSeverityRow(row)} aria-label={`Explain ${row.severity} severity for ${row.code}`} title="View chart, evidence and severity calculation"><Badge>{row.severity}</Badge></button>
                       </td>
                       <td>{row.open_events}</td>
                       <td>{row.attributes}</td>
@@ -2284,11 +2355,12 @@ function AttentionPage({ notify, resample }: any) {
           </DataGrid>
         </section>
       )}
+      {severityRow && <AttentionSeverityHelp row={severityRow} close={() => setSeverityRow(null)}/>}
       {selectedEvent && (
         <div className="modalBackdrop">
           <div className="specModal">
             <div className="panelTitle">
-              <div>
+              <div><PopupBrand/>
                 <ReportHeading icon="alert">{selectedEvent.rule_code} · {selectedEvent.severity}</ReportHeading>
                 <p className="muted">{selectedEvent.message}</p>
               </div>
@@ -2531,16 +2603,24 @@ function ReceiptTable({
   rows,
   open,
   resample,
+  remoteSearch,
+  overview,
   emptyText = "No incoming receipts match the grid filter.",
 }: {
   rows: any[];
+  overview?: string;
+  remoteSearch?: (input:RequestInfo|URL,init?:RequestInit)=>Promise<Response>;
   open: (id: string) => void;
   resample?: (id:string)=>void;
   emptyText?: string;
 }) {
+  const [searchQuery,setSearchQuery]=useState(''),[searchRows,setSearchRows]=useState<any[]|null>(null),[searchBusy,setSearchBusy]=useState(false),[searchError,setSearchError]=useState('');
+  useEffect(()=>{if(!remoteSearch||(!searchQuery.trim()&&!overview)){setSearchRows(null);setSearchBusy(false);setSearchError('');return}let active=true;setSearchBusy(true);setSearchError('');setSearchRows([]);const timer=setTimeout(()=>{remoteSearch(API+'/receipts?search='+encodeURIComponent(searchQuery.trim())+(overview?'&overview='+encodeURIComponent(overview):'')).then(async response=>{if(!response.ok)throw new Error('Unable to search receipts');return response.json()}).then(body=>{if(active)setSearchRows(body)}).catch(error=>{if(active)setSearchError(error.message)}).finally(()=>{if(active)setSearchBusy(false)})},250);return()=>{active=false;clearTimeout(timer)}},[searchQuery,remoteSearch,overview]);
   return (
     <DataGrid
-      rows={rows}
+      onSearchChange={remoteSearch?setSearchQuery:undefined}
+      initialDirection={remoteSearch?'desc':'asc'}
+      rows={searchRows??rows}
       searchText={(r) => `${r.receipt_no} ${r.material.material_code} ${r.material.material_name} ${r.supplier.supplier_name} ${r.supplier_batch_no} ${r.inspection_status} ${r.release_state} ${r.material_identity||""} ${r.resample_sequence??0}`}
       sortOptions={[
         ["Receipt date / number", (r) => r.receipt_datetime || r.receipt_no],
@@ -2593,7 +2673,7 @@ function ReceiptTable({
           ))}
         </tbody>
       </table>
-      {!gridRows.length && <div className="empty">{emptyText}</div>}
+      {!gridRows.length && <div className="empty">{searchBusy?'Searching receipt register…':searchError||emptyText}</div>}
     </div>}
     </DataGrid>
   );
@@ -2880,8 +2960,8 @@ function ConfigPage({ notify, refreshApp }: any) {
     <>
       <div className="configTabs configPrimaryTabs">
         <button
-          className={!isSpecSheet ? "active" : ""}
-          onClick={() => isSpecSheet && setSection("locations")}
+          className={!isSpecSheet&&section!=="workflow"&&section!=="database" ? "active" : ""}
+          onClick={() => setSection("locations")}
         >
           Masters
         </button>
@@ -2891,12 +2971,14 @@ function ConfigPage({ notify, refreshApp }: any) {
         >
           Quality Spec Sheet
         </button>
+        <button className={section==="workflow"?"active":""} onClick={()=>setSection("workflow")}>Workflow Configuration</button>
+        <button className={section==="database"?"active":""} onClick={()=>setSection("database")}>Database Configuration</button>
       </div>
       {newSpecOpen && (
         <div className="modalBackdrop">
           <div className="specModal">
             <div className="panelTitle">
-              <div>
+              <div><PopupBrand/>
                 <h2>New Specification Version</h2>
                 <p className="muted">
                   Select a material to review its latest approved specification.
@@ -3003,7 +3085,7 @@ function ConfigPage({ notify, refreshApp }: any) {
           </div>
         </div>
       )}
-      <div className={isSpecSheet ? "configContent" : "configMasterLayout"}>
+      {section==="database"?<DatabaseConfiguration api={API} fetcher={apiFetch}/>:section==="workflow"?<WorkflowConfiguration api={API} fetcher={apiFetch}/>:<div className={isSpecSheet ? "configContent" : "configMasterLayout"}>
         {!isSpecSheet && (
           <nav className="masterSidebar">
             <div className="masterSidebarTitle">Master Data</div>
@@ -4068,7 +4150,7 @@ function ConfigPage({ notify, refreshApp }: any) {
             </>
           )}
         </div>
-      </div>
+      </div>}
     </>
   );
 }
@@ -4120,65 +4202,50 @@ function SpcMetricTiles({ stats }: { stats: any }) {
   </ReportTiles>;
 }
 
+function SampleIdentifierQr({value}:{value:string}) {
+  const qr=qrcode(0,'M');qr.addData(value);qr.make();const size=qr.getModuleCount();
+  const cells:string[]=[];for(let row=0;row<size;row++)for(let col=0;col<size;col++)if(qr.isDark(row,col))cells.push(`M${col+4} ${row+4}h1v1h-1z`);
+  return <svg viewBox={`0 0 ${size+8} ${size+8}`} role="img" aria-label={`QR code for ${value}`} shapeRendering="crispEdges"><title>{value}</title><rect width={size+8} height={size+8} fill="white"/><path d={cells.join('')} fill="#14263e"/></svg>;
+}
 function BatchInformation({ r }: { r: any }) {
-  const status = String(r.status || "");
-  const tone = status === "ACCEPTED" ? "positive" : status === "REJECTED" ? "negative" : status === "ACCEPTED_WITH_DEVIATION" ? "caution" : "neutral";
-  const statusIcon = tone === "positive" ? "check" : tone === "negative" ? "x" : tone === "caution" ? "alert" : "clock";
-  const humanize = (value: string) => value ? value.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
-  const location = [r.location?.plant_name || r.location?.plant_code, r.location?.sms_name || r.location?.sms_code, r.location?.store_name || r.location?.store_code].filter(Boolean).join(" · ");
-  const date = (value: string, dateOnly = false) => value ? (dateOnly ? new Date(value).toLocaleDateString() : new Date(value).toLocaleString()) : "—";
-  return <div className="panel batchInfoPanel">
-    <div className="batchInfoHeader"><BatchIcon name="package"/><h2>Batch Information</h2></div>
-    <div className="batchInfoHighlights">
-      <BatchInfoTile label="Internal Batch" value={r.internal_batch_no} icon="package"/>
-      <BatchInfoTile label="GRN Number" value={r.grn_no} icon="clipboard"/>
-      <BatchInfoTile label="Vehicle / Truck Number" value={r.vehicle_no} icon="truck"/>
-      <BatchInfoTile label="Quantity" value={r.quantity == null ? "—" : `${r.quantity} ${r.uom || ""}`} icon="weight"/>
-    </div>
-    <div className="batchInfoDetails">
-      <BatchInfoTile label="PO Number" value={r.po_no} icon="file"/>
-      <BatchInfoTile label="Receipt Date" value={date(r.receipt_datetime)} icon="calendar"/>
-      <BatchInfoTile label="Specification" value={r.specification?.version} icon="layers"/>
-      <BatchInfoTile label="Spec Validity" value={`${date(r.specification?.effective_from, true)} – ${date(r.specification?.effective_to, true)}`} icon="shield"/>
-      <BatchInfoTile label="Supplier" value={[r.supplier?.code, r.supplier?.name].filter(Boolean).join(" · ")} icon="factory"/>
-      <BatchInfoTile label="Status" value={humanize(status)} icon={statusIcon} tone={tone}/>
-      <BatchInfoTile label="Material ID" value={r.material_identity} icon="tag"/>
-      <BatchInfoTile label="Sampling Sequence" value={r.resample_sequence??0} icon="clipboard"/>
-      <BatchInfoTile label="Sampling Type" value={r.resample_sequence>0?"Resampling":"Initial"} icon="layers"/>
-      {r.resample_sequence>0&&<BatchInfoTile label="Source Receipt" value={r.resample_source_receipt||"Historical match"} icon="clipboard"/>}
-      <BatchInfoTile label="Receipt Number" value={r.receipt_no} icon="clipboard"/>
-      <BatchInfoTile label="Supplier Batch" value={r.supplier_batch_no} icon="tag"/>
-      <BatchInfoTile label="Material" value={[r.material?.code, r.material?.name || r.material?.description].filter(Boolean).join(" · ")} icon="layers"/>
-      <BatchInfoTile label="Location" value={location} icon="pin"/>
-      <BatchInfoTile label="Release State" value={humanize(r.release_state)} icon={r.release_state === "RELEASED" ? "check" : "lock"} tone={r.release_state === "RELEASED" ? "positive" : "neutral"}/>
-    </div>
-  </div>;
+  const sample=r.samples?.[0];
+  const humanize=(value:string)=>value?value.toLowerCase().replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'—';
+  const date=(value:string,dateOnly=false)=>value?(dateOnly?new Date(value).toLocaleDateString():new Date(value).toLocaleString()):'—';
+  const location=[r.location?.plant_name||r.location?.plant_code,r.location?.sms_name||r.location?.sms_code,r.location?.store_name||r.location?.store_code].filter(Boolean).join(' / ');
+  const field=(label:string,value:React.ReactNode)=><div className="limsField" key={label}><dt>{label}</dt><dd>{value??'—'}</dd></div>;
+  const identifier=sample?.sample_no||r.receipt_no;
+  return <section className="panel batchInfoPanel limsIdentityPanel" aria-label="Batch and sample identification">
+    <div className="limsCardHeader"><span><BatchIcon name="flask"/> SAMPLE IDENTIFICATION</span><span className={`limsFinalTag ${sample?.is_final?'isFinal':''}`}>{sample?.is_final?'Final sample':r.resample_sequence>0?`Resample · ${r.resample_sequence}`:'Initial sample'}</span></div>
+    <div className="limsIdentityHero"><div className="limsIdentityMain"><span className="limsOverline">{sample?'Laboratory sample ID':'Receipt ID · awaiting sample'}</span><h2>{identifier}</h2><p>{r.material?.name||r.material?.description}<span>{r.material?.code}</span></p><div className="limsStateRow"><span><i className={r.release_state==='RELEASED'?'released':''}/>{humanize(r.release_state)}</span><span>{humanize(sample?.sample_status||r.status)}</span></div></div><figure className="limsQr"><SampleIdentifierQr value={identifier}/><figcaption>Scan {sample?'sample':'receipt'} ID</figcaption></figure></div>
+    <dl className="limsEssentialFields">{field('Supplier',r.supplier?.name)}{field('Supplier batch',r.supplier_batch_no)}{field('Internal batch',r.internal_batch_no)}{field('Quantity',`${r.quantity??'—'} ${r.uom||''}`)}{field('Receipt',r.receipt_no)}{field('Received',date(r.receipt_datetime))}{field('Specification',r.specification?.version)}{field('Sequence',`${r.resample_sequence??0} · ${r.resample_sequence>0?'Resampling':'Initial'}`)}</dl>
+    <div className="limsTraceability"><BatchIcon name="tag"/><div><span>Material identity</span><code>{r.material_identity||'—'}</code></div></div>
+    <details className="limsAdditional"><summary>Logistics &amp; traceability <span>View details</span></summary><dl className="limsEssentialFields">{field('GRN',r.grn_no)}{field('Purchase order',r.po_no)}{field('Vehicle',r.vehicle_no)}{field('Supplier code',r.supplier?.code)}{field('Specification validity',`${date(r.specification?.effective_from,true)} – ${date(r.specification?.effective_to,true)}`)}{r.resample_sequence>0&&field('Source receipt',r.resample_source_receipt||'Historical match')}{field('Location',location)}{sample?.is_final&&field('Final designation',`${sample.finalized_by||'—'} · ${date(sample.finalized_at+'Z')}`)}</dl></details>
+  </section>;
 }
 
 type WorkflowChange = { field: string; before: string | null; after: string | null };
 type WorkflowLogRow = { id: string; stage_order: number; stage: string; sample_no?: string; completed: boolean; source: "recorded" | "historical" | "pending"; changes: WorkflowChange[]; username?: string; user?: string; changed_at?: string; date_label?: string };
-function WorkflowChangeLog({ rows }: { rows?: WorkflowLogRow[] }) {
-  const completed = new Set((rows || []).filter(row => row.completed).map(row => row.stage_order)).size;
-  const stageCount = new Set((rows || []).map(row => row.stage_order)).size;
-  const renderChanges = (changes: WorkflowChange[]) => changes.map((entry, i) => <div className="workflowChangeItem" key={i}><span className="workflowChangeField">{entry.field}</span><span className="workflowChangeValue">{entry.before !== null && <><span className="workflowOldValue">{entry.before}</span><span aria-label=" changed to "> → </span></>}<span>{entry.after ?? "—"}</span></span></div>);
-  return <section className="workflowLog" aria-label="Change log">
-    <div className="workflowLogTitle"><ReportHeading icon="list" level={3}>Change Log</ReportHeading>{rows && <span className="workflowLogCount">{completed} / {stageCount} stages</span>}</div>
-    <div className="workflowLogLegend"><span className="workflowLogDone"><BatchIcon name="check"/>Completed</span><span className="workflowLogPending"><BatchIcon name="clock"/>Pending</span><span>Stage order ↑</span></div>
-    {!rows ? <p className="muted">Change log is unavailable. Update and restart the backend.</p> : <div className="workflowLogScroll" tabIndex={0} role="region" aria-label="Workflow change log table">
-      <table className="workflowLogTable"><thead><tr><th>Workflow stage</th><th>Material data / changed value</th><th>User</th><th>Change Timestamp (IST)</th></tr></thead><tbody>
-        {rows.map(row => <tr key={row.id} className={row.completed ? "workflowLogCompleteRow" : "workflowLogPendingRow"}>
-          <td><div className={row.completed ? "workflowLogDone" : "workflowLogPending"}><BatchIcon name={row.completed ? "check" : "clock"}/><span><span className="workflowLogStageNumber">{String(row.stage_order).padStart(2,"0")}.</span> {row.stage}</span></div>{row.sample_no && <small className="workflowLogSample">{row.sample_no}</small>}{row.source === "historical" && <small className="workflowLogHistorical">Historical status</small>}</td>
-          <td>{row.changes.length > 0 ? <>{renderChanges(row.changes.slice(0,2))}{row.changes.length > 2 && <details className="workflowLogMore"><summary>{row.changes.length-2} more changes</summary>{renderChanges(row.changes.slice(2))}</details>}</> : <span>{row.source === "historical" ? "Not recorded" : "—"}</span>}</td>
-          <td>{row.completed ? (row.user || row.username || "Not recorded") : "—"}{row.user && row.username && row.user !== row.username && <small className="workflowLogSample">{row.username}</small>}</td>
-          <td className="workflowLogTimestamp">{row.changed_at && !Number.isNaN(Date.parse(row.changed_at)) ? <>{row.source === "historical" && <small className="workflowLogHistorical">Action time not recorded</small>}<time dateTime={row.changed_at} title={row.changed_at}><span>{new Date(row.changed_at).toLocaleDateString("en-GB", {day:"2-digit",month:"short",year:"numeric",timeZone:"Asia/Kolkata"})}</span><small className="workflowLogTime">{new Date(row.changed_at).toLocaleTimeString("en-GB", {hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZone:"Asia/Kolkata"})}</small></time>{row.date_label && <small className="workflowLogHistorical">{row.date_label} (reference)</small>}</> : row.completed ? "Not recorded" : "—"}</td>
-        </tr>)}
-      </tbody></table>
-    </div>}
-    {rows?.some(row => row.source === "historical") && <p className="workflowLogNote">Historical stages reflect stored statuses and available values; original users, changes and action times were not captured. New actions are logged automatically.</p>}
-  </section>;
+function WorkflowStageAudit({rows,groups,currentReceipt}:{rows?:WorkflowLogRow[];groups?:any[];currentReceipt:string}) {
+ const [selected,setSelected]=useState<number|null>(null);
+ const stages=Array.from(new Map((rows||[]).map(row=>[row.stage_order,row.stage])).entries()).sort((a,b)=>a[0]-b[0]);
+ const completed=new Set((rows||[]).filter(row=>row.completed).map(row=>row.stage_order));
+ const current=Math.max(0,...completed),next=stages.find(([order])=>!completed.has(order))?.[0];
+ const phases=[{name:'Intake',sub:'Register & prepare',icon:'package' as BatchIconName,min:1,max:2},{name:'Sampling & laboratory',sub:'Collect, transfer & test',icon:'flask' as BatchIconName,min:3,max:7},{name:'Review & disposition',sub:'Validate & decide',icon:'shield' as BatchIconName,min:8,max:11}];
+ const scoped=groups?.map(group=>({...group,total_events:group.events.length,receipt_created_at:group.events.find((event:any)=>event.stage_order===1)?.changed_at,selected_stage:selected,events:group.events.filter((event:any)=>event.stage_order===selected),historical:group.historical.filter((row:any)=>row.stage_order===selected)}));
+ return <section className="workflowLog bpmWorkflow" aria-label="Workflow stages and audit trail"><div className="bpmHeader"><div><span className="bpmEyebrow">PROCESS JOURNEY</span><h3>Sample lifecycle</h3><p>Select a work stage to view its audit trail across the initial sample and resamples.</p></div><div className="bpmProgress"><span><strong>{completed.size}</strong> / {stages.length} stages completed</span><progress value={completed.size} max={stages.length||1}/></div></div><div className="bpmLegend"><span><i className="done"/>Completed</span><span><i className="current"/>Latest completed</span><span><i/>Pending</span><small>Current receipt · process order →</small></div>
+ <div className="bpmPhases" aria-label="Defined workflow stages">{phases.map((phase,i)=><section className="bpmPhase" key={phase.name} aria-label={phase.name}><div className="bpmPhaseHeader"><span className="bpmPhaseIcon"><BatchIcon name={phase.icon}/></span><div><h4>{phase.name}</h4><p>{phase.sub}</p></div>{i<2&&<span className="bpmPhaseArrow" aria-hidden="true">→</span>}</div><ol>{stages.filter(([order])=>order>=phase.min&&order<=phase.max).map(([order,name])=><li key={order} className={`${completed.has(order)?'done':''} ${current===order?'current':''}`}><button type="button" aria-label={`Stage ${order}: ${name}`} aria-expanded={selected===order} aria-controls="work-stage-audit" className={selected===order?'selected':''} onClick={()=>setSelected(selected===order?null:order)}><span className="bpmNode">{completed.has(order)?<BatchIcon name="check"/>:String(order).padStart(2,'0')}</span><span className="bpmNodeLabel">{name}<small>{current===order?'Latest completed':completed.has(order)?'Completed':next===order?'Next stage':'Pending'}</small></span><span className="bpmNodeMore" aria-hidden="true">{selected===order?'−':'+'}</span></button></li>)}</ol></section>)}</div>
+ {selected!==null?<section id="work-stage-audit" className="workStageAudit" aria-label="Selected work stage audit"><button type="button" className="workStageAuditClose" aria-label="Close stage audit" onClick={()=>setSelected(null)}>Close ×</button><SampleAuditLog key={selected} groups={scoped} currentReceipt={currentReceipt} stageName={stages.find(([order])=>order===selected)?.[1]}/></section>:<p className="bpmFootnote">Click a stage to inspect its chronological audit log. Each change retains its original username and timestamp.</p>}</section>;
+}
+function SampleAuditLog({groups,currentReceipt,stageName}:{groups?:any[];currentReceipt:string;stageName?:string}) {
+ const formatTime=(value:string)=>value?new Date(value).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:'Asia/Kolkata'}):'Timestamp not recorded';
+ return <section className="sampleAudit" aria-label="Chronological sample audit log"><div className="sampleAuditHeading"><div><span className="bpmEyebrow">TRACEABILITY / AUDIT TRAIL</span><h3>{stageName?`${stageName} · Audit log`:"Sample audit log"}</h3><p>Initial sample and resamples in sampling sequence. Actions within each sequence run oldest to newest.</p></div><span>{groups?.length||0} sampling sequences</span></div>
+ {!groups?<p className="muted">Audit log unavailable. Refresh the record.</p>:groups.map(group=><details className="sampleAuditGroup" key={group.receipt_id} open={true}><summary><span className="sampleAuditSeq">{String(group.sequence).padStart(2,'0')}</span><span><strong>{group.sequence===0?'Initial sampling':`Resample ${group.sequence}`}</strong><small>{group.receipt_no}{group.receipt_id===currentReceipt?' · Current receipt':''}</small></span><span className="sampleAuditCount">{group.events.length?`${group.events.length} recorded actions`:group.historical.length?'Historical summary available':'Stage not reached'}</span></summary><div className="sampleAuditSamples">{group.samples.length?group.samples.map((sample:any)=><span key={sample.id}><BatchIcon name="flask"/><b>{sample.sample_no}</b><small>{sample.status.replace(/_/g,' ')}{sample.is_final?' · FINAL':''}</small></span>):<span>Receipt status: <b>{group.status.replace(/_/g,' ')}</b> · No sample created yet</span>}</div>
+ <ol className="sampleAuditTimeline">{group.events.map((event:any,index:number)=><li key={event.id}><span className="sampleAuditMarker">{index+1}</span><div className="sampleAuditEvent"><div className="sampleAuditEventTop"><h4>{event.action}</h4><time dateTime={event.changed_at}>{formatTime(event.changed_at)} <span>IST</span></time></div><div className="sampleAuditActor"><span>Username <b>{event.username||'Not recorded'}</b></span>{event.user&&<span>{event.user}</span>}<span>{event.sample_no||'Receipt-level action'}</span></div><details className="sampleAuditChanges" open={group.events.length<4}><summary>{event.changes.length} field changes</summary><div className="sampleAuditChangeRows">{event.changes.map((change:any,i:number)=><div key={i}><span>{change.field}</span><div>{change.before!==null&&<><del>{change.before}</del><i aria-label="changed to">→</i></>}{change.after??'—'}</div><small>{event.username||'User not recorded'}</small><time dateTime={event.changed_at}>{formatTime(event.changed_at)} IST</time></div>)}</div></details></div></li>)}</ol>
+ {!group.events.length&&<div className="sampleAuditEmpty"><strong>{group.historical.length?'Original audit event unavailable':group.samples.length?'No recorded action for the selected stage':'Sample workflow has not started'}</strong><p>{group.historical.length?'A historical stage summary is available below. Original usernames and action timestamps were not captured.':!group.samples.length?`This receipt is ${group.status.replace(/_/g,' ')} and has no sample. There is no ${stageName?`“${stageName}”`:'sample-stage'} event yet.`:'The selected stage has not been recorded for this sampling sequence.'}</p>{group.total_events>0&&!group.events.length&&<p>{group.total_events} recorded action{group.total_events===1?' is':'s are'} available in other stages.{group.receipt_created_at&&<> Receipt created on <b>{formatTime(group.receipt_created_at)} IST</b>. Select <b>Receipt created</b> in the process diagram to view that event.</>}</p>}</div>}{group.historical.length>0&&<details className="sampleAuditLegacy"><summary>{group.historical.length} historical stage summaries · original audit events unavailable</summary><p>These are inferred from stored records. They are not timestamped action logs; original actors and action times were not captured.</p>{group.historical.map((row:any)=><div key={row.id}>{row.stage}{row.sample_no?` · ${row.sample_no}`:''}</div>)}</details>}</details>)}<p className="sampleAuditFoot">Times shown in IST (UTC+05:30). Recorded events retain their original user, timestamp and field changes. Expanding a field-change section shows the same event attribution on every change.</p></section>;
 }
 
 function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any) {
+  const [workbenchOpen,setWorkbenchOpen]=useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false),
     [comparisonTests, setComparisonTests] = useState<any[]>([]),
     [dispositionRemark, setDispositionRemark] = useState("");
@@ -4203,9 +4270,44 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
           <Badge>{r.status}</Badge> <Badge>{r.release_state}</Badge> {r.can_resample===true&&resample&&<button onClick={()=>resample(r.id)}>Resampling</button>}
         </div>
       </section>
-      <section className="detailgrid">
+      <section className="detailgrid limsRecordGrid">
         <BatchInformation r={r}/>
-        <div className="panel">
+      <section className="panel limsSpecificationPanel">
+        <h2>
+          Locked Applicable Quality Specification{" "}
+          <small>{r.specification.version}</small>
+        </h2>
+        <DataGrid rows={r.specification.attributes} searchText={(a) => `${a.code} ${a.name} ${a.data_type || ""} ${a.uom || ""}`} sortOptions={[["Attribute", (a) => a.name], ["Code", (a) => a.code], ["Type", (a) => a.data_type || ""]]}>
+        {(gridRows) => <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Attribute</th>
+              <th>Unit</th>
+              <th>Minimum</th>
+              <th>Aim</th>
+              <th>Maximum</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gridRows.map((a: any) => (
+              <tr key={a.id}>
+                <td>
+                  {a.code} · {a.name}
+                </td>
+                <td>{a.uom}</td>
+                <td>{a.lsl ?? "—"}</td>
+                <td>{a.aim_value ?? a.target_value ?? "—"}</td>
+                <td>{a.usl ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>}
+        </DataGrid>
+      </section>
+
+        <div className="panel limsWorkflowPanel">
           <h2>Workflow</h2>
           <div className="workflow">
             {r.status === "DRAFT" && (
@@ -4267,7 +4369,7 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
                 sample.sample_status,
               ) && (
                 <>
-                  <button onClick={() => openTests(sample)}>
+                  <button onClick={async () => {if(!tests.length)await openTests(sample);setWorkbenchOpen(true)}}>
                     Open Laboratory Workbench
                   </button>
                   <button className="comparisonAction" onClick={async () => { const response = await apiFetch(API + `/samples/${sample.id}/required-tests`); if (response.ok) setComparisonTests(await response.json()); setComparisonOpen(true); }}>
@@ -4332,51 +4434,17 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
           {r.status === "UNDER_REVIEW" && <div className={hasDeviation ? "dispositionRule deviation" : "dispositionRule pass"}>{hasDeviation ? `${qualitySummary.fail} result${qualitySummary.fail === 1 ? " is" : "s are"} outside specification. Accept with Deviation or Reject is available after entering remarks.` : allWithinSpecification ? "All quality results are within specification. Accept Batch is available." : "Disposition is unavailable until all mandatory approved results are complete."}</div>}
           {sample && (
             <p className="muted">
-              Sample: <b>{sample.sample_no}</b> · {sample.sample_status}
+              Sample: <b>{sample.sample_no}</b> · {sample.sample_status}<br/>{sample.is_final?<span><b>Final sample</b> · {sample.finalized_by} · {new Date(sample.finalized_at+'Z').toLocaleString()}<br/>Resampling is locked for this material identity.</span>:<span><button type="button" disabled={sample.sample_status!=='RESULTS_APPROVED'||r.can_mark_final!==true} onClick={()=>act(`/samples/${sample.id}/mark-final`)}>Mark sample as final</button><br/><small>Requires approved results and the latest sampling sequence. Final designation permanently prevents additional sampling for this material identity; it does not release the batch.</small></span>}
             </p>
           )}
-          <WorkflowChangeLog rows={r.workflow_log}/>
+          <WorkflowStageAudit rows={r.workflow_log} groups={r.sample_audit_log} currentReceipt={r.id}/>
         </div>
-      </section>
-      <section className="panel">
-        <h2>
-          Locked Applicable Quality Specification{" "}
-          <small>{r.specification.version}</small>
-        </h2>
-        <DataGrid rows={r.specification.attributes} searchText={(a) => `${a.code} ${a.name} ${a.data_type || ""} ${a.uom || ""}`} sortOptions={[["Attribute", (a) => a.name], ["Code", (a) => a.code], ["Type", (a) => a.data_type || ""]]}>
-        {(gridRows) => <div className="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Attribute</th>
-              <th>Unit</th>
-              <th>Minimum</th>
-              <th>Aim</th>
-              <th>Maximum</th>
-            </tr>
-          </thead>
-          <tbody>
-            {gridRows.map((a: any) => (
-              <tr key={a.id}>
-                <td>
-                  {a.code} · {a.name}
-                </td>
-                <td>{a.uom}</td>
-                <td>{a.lsl ?? "—"}</td>
-                <td>{a.aim_value ?? a.target_value ?? "—"}</td>
-                <td>{a.usl ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>}
-        </DataGrid>
       </section>
       {comparisonOpen && sample && (
         <div className="modalBackdrop" onClick={() => setComparisonOpen(false)}>
           <div className="specModal comparisonModal" onClick={(event) => event.stopPropagation()}>
             <div className="panelTitle">
-              <div><span className="eyebrow">QUALITY RESULT COMPARISON</span><ReportHeading icon="shield">Specification vs Actual</ReportHeading><p className="muted">{r.receipt_no} · {sample.sample_no} · Specification {r.specification.version}</p></div>
+              <div><PopupBrand/><span className="eyebrow">QUALITY RESULT COMPARISON</span><ReportHeading icon="shield">Specification vs Actual</ReportHeading><p className="muted">{r.receipt_no} · {sample.sample_no} · Specification {r.specification.version}</p></div>
               <button type="button" onClick={() => setComparisonOpen(false)}>×</button>
             </div>
             <ReportTiles><BatchInfoTile label="Receipt" value={r.receipt_no} icon="clipboard"/><BatchInfoTile label="Sampling Sequence" value={r.resample_sequence??0} icon="tag"/><BatchInfoTile label="Sample" value={sample.sample_no} icon="flask"/><BatchInfoTile label="Specification" value={r.specification.version} icon="layers"/></ReportTiles>
@@ -4388,110 +4456,8 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
           </div>
         </div>
       )}
-      {tests.length > 0 && sample && (
-        <section className="panel lab">
-          <div className="panelTitle">
-            <div>
-              <ReportHeading icon="flask">Laboratory Result Entry</ReportHeading>
-              <p className="muted">
-                {sample.sample_no} · Validation uses the specification locked at
-                material receipt.
-              </p>
-              {resultsLocked && (
-                <p className="resultLockNotice">
-                  Results are locked because laboratory testing has been completed.
-                </p>
-              )}
-            </div>
-          </div>
-          <ReportTiles><BatchInfoTile label="Sampling Sequence" value={r.resample_sequence??0} icon="tag"/><BatchInfoTile label="Sample" value={sample.sample_no} icon="flask"/><BatchInfoTile label="Specification" value={r.specification.version} icon="shield"/><BatchInfoTile label="Result status" value={sample.sample_status} icon={resultsLocked ? "lock" : "flask"}/></ReportTiles>
-          <DataGrid rows={tests} searchText={(t) => `${t.code} ${t.name} ${t.data_type} ${t.evaluation} ${t.result ?? ""}`} sortOptions={[["Attribute", (t) => t.name], ["Code", (t) => t.code], ["Evaluation", (t) => t.evaluation], ["Type", (t) => t.data_type]]}>
-          {(gridRows) => <div className="tablewrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Attribute</th>
-                <th>Specification</th>
-                <th>Result</th>
-                <th>Evaluation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {gridRows.map((t: any) => (
-                <tr key={t.specification_attribute_id}>
-                  <td>
-                    <b>{t.code}</b> · {t.name}
-                  </td>
-                  <td>
-                    {t.lsl ?? "—"} / Aim {t.aim_value ?? "—"} / {t.usl ?? "—"}{" "}
-                    {t.uom}
-                  </td>
-                  <td>
-                    {t.data_type === "BOOLEAN" ? (
-                      <select
-                        disabled={resultsLocked}
-                        value={t.result ?? ""}
-                        onChange={(e) => {
-                          setTests(tests.map((item: any) => item.specification_attribute_id === t.specification_attribute_id ? { ...item, result: e.target.value } : item));
-                        }}
-                      >
-                        <option value="">Select result</option>
-                        <option value="YES">Yes</option>
-                        <option value="NO">No</option>
-                      </select>
-                    ) : t.data_type === "CATEGORY" ? (
-                      <select
-                        disabled={resultsLocked}
-                        value={t.result ?? ""}
-                        onChange={(e) => {
-                          setTests(tests.map((item: any) => item.specification_attribute_id === t.specification_attribute_id ? { ...item, result: e.target.value } : item));
-                        }}
-                      >
-                        <option value="">Select result</option>
-                        {t.category_options.map((option: string) => (
-                          <option key={option}>{option}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        disabled={resultsLocked}
-                        type="number"
-                        step="any"
-                        value={t.result ?? ""}
-                        onChange={(e) => {
-                          setTests(tests.map((item: any) => item.specification_attribute_id === t.specification_attribute_id ? { ...item, result: e.target.value } : item));
-                        }}
-                      />
-                    )}{" "}
-                    {t.uom}
-                  </td>
-                  <td>
-                    <Badge>{t.evaluation}</Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>}
-          </DataGrid>
-          <div className="actions">
-            {!resultsLocked && (
-              <button onClick={() => saveTests(sample.id)}>Save Draft</button>
-            )}
-            {sample.sample_status === "TESTING" && (
-              <button
-                className="primary"
-                onClick={async () => {
-                  await saveTests(sample.id);
-                  await act(`/samples/${sample.id}/results/submit`);
-                }}
-              >
-                Submit Results
-              </button>
-            )}
-          </div>
-        </section>
-      )}
+      {workbenchOpen&&sample&&<LaboratoryWorkbench sample={sample} receipt={r} tests={tests} setTests={setTests} save={()=>saveTests(sample.id)} submit={async()=>{const result=await act(`/samples/${sample.id}/results/submit`);if(result!==null)await openTests(sample);return result}} close={()=>setWorkbenchOpen(false)}/>}
+
     </>
   );
 }

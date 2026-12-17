@@ -1,0 +1,9 @@
+import React,{useEffect,useState} from 'react';
+type Preference={size:number;contrast:string};
+const defaults:Preference={size:100,contrast:'standard'};
+export default function ReadingControls({userId}:{userId:string}){
+ const key=`faiqm-reading:${userId}`;
+ const [preference,setPreference]=useState<Preference>(()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');return saved&&[100,110,120,130].includes(saved.size)&&['standard','dark','darker'].includes(saved.contrast)?saved:defaults}catch{return defaults}});
+ useEffect(()=>{document.documentElement.style.setProperty('--user-font-scale',String(preference.size/100));document.documentElement.dataset.readingContrast=preference.contrast;try{localStorage.setItem(key,JSON.stringify(preference))}catch{}return()=>{document.documentElement.style.removeProperty('--user-font-scale');delete document.documentElement.dataset.readingContrast}},[preference,key]);
+ return <div className="readingControls" role="group" aria-label="Reading preferences"><span className="readingSizeGroup"><button type="button" disabled={preference.size===100} onClick={()=>setPreference(p=>({...p,size:p.size-10}))} aria-label="Decrease font size">A−</button><output aria-label="Font size">{preference.size}%</output><button type="button" disabled={preference.size===130} onClick={()=>setPreference(p=>({...p,size:p.size+10}))} aria-label="Increase font size">A+</button></span><label><span className="readingControlLabel">Text</span><select aria-label="Text darkness" value={preference.contrast} onChange={e=>setPreference(p=>({...p,contrast:e.target.value}))}><option value="standard">Standard</option><option value="dark">Dark</option><option value="darker">Darker</option></select></label><button type="button" className="readingReset" aria-label="Reset reading preferences" onClick={()=>setPreference(defaults)}>Reset</button></div>;
+}

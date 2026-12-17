@@ -105,3 +105,24 @@ def history(db, r):
         for log in entries:
             rows.append({'stage_order':stage,'stage':STAGES[stage-1],'sample_no':log.sample_no,'id':log.id,'completed':True,'source':'recorded','changes':json.loads(log.changes_json),'username':log.username,'user':log.display_name,'changed_at':utc_iso(log.changed_at),'date_label':None})
     return sorted(rows,key=lambda row:(row['stage_order'],row['changed_at'] or '',row['id']))
+
+
+def material_audit(db, receipt):
+    """Immutable recorded actions in receipt-chain order, then actual event time."""
+    from .models import Receipt
+    chain=db.query(Receipt).filter(Receipt.material_identity==receipt.material_identity).order_by(Receipt.resample_sequence,Receipt.receipt_datetime,Receipt.id).all()
+    if not receipt.material_identity: chain=[receipt]
+    groups=[]
+    for item in chain:
+        logs=db.query(ReceiptWorkflowLog).filter_by(receipt_id=item.id).order_by(ReceiptWorkflowLog.changed_at,ReceiptWorkflowLog.id).all()
+        events=[]
+        for log in logs:
+            changes=json.loads(log.changes_json)
+            name='Sample marked final' if any(c['field']=='Final sample' for c in changes) else STAGES[log.stage-1]
+            events.append({'id':log.id,'action':name,'stage_order':log.stage,'sample_id':log.sample_id,'sample_no':log.sample_no,
+                'username':log.username,'user':log.display_name,'changed_at':utc_iso(log.changed_at),'changes':changes})
+        groups.append({'receipt_id':item.id,'receipt_no':item.receipt_no,'sequence':item.resample_sequence,
+            'status':item.inspection_status,'release_state':item.release_state,
+            'samples':[{'id':sample.id,'sample_no':sample.sample_no,'sample_type':sample.sample_type,'status':sample.sample_status,'is_final':sample.is_final} for sample in sorted(item.samples,key=lambda sample:(sample.sample_datetime,sample.id))],
+            'events':events,'historical':[row for row in history(db,item) if row['source']=='historical' and row['completed']]})
+    return groups

@@ -21,6 +21,7 @@ services:
       DATABASE_URL: "${DATABASE_URL:-postgresql+psycopg://faimqs:${POSTGRES_PASSWORD:-local-faimqs-dev-only}@db:5432/faimqs}"
       FAIMQS_ADMIN_PASSWORD: "${FAIMQS_ADMIN_PASSWORD:-}"
       FAIMQS_ADMIN_PASSWORD_FILE: /run/faimqs/bootstrap-password
+      FAIMQS_DATABASE_CONFIG_FILE: /run/faimqs/database.json
     volumes:
       - bootstrap_data:/run/faimqs
     depends_on:

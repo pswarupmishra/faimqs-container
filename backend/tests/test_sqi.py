@@ -59,9 +59,9 @@ class SQIIntegrationTests(TestCase):
         for i in range(65):
             dt=datetime(2025,1,1)+timedelta(days=i);sp,sa=self.spec[int(i>=40)]
             r=Receipt(receipt_no=f'R{i}',supplier_id=self.sid,material_id=self.mid,specification_id=sp,supplier_batch_no=f'SB{i}',internal_batch_no=f'IB{i}',po_no='PO',grn_no=f'G{i}',quantity=1,receipt_datetime=dt,release_state='RELEASED');self.db.add(r);self.db.flush()
-            sam=Sample(sample_no=f'S{i}',receipt_id=r.id,sample_type='INITIAL',sample_status='RESULTS_APPROVED',sample_datetime=dt);self.db.add(sam);self.db.flush()
+            sam=Sample(sample_no=f'S{i}',receipt_id=r.id,sample_type='INITIAL',sample_status='RESULTS_APPROVED',is_final=i<64,sample_datetime=dt);self.db.add(sam);self.db.flush()
             self.db.add(TestResult(sample_id=sam.id,specification_attribute_id=sa,numeric_result=float(rng.normal(10,.5)) if i<40 else 14,result_status='APPROVED',evaluation_status='PASS'));self.ids.append((r.id,sam.id,sa))
-        r,sam,sa=self.ids[-1];ret=Sample(sample_no='RETEST',receipt_id=r,parent_sample_id=sam,sample_type='RETEST',sample_status='RESULTS_APPROVED',sample_datetime=datetime(2025,3,7));self.db.add(ret);self.db.flush();self.db.add(TestResult(sample_id=ret.id,specification_attribute_id=sa,numeric_result=10,result_status='APPROVED',evaluation_status='PASS'))
+        r,sam,sa=self.ids[-1];ret=Sample(sample_no='RETEST',is_final=True,receipt_id=r,parent_sample_id=sam,sample_type='RETEST',sample_status='RESULTS_APPROVED',sample_datetime=datetime(2025,3,7));self.db.add(ret);self.db.flush();self.db.add(TestResult(sample_id=ret.id,specification_attribute_id=sa,numeric_result=10,result_status='APPROVED',evaluation_status='PASS'))
         self.db.commit()
     def tearDown(self):self.db.close();self.engine.dispose();invalidate_snapshots()
     def test_populations_and_versions_context(self):
@@ -72,6 +72,9 @@ class SQIIntegrationTests(TestCase):
         all_rows=extract(self.db,[self.sid],start,end,'ALL',context=False);self.assertEqual(len(all_rows),len(final)+1)
         current=extract(self.db,[self.sid],datetime(2025,1,1),end,'FIRST','CURRENT',context=False);self.assertTrue(all(r.version=='V2' for r in current));self.assertEqual(len(current),25)
         historical=extract(self.db,[self.sid],datetime(2025,1,1),end,'FIRST','HISTORICAL','V1',context=False);self.assertEqual(len(historical),40)
+    def test_final_requires_explicit_flag_not_release(self):
+        self.db.query(Sample).update({Sample.is_final:False});self.db.commit()
+        self.assertEqual([],extract(self.db,[self.sid],datetime(2025,1,1),datetime(2025,4,1),'FINAL',context=False))
     def test_first_not_replaced_if_unapproved(self):
         rid,sid,sa=self.ids[-1];self.db.query(TestResult).filter_by(sample_id=sid).update({'result_status':'DRAFT'});self.db.commit()
         rows=extract(self.db,[self.sid],datetime(2025,3,5),datetime(2025,4,1),'FIRST',context=False);self.assertEqual(len(rows),1);self.assertNotEqual(rows[-1].sample_no,'RETEST')

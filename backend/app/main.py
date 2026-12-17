@@ -28,19 +28,32 @@ from .sqi.api import router as sqi_router, seed_defaults as seed_sqi_defaults
 from .receipt_identity import identity, IDENTITY_FIELDS, ensure_receipt_identity_schema
 from .workflow_log import record as log_workflow, change as workflow_change, receipt_changes, history as workflow_history
 
+from .database_configuration import router as database_configuration_router
+from .tat_report import router as tat_report_router
+from .alerts import router as alerts_router, seed_defaults as seed_alert_defaults
+from .workflow_configuration import router as workflow_configuration_router, seed_defaults as seed_workflow_defaults
+
 @asynccontextmanager
 async def lifespan(app):
     # PostgreSQL schema is created from the current models. Historical SQLite
     # extensions are handled offline, not by rewriting specifications on startup.
     Base.metadata.create_all(bind=get_engine())
+    from .receipt_identity import ensure_final_sample_schema
+    ensure_final_sample_schema(get_engine())
     ensure_receipt_identity_schema(get_engine())
     ensure_master_user()
     seed_sqi_defaults()
+    seed_alert_defaults()
+    seed_workflow_defaults()
     yield
 
 
 app = FastAPI(title="FA-IQM API", version="0.1.0", lifespan=lifespan)
 app.include_router(attention_router)
+app.include_router(alerts_router)
+app.include_router(tat_report_router)
+app.include_router(database_configuration_router)
+app.include_router(workflow_configuration_router)
 app.include_router(sqi_router)
 app.add_middleware(
     CORSMiddleware,
@@ -124,6 +137,7 @@ async def authenticate_api(request:Request,call_next):
         if not session or not session.user.active: return JSONResponse({"detail":"Authentication required"},status_code=401)
         pages=set(json.loads(session.user.group.page_permissions_json or "[]")); required=set()
         if path.startswith("/api/v1/admin/"): required={"users"}
+        elif path.startswith("/api/v1/alerts/"): required={"dashboard"}
         elif path.startswith("/api/v1/sqi/"): required={"sqi"}
         elif path.startswith("/api/v1/attention/"): required={"attention"}
         elif path.startswith("/api/v1/analysis/"): required={"analysis"}
@@ -570,11 +584,32 @@ def load_demo(db: Session=Depends(get_db)):
     return {"message": "Demo data loaded successfully.", **summary}
 
 
+def receipt_overview_conditions():
+    return {
+        'pending_sampling':Receipt.inspection_status.in_(['PENDING_SAMPLING','SAMPLING_IN_PROGRESS']),
+        'lab_pending':Receipt.inspection_status.in_(['SAMPLE_SENT_TO_LAB','LAB_IN_PROGRESS','RESULTS_AVAILABLE']),
+        'under_review':Receipt.inspection_status=='UNDER_REVIEW',
+        'on_hold':Receipt.inspection_status=='ON_HOLD',
+        'released':Receipt.release_state=='RELEASED',
+        'rejected':Receipt.release_state=='REJECTED',
+    }
+
+
 @app.get("/api/v1/receipts", response_model=list[ReceiptOut])
-def receipts(limit: int = Query(500, ge=1, le=5000), release_state: Optional[str] = None, db: Session=Depends(get_db)):
+def receipts(limit: int = Query(500, ge=1, le=5000), release_state: Optional[str] = None, search: Optional[str] = None, overview: Optional[str] = None, db: Session=Depends(get_db)):
     query = db.query(Receipt).options(joinedload(Receipt.material), joinedload(Receipt.supplier), joinedload(Receipt.specification), joinedload(Receipt.samples))
+    if overview and overview!='total':
+        condition=receipt_overview_conditions().get(overview)
+        if condition is None: raise HTTPException(400,'Unknown overview filter')
+        query=query.filter(condition)
     if release_state:
         query = query.filter(Receipt.release_state == release_state.strip().upper())
+    if search and search.strip():
+        term=f"%{search.strip()}%"
+        query=query.join(Material,Material.id==Receipt.material_id).join(Supplier,Supplier.id==Receipt.supplier_id).filter(or_(
+            Receipt.receipt_no.ilike(term),Material.material_code.ilike(term),Material.material_name.ilike(term),
+            Supplier.supplier_name.ilike(term),Receipt.supplier_batch_no.ilike(term),Receipt.inspection_status.ilike(term),
+            Receipt.release_state.ilike(term),Receipt.material_identity.ilike(term)))
     return query.order_by(Receipt.receipt_datetime.desc()).limit(limit).all()
 
 @app.get("/api/v1/reports/material-quality-register")
@@ -927,7 +962,7 @@ def receipt_identity_check(data: dict, db: Session=Depends(get_db)):
         raise HTTPException(400,"Complete the receipt identity fields first")
     key=identity(data); matches=identity_matches(db,key)
     latest=matches[0] if matches else None
-    eligible=bool(latest and latest.has_sample)
+    eligible=bool(latest and latest.can_resample)
     return {"material_identity":key,"existing":bool(matches),"sampled":any(r.has_sample for r in matches),"source_id":latest.id if eligible else None,"source_receipt":latest.receipt_no if eligible else None,"can_resample":eligible,"latest_id":latest.id if latest else None,"next_sequence":latest.resample_sequence+1 if latest else 0}
 
 @app.get("/api/v1/receipts/{rid}/resample-form")
@@ -937,7 +972,7 @@ def resample_form(rid: str, db: Session=Depends(get_db)):
     matches=identity_matches(db,r.material_identity)
     if not matches or matches[0].id != rid:
         raise HTTPException(409,"Only the latest sampling sequence can be resampled. Open the latest receipt.")
-    if not r.has_sample: raise HTTPException(409,"A sampled receipt is required for resampling")
+    if not r.can_resample: raise HTTPException(409,"Resampling requires a completed latest-receipt disposition, enabled resampling in Workflow Configuration, and no final sample flag.")
     return {**{k:getattr(r,k) for k in IDENTITY_FIELDS},"quantity":float(r.quantity),"uom":r.uom,"resample_of_id":r.id,"source_receipt_no":r.receipt_no}
 
 @app.post("/api/v1/receipts", response_model=ReceiptOut)
@@ -950,11 +985,15 @@ def create_receipt(data: ReceiptCreate, db: Session=Depends(get_db), request: Re
     if db.get_bind().dialect.name == 'postgresql':
         db.execute(text('LOCK TABLE receipts IN SHARE ROW EXCLUSIVE MODE'))
     key=identity(data.model_dump()); matches=identity_matches(db,key)
+    if any(sample.is_final for receipt in matches for sample in receipt.samples):
+        raise HTTPException(409,"A final sample has been designated. No further resampling is allowed for this material identity.")
     source=None
     if data.resample_of_id:
         source=db.get(Receipt,data.resample_of_id)
         if not source or source.material_identity!=key or not source.has_sample:
             raise HTTPException(409,"Resampling requires a matching receipt with an existing sample")
+        if not source.can_resample:
+            raise HTTPException(409,"Resampling requires a completed quality disposition on the latest receipt and no final sample flag")
         # Revalidate inside the existing PostgreSQL allocation lock: old forms
         # and concurrent requests must not create branches from earlier sequences.
         if not matches or matches[0].id != source.id:
@@ -976,6 +1015,7 @@ def create_receipt(data: ReceiptCreate, db: Session=Depends(get_db), request: Re
 def receipt_detail(rid: str, db: Session=Depends(get_db)):
     r=db.query(Receipt).options(joinedload(Receipt.material),joinedload(Receipt.supplier),joinedload(Receipt.specification).joinedload(Specification.attributes).joinedload(SpecificationAttribute.attribute),joinedload(Receipt.samples)).filter(Receipt.id==rid).first()
     if not r: raise HTTPException(404,"Receipt not found")
+    from .workflow_log import material_audit
     approved_results=(db.query(TestResult).join(Sample,TestResult.sample_id==Sample.id)
         .filter(Sample.receipt_id==rid,TestResult.result_status=="APPROVED").all())
     quality_summary={
@@ -992,10 +1032,12 @@ def receipt_detail(rid: str, db: Session=Depends(get_db)):
       "location":{"plant_code":r.plant_code,"plant_name":r.plant.plant_name if r.plant else None,"sms_code":r.sms_code,"sms_name":r.sms.sms_name if r.sms else None,"store_code":r.store_code,"store_name":r.store.store_name if r.store else None},
       "quantity":float(r.quantity),"uom":r.uom,"receipt_datetime":r.receipt_datetime,"specification":{"id":r.specification.id,"version":r.specification.version,"effective_from":r.specification.effective_from,"effective_to":r.specification.effective_to,
       "attributes":[{"id":x.id,"code":x.attribute.attribute_code,"name":x.attribute.attribute_name,"data_type":x.attribute.data_type,"uom":x.attribute.uom,"lsl":float(x.lsl) if x.lsl is not None else None,"aim_value":float(x.aim_value) if x.aim_value is not None else None,"usl":float(x.usl) if x.usl is not None else None,"target_value":x.target_value} for x in sorted(r.specification.attributes,key=lambda z:z.display_sequence)]},
-      "samples":[{"id":s.id,"sample_no":s.sample_no,"sample_type":s.sample_type,"sample_status":s.sample_status} for s in r.samples],
+      "samples":[{"id":s.id,"sample_no":s.sample_no,"sample_type":s.sample_type,"sample_status":s.sample_status,"is_final":s.is_final,"finalized_at":s.finalized_at,"finalized_by":s.finalized_by} for s in sorted(r.samples,key=lambda x:(x.sample_datetime,x.id),reverse=True)],
       "material_identity":r.material_identity,"resample_sequence":r.resample_sequence,"resample_of_id":r.resample_of_id,"resample_source_receipt":db.query(Receipt.receipt_no).filter(Receipt.id==r.resample_of_id).scalar() if r.resample_of_id else None,"has_sample":bool(r.samples),"can_resample":bool(r.can_resample),
       "quality_summary":quality_summary,
+      "can_mark_final":bool(r.can_mark_final),
       "workflow_log":workflow_history(db,r),
+      "sample_audit_log":material_audit(db,r),
     }
 
 @app.post("/api/v1/receipts/{rid}/submit")
@@ -1014,7 +1056,13 @@ def create_sample(rid:str,data:SampleCreate,db:Session=Depends(get_db), request:
     r=db.get(Receipt,rid)
     if not r: raise HTTPException(404,"Receipt not found")
     if db.get_bind().dialect.name == 'postgresql':
+        db.execute(text('LOCK TABLE receipts IN SHARE ROW EXCLUSIVE MODE'))
         db.execute(text('LOCK TABLE samples IN SHARE ROW EXCLUSIVE MODE'))
+    matches=identity_matches(db,r.material_identity)
+    if any(sample.is_final for receipt in matches for sample in receipt.samples):
+        raise HTTPException(409,'This material identity has a final sample; additional samples are not allowed')
+    if matches and matches[0].id!=rid:
+        raise HTTPException(409,'Create samples on the latest sampling sequence only')
     values=data.model_dump()
     parent=None
     if r.resample_sequence>0:
@@ -1027,6 +1075,30 @@ def create_sample(rid:str,data:SampleCreate,db:Session=Depends(get_db), request:
     log_workflow(db,r.id,3,[workflow_change("Sample number",None,s.sample_no),workflow_change("Sample type",None,s.sample_type),workflow_change("Sampling location",None,s.sampling_location),workflow_change("Sampling method",None,s.sampling_method),workflow_change("Inspection status",before,r.inspection_status)],request,s)
     db.commit(); db.refresh(s)
     return {"id":s.id,"sample_no":s.sample_no,"sample_status":s.sample_status}
+
+@app.post("/api/v1/samples/{sid}/mark-final")
+def mark_sample_final(sid:str,db:Session=Depends(get_db),request:Request=None):
+    # Use the same allocation lock as resampling so stale forms cannot bypass finality.
+    if db.get_bind().dialect.name == 'postgresql':
+        db.execute(text('LOCK TABLE receipts IN SHARE ROW EXCLUSIVE MODE'))
+        db.execute(text('LOCK TABLE samples IN SHARE ROW EXCLUSIVE MODE'))
+    sample=db.get(Sample,sid)
+    if not sample: raise HTTPException(404,'Sample not found')
+    receipt=db.get(Receipt,sample.receipt_id)
+    matches=identity_matches(db,receipt.material_identity)
+    if sample.is_final: return {'is_final':True,'finalized_at':sample.finalized_at,'finalized_by':sample.finalized_by}
+    if any(s.is_final for r in matches for s in r.samples):
+        raise HTTPException(409,'A final sample already exists for this material identity')
+    latest=db.query(Sample).filter(Sample.receipt_id==receipt.id).order_by(Sample.sample_datetime.desc(),Sample.id.desc()).first()
+    if not matches or matches[0].id!=receipt.id or not latest or latest.id!=sid:
+        raise HTTPException(409,'Only the latest sample on the latest sampling sequence can be marked final')
+    if sample.sample_status!='RESULTS_APPROVED':
+        raise HTTPException(409,'Approve the sample results before marking the sample final')
+    sample.is_final=True;sample.finalized_at=datetime.utcnow();sample.finalized_by=request.state.user.username
+    log_workflow(db,receipt.id,10,[workflow_change('Final sample',False,True)],request,sample)
+    db.commit()
+    return {'is_final':True,'finalized_at':sample.finalized_at,'finalized_by':sample.finalized_by}
+
 
 @app.post("/api/v1/samples/{sid}/{action}")
 def sample_action(sid:str,action:str,db:Session=Depends(get_db), request: Request = None):
@@ -1146,13 +1218,4 @@ def disposition(rid:str,data:DispositionIn,db:Session=Depends(get_db), request: 
 
 @app.get("/api/v1/dashboard")
 def dashboard(db:Session=Depends(get_db)):
-    total=db.query(Receipt).count()
-    return {
-      "total":total,
-      "pending_sampling":db.query(Receipt).filter(Receipt.inspection_status.in_(["PENDING_SAMPLING","SAMPLING_IN_PROGRESS"])).count(),
-      "lab_pending":db.query(Receipt).filter(Receipt.inspection_status.in_(["SAMPLE_SENT_TO_LAB","LAB_IN_PROGRESS","RESULTS_AVAILABLE"])).count(),
-      "under_review":db.query(Receipt).filter(Receipt.inspection_status=="UNDER_REVIEW").count(),
-      "on_hold":db.query(Receipt).filter(Receipt.inspection_status=="ON_HOLD").count(),
-      "released":db.query(Receipt).filter(Receipt.release_state=="RELEASED").count(),
-      "rejected":db.query(Receipt).filter(Receipt.release_state=="REJECTED").count(),
-    }
+    return {'total':db.query(Receipt).count(),**{key:db.query(Receipt).filter(condition).count() for key,condition in receipt_overview_conditions().items()}}

@@ -43,6 +43,28 @@ class BatchAnalysisTests(unittest.TestCase):
             reference_fields="supplier_batch_no", consolidation=policy, db=self.db,
         )
 
+    def test_supplier_material_list_deduplicates_receipts(self):
+        from app.alerts import supplier_materials
+        result=supplier_materials(self.db)
+        supplier=self.db.query(Supplier).one()
+        self.assertEqual(1,len(result[supplier.id]))
+        self.assertEqual('MAT',result[supplier.id][0]['material_code'])
+
+    def test_material_supplier_list_deduplicates_receipts(self):
+        from app.alerts import material_suppliers
+        result=material_suppliers(self.db)
+        material=self.db.query(Material).one()
+        self.assertEqual(1,len(result[material.id]))
+        self.assertEqual('SUP',result[material.id][0]['supplier_code'])
+
+    def test_alert_sample_logs_are_scoped_to_selected_sample(self):
+        from app.alerts import sample_logs
+        sample=self.db.query(Sample).filter_by(sample_no='S1').one()
+        result=sample_logs(sample.id,self.db)
+        self.assertEqual('S1',result['sample_no'])
+        self.assertTrue(result['logs'])
+        self.assertTrue(all(row['sample_no'] in (None,'S1') for row in result['logs']))
+
     def test_summary_can_skip_large_series_payload(self):
         data = batch_analysis(
             reference_fields="supplier_batch_no", consolidation="ALL",

@@ -39,3 +39,12 @@ def ensure_receipt_identity_schema(engine):
             conn.execute(text('ALTER TABLE receipts ALTER COLUMN material_identity SET NOT NULL'))
             conn.execute(text('ALTER TABLE receipts ALTER COLUMN resample_sequence SET NOT NULL'))
         conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS uq_receipt_identity_sequence ON receipts (material_identity,resample_sequence)'))
+
+
+def ensure_final_sample_schema(engine):
+    """Add explicit final designation without inferring or changing historical samples."""
+    with engine.begin() as conn:
+        columns={c['name'] for c in inspect(conn).get_columns('samples')}
+        for name,ddl in [('is_final','BOOLEAN NOT NULL DEFAULT FALSE'),('finalized_at','TIMESTAMP'),('finalized_by','VARCHAR')]:
+            if name not in columns:
+                conn.execute(text(f'ALTER TABLE samples ADD COLUMN {name} {ddl}'))

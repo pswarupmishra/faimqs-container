@@ -1,0 +1,150 @@
+Please review the following proposed enhancement to FAiQMS. The objective is to extend material acceptance and inspection into proactive supplier quality intelligence, identifying chemical composition drift and process instability even when material remains within specification.
+
+1. Supplier Quality Stability Matrix
+Provide a supplier-wise matrix with ferroalloy (FA) material grades as rows and chemical elements (C, Mn, Si, P, S, Cr, etc.) as columns. Each cell should independently indicate Western Electric (W) and Nelson (N) rule criticality based on chronological sample results.
+
+Illustrative matrix (not actual supplier data):
+
+FA	C	Mn	Si	P	S	Cr
+FeMn HC	🔴 W3 / 🟠 N2	🟡 W1 / 🟠 N2	🟢 W0 / 🟢 N0	🟠 W2 / 🔴 N3	🟢 W0 / 🟡 N1	—
+FeMn LC	🟡 W1 / 🟡 N1	🟢 W0 / 🟢 N0	🟠 W2 / 🟡 N1	🟢 W0 / 🟢 N0	🟡 W1 / 🟢 N0	—
+SiMn	🟢 W0 / 🟡 N1	🟠 W2 / 🔴 N3	🟡 W1 / 🟡 N1	🟢 W0 / 🟢 N0	🟢 W0 / 🟢 N0	—
+FeCr HC	🔴 W3 / 🔴 N3	—	🟡 W1 / 🟠 N2	🟢 W0 / 🟢 N0	🟠 W2 / 🟡 N1	🟡 W1 / 🟠 N2
+Legend: 0 Stable; 1 Watch; 2 Warning; 3 Critical; — Not applicable. Insufficient data must be shown separately in grey.
+
+Provide supplier, date range (30/90/180 days or custom), specification version and sample population filters, with summary counts by severity. Clicking a cell should open its detailed SQC workbench.
+
+2. Statistical rules engine
+Evaluate both rule sets independently against a statistically valid process baseline.
+
+Western Electric rule	Condition	Proposed severity
+WE1	One point beyond 3 sigma	Critical
+WE2	Two of three consecutive points beyond 2 sigma on the same side	Warning
+WE3	Four of five consecutive points beyond 1 sigma on the same side	Warning
+WE4	Eight consecutive points on the same side of the mean	Watch
+Nelson rule	Condition	Proposed severity
+N1	One point beyond 3 sigma	Critical
+N2	Nine consecutive points on the same side of the mean	Warning
+N3	Six consecutive points increasing or decreasing	Warning
+N4	Fourteen consecutive points alternating up and down	Watch
+N5	Two of three consecutive points beyond 2 sigma on the same side	Warning
+N6	Four of five consecutive points beyond 1 sigma on the same side	Warning
+N7	Fifteen consecutive points within 1 sigma	Watch
+N8	Eight consecutive points outside 1 sigma, with both sides represented	Warning
+Severity mappings are proposed business configurations, not universal severity classifications prescribed by these rules. Make them configurable.
+
+3. Cell-level SQC workbench
+Display the chronological sample trend with centre line, ±1/2/3 sigma zones, statistical control limits and applicable specification limits. Highlight rule violations and provide the rule ID, severity, sample IDs, goods receipt references, dates and violation frequency.
+
+Include sample count, mean, standard deviation, specification conformance percentage and Cp/Cpk/Pp/Ppk where statistically appropriate. Use an Individuals and Moving Range (I-MR) chart by default, assuming one independent measurement per receipt; consider X-bar/R or X-bar/S charts for rational subgroups.
+
+Example insight: Although samples conform to specification limits, a sustained upward shift in carbon concentration may indicate supplier process instability and warrant preventive investigation.
+
+4. Specification versioning
+Specification limits and statistical control limits must remain separate. USL/LSL come from the applicable specification version; centre line and control limits are derived from an approved statistical baseline.
+
+Support three analysis modes:
+
+Current specification version.
+Selected historical specification version.
+Cross-version analysis, displaying the applicable specification limits for each sample.
+A specification revision alone does not necessarily justify resetting the process baseline. Reset only for a justified process change or approved baseline revision. Avoid combining materially different process populations.
+
+5. Criticality determination
+For each rule set, derive the highest configured severity among triggered rules. Maintain both current criticality (rules ending at the latest observation) and period criticality (highest severity within the selected window).
+
+Distinguish insufficient data or an unavailable approved baseline from stable results. Record which rules could actually be evaluated. Establish and approve a statistically appropriate baseline before production monitoring.
+
+6. Resampling considerations
+Do not overwrite initial sample results with successful resamples, as this introduces statistical bias.
+
+Provide sample population options:
+
+First sample only: default supplier process stability assessment.
+Final accepted sample: acceptance analysis.
+Resamples only: resampling investigation.
+All samples: detailed laboratory investigation.
+Resamples from the same receipt should not automatically be treated as independent chronological process observations.
+
+7. Proposed technical architecture
+PostgreSQL sample data → statistical data preparation and baseline selection → independent Western Electric and Nelson rule engines → criticality aggregation and persistence → React matrix and SQC drilldown.
+
+Suggested components:
+
+Component	Technology
+Statistical computation	NumPy, Pandas, SciPy
+Rule evaluation	Deterministic Python engine
+Backend	FastAPI
+Persistence	PostgreSQL
+Matrix	React / AG Grid
+SQC charts	Plotly.js
+Configuration	PostgreSQL configuration tables
+Recalculation	Event-driven on sample approval
+8. Proposed database entities
+sqc_rule_master: rule definitions and configurable severity.
+sqc_analysis_config: analysis window and sample selection policy.
+sqc_process_baseline: approved mean, sigma and control limits.
+sqc_analysis_run: execution history.
+sqc_rule_violation: sample-level rule violation evidence.
+sqc_criticality_summary: precomputed matrix cell results.
+Primary analytical granularity: Supplier + FA Material Grade + Element + Statistical Baseline. Retain specification version as contextual information and an analysis filter.
+
+9. Proposed screens
+Supplier Stability Matrix.
+Element SQC Workbench.
+Supplier Comparison Matrix.
+Statistical Rule Configuration.
+Baseline Management.
+Supplier Quality Alerts.
+The proposed module name is FAiQMS – Supplier Quality Intelligence (SQI).
+
+The key value proposition is to detect deteriorating supplier quality before specification breaches or material rejections occur, enabling preventive supplier intervention.
+
+Further to the Supplier Quality Intelligence proposal, an important architectural requirement is that the SQC matrix must be calculated on demand. Performance is a key design consideration.
+
+1. On-demand computation workflow
+User selects supplier, period and specification → Run SQC Analysis → Bulk extraction from PostgreSQL → Group by FA grade and chemical element → Vectorized statistical rule evaluation → Render criticality matrix.
+
+No background statistical computation is required whenever a new sample is recorded.
+
+2. Performance optimization
+Component	Recommended approach
+Database extraction	Single bulk SQL query for the selected supplier and period, including necessary baseline and preceding-window context
+Indexing	Composite indexes aligned with actual query plans
+Data preparation	Polars or NumPy
+Statistical computation	Vectorized NumPy operations
+Western Electric and Nelson	Vectorized rolling-window evaluation
+Parallel processing	Across independent material-element combinations, where benchmarks justify it
+API	FastAPI; asynchronous job execution for larger requests
+Caching	Optional short-lived in-memory or Redis cache, keyed by filters, baseline, rule configuration and data revision
+Frontend	React matrix with lazy-loaded drilldowns
+Avoid individual database queries for each matrix cell (N+1 query problem).
+
+For illustration, 20 FA grades × 12 elements × 500 observations represents 240 cells, 120,000 observations and approximately 1.44 million rule-point evaluations across the 12 rules. This is a workload estimate, not a benchmark.
+
+Reuse identical rule conditions across both engines: WE1/N1, WE2/N5 and WE3/N6. WE4 and N2 can share run-length computation but have different thresholds.
+
+3. Proposed performance targets
+Observations	Target response time
+10,000	Under 1 second
+100,000	Under 3 seconds
+500,000	Under 5 seconds
+1 million	Under 10 seconds
+These are provisional engineering targets, not measured performance. Validate through end-to-end benchmarking, including database extraction, computation, serialization and concurrent requests.
+
+4. Revised persistence strategy
+Entity	Persistence
+sqc_rule_master	Permanent
+sqc_analysis_config	Permanent
+sqc_process_baseline	Permanent
+sqc_analysis_run	Optional audit trail
+sqc_rule_violation	On demand; persist only when required
+sqc_criticality_summary	Optional transient cache
+There is no need to permanently store every calculated matrix or statistical violation.
+
+5. Recommended technology stack
+PostgreSQL for indexed bulk extraction; Polars for data preparation; NumPy for vectorized rule computation; FastAPI for on-demand analytical APIs; React/AG Grid for the matrix; Plotly.js for detailed control charts.
+
+Separate matrix computation from chart generation. The initial API should return only criticality levels, triggered rule IDs and summary statistics. Detailed time-series data and control charts should be retrieved only when the user clicks a cell. Ensure drilldown results use the same data revision and baseline as the matrix.
+
+The objective is a lightweight, deterministic, high-performance analytical engine without unnecessary persistence or continuous background computation. Please consider this revision alongside the earlier functional proposal. Implementation choices and performance targets remain subject to validation against the existing FAiQMS schema and representative data volumes.

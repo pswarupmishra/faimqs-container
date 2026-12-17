@@ -1,0 +1,36 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Node / React
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+
+# Legacy SQLite migration backups
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+backend/fa_iqm.zip
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

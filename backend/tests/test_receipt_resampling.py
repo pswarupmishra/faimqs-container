@@ -1,0 +1,155 @@
+import unittest
+from datetime import datetime, timedelta
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+from fastapi import HTTPException
+from app.database import Base
+from app.models import (Plant,SmsLocation,StoreLocation,Material,Supplier,Specification,SpecificationAttribute,
+                        QualityAttribute,AttributeGroup,Receipt,Sample,TestResult,ReceiptWorkflowLog)
+from app.schemas import ReceiptCreate,ReceiptOut,SampleCreate,ResultIn,DispositionIn
+from app.main import (create_receipt,receipt_identity_check,resample_form,receipt_detail,submit_receipt,create_sample,
+                      sample_action,save_results,submit_results,approve_results,disposition,receipts,material_quality_register,batch_analysis)
+from app.receipt_identity import identity,ensure_receipt_identity_schema
+from app.sqi.data import extract
+
+class ReceiptResamplingTests(unittest.TestCase):
+    def setUp(self):
+        self.engine=create_engine('sqlite:///:memory:'); Base.metadata.create_all(self.engine);self.db=sessionmaker(bind=self.engine)()
+        db=self.db; p=Plant(plant_code='P',plant_name='Plant');m=Material(material_code='FA',material_name='FeMn',material_description='FeMn');v=Supplier(supplier_code='SUP',supplier_name='Supplier');g=AttributeGroup(group_code='CHEMISTRY',group_name='Chemistry')
+        db.add_all([p,m,v,g]);db.flush();sms=SmsLocation(plant_id=p.id,sms_code='SMS',sms_name='SMS');db.add(sms);db.flush();store=StoreLocation(sms_id=sms.id,store_code='STORE',store_name='Store');a=QualityAttribute(group_id=g.id,attribute_code='C',attribute_name='Carbon',uom='%');db.add_all([store,a]);db.flush();self.start=datetime(2026,1,1)
+        sp=Specification(material_id=m.id,version='V1',status='APPROVED',created_at=self.start-timedelta(days=1));db.add(sp);db.flush();sa=SpecificationAttribute(specification_id=sp.id,attribute_id=a.id,lsl=6,aim_value=7,usl=8,mandatory=True);db.add(sa);db.flush();self.sa=sa.id;self.spec=sp.id;self.m=m.id;self.v=v.id
+        self.fields=dict(plant_id=p.id,sms_id=sms.id,store_id=store.id,material_id=m.id,supplier_id=v.id,supplier_batch_no='SB-1',internal_batch_no='IB-1',po_no='PO-1',grn_no='GRN-1',vehicle_no='KA01AB1234',quantity=20,uom='MT',receipt_datetime=self.start)
+        db.commit()
+    def tearDown(self):self.db.close();self.engine.dispose()
+    def create(self,**changes): return create_receipt(ReceiptCreate(**dict(self.fields,**changes)),self.db)
+    def sample(self,r,value):
+        db=self.db;submit_receipt(r.id,db); s=create_sample(r.id,SampleCreate(),db); sid=s['id']
+        for action in ['collect','send-to-lab','receive-at-lab','start-testing']:sample_action(sid,action,db)
+        save_results(sid,[ResultIn(specification_attribute_id=self.sa,numeric_result=value)],db);submit_results(sid,db);approve_results(sid,db)
+        disposition(r.id,DispositionIn(disposition='ACCEPTED' if value<=8 else 'REJECTED',reason_text='Test decision'),db)
+        return db.get(Sample,sid)
+    def test_full_workflow_and_populations(self):
+        db=self.db; r=self.create(); rid=r.id;key=r.material_identity
+        self.assertEqual(r.resample_sequence,0);self.assertEqual(key,identity(self.fields));self.assertFalse(r.has_sample)
+        chk=receipt_identity_check(self.fields,db);self.assertTrue(chk['existing']);self.assertFalse(chk['can_resample'])
+        with self.assertRaises(HTTPException):self.create(quantity=25,receipt_datetime=self.start+timedelta(days=2))
+        first=self.sample(r,9); first_id=first.id
+        chk=receipt_identity_check(dict(self.fields,vehicle_no=' ka01ab1234 '),db);self.assertTrue(chk['can_resample']);self.assertEqual(chk['next_sequence'],1)
+        copy=resample_form(rid,db);self.assertEqual(copy['quantity'],20);self.assertEqual(copy['resample_of_id'],rid)
+        # A new spec must not silently alter the acceptance basis for the same physical receipt.
+        db.add(Specification(material_id=self.m,version='V2',status='APPROVED',created_at=self.start+timedelta(days=1)));db.commit()
+        rr=self.create(resample_of_id=rid,receipt_datetime=self.start+timedelta(days=2)); rrid=rr.id
+        self.assertEqual(rr.material_identity,key);self.assertEqual(rr.resample_sequence,1);self.assertEqual(rr.specification_id,self.spec);self.assertNotEqual(rr.receipt_no,r.receipt_no);self.assertEqual(rr.inspection_status,'DRAFT')
+        self.assertEqual(len(rr.samples),0)
+        with self.assertRaises(HTTPException):self.create(resample_of_id=rid,receipt_datetime=self.start+timedelta(days=3))
+        second=self.sample(rr,7);self.assertEqual(second.sample_type,'RETEST');self.assertEqual(second.parent_sample_id,first_id)
+        third=self.create(resample_of_id=rrid,receipt_datetime=self.start+timedelta(days=4));self.assertEqual(third.resample_sequence,2);self.assertEqual(third.material_identity,key)
+        self.assertEqual(db.get(Receipt,rid).inspection_status,'REJECTED');self.assertEqual(db.query(TestResult).filter_by(sample_id=first_id).one().numeric_result,9)
+        d=receipt_detail(rrid,db);self.assertEqual(d['resample_source_receipt'],r.receipt_no);self.assertEqual(d['resample_sequence'],1);self.assertTrue(d['has_sample']);self.assertEqual(len(d['workflow_log']),11)
+        self.assertTrue(any(x['field']=='Sampling sequence' for x in d['workflow_log'][0]['changes']))
+        self.assertEqual(len(receipts(limit=10,db=db)),3);self.assertEqual(len(material_quality_register(limit=10,db=db)),3)
+        args=(db,[self.v],self.start,self.start+timedelta(days=10))
+        initial=extract(*args,'FIRST',context=False);final=extract(*args,'FINAL',context=False);retests=extract(*args,'RESAMPLES',context=False);all_rows=extract(*args,'ALL',context=False)
+        self.assertEqual([float(x.value) for x in initial],[9]);self.assertEqual([float(x.value) for x in final],[7]);self.assertEqual([float(x.value) for x in retests],[7]);self.assertEqual(len(all_rows),2);self.assertEqual(len({x.material_identity for x in all_rows}),1)
+    def test_only_latest_sampling_sequence_can_resample(self):
+        db=self.db
+        r=self.create(); rid=r.id
+        self.assertFalse(receipt_detail(rid,db)['can_resample'])
+        self.sample(r,9)
+        self.assertTrue(receipt_detail(rid,db)['can_resample'])
+        self.assertTrue(ReceiptOut.model_validate(receipts(limit=10,db=db)[0]).can_resample)
+        # A newer draft blocks all actions on the chain immediately.
+        rr=self.create(resample_of_id=rid,receipt_datetime=self.start+timedelta(days=2)); rrid=rr.id
+        self.assertFalse(receipt_detail(rid,db)['can_resample'])
+        self.assertFalse(receipt_detail(rrid,db)['can_resample'])
+        self.assertFalse(receipt_identity_check(self.fields,db)['can_resample'])
+        with self.assertRaises(HTTPException) as ex: resample_form(rid,db)
+        self.assertEqual(ex.exception.status_code,409)
+        self.sample(rr,7)
+        # Once the retest is sampled, only that sequence can be used.
+        self.assertFalse(receipt_detail(rid,db)['can_resample'])
+        self.assertTrue(receipt_detail(rrid,db)['can_resample'])
+        chk=receipt_identity_check(self.fields,db)
+        self.assertEqual(chk['source_id'],rrid); self.assertEqual(chk['next_sequence'],2)
+        with self.assertRaises(HTTPException) as ex: self.create(resample_of_id=rid)
+        self.assertEqual(ex.exception.status_code,409)
+        with self.assertRaises(HTTPException) as ex: resample_form(rid,db)
+        self.assertEqual(ex.exception.status_code,409)
+        self.assertEqual(resample_form(rrid,db)['resample_of_id'],rrid)
+        # Reports must use global sequence order, not visible/filtered rows.
+        self.assertEqual({x.id:ReceiptOut.model_validate(x).can_resample for x in receipts(limit=10,db=db)}, {rid:False,rrid:True})
+        report=material_quality_register(limit=10,db=db)
+        self.assertEqual({x['id']:x['can_resample'] for x in report},{rid:False,rrid:True})
+        old_only=material_quality_register(date_to='2026-01-01',limit=10,db=db)
+        self.assertEqual([(x['id'],x['can_resample']) for x in old_only],[(rid,False)])
+        batches=batch_analysis(reference_fields='receipt_no',db=db)['batches']
+        self.assertEqual({x['latest_receipt_id']:x['can_resample'] for x in batches},{rid:False,rrid:True})
+        # Sequence, not transaction date, is authoritative, even for backdated entries.
+        third=self.create(resample_of_id=rrid,receipt_datetime=self.start-timedelta(days=1)); tid=third.id
+        self.assertEqual(third.resample_sequence,2)
+        self.assertFalse(receipt_detail(rrid,db)['can_resample'])
+        self.sample(third,7)
+        self.assertTrue(receipt_detail(tid,db)['can_resample'])
+        self.assertEqual(receipt_identity_check(self.fields,db)['source_id'],tid)
+        self.assertEqual(db.query(Receipt).count(),3)
+
+    def test_supplier_sampling_matrix(self):
+        from app.main import supplier_sampling_matrix
+        db=self.db
+        a=self.create();self.sample(a,9)
+        b=self.create(resample_of_id=a.id,receipt_datetime=self.start+timedelta(days=2));self.sample(b,7)
+        c=self.create(vehicle_no='KA02AB1234');self.sample(c,7)
+        d=self.create(vehicle_no='KA03AB1234');self.sample(d,9)
+        pending=self.create(vehicle_no='KA03AB1234',resample_of_id=d.id,receipt_datetime=self.start+timedelta(days=3))
+        report=supplier_sampling_matrix(db=db,date_from='2026-01-01',date_to='2026-01-01')
+        self.assertEqual(len(report['suppliers']),1)
+        group=report['suppliers'][0]
+        self.assertEqual(group['total'],3);self.assertEqual(group['resampled'],2)
+        self.assertEqual(group['counts']['REJECTED']['ACCEPTED'],1)
+        self.assertEqual(group['counts']['REJECTED']['OTHER'],1)
+        self.assertEqual(group['counts']['ACCEPTED']['ACCEPTED'],1)
+        self.assertAlmostEqual(group['percentages']['REJECTED']['ACCEPTED'],100/3)
+        self.assertAlmostEqual(sum(sum(r.values()) for r in group['percentages'].values()),100)
+        self.assertEqual(group['materials'][0]['counts'],group['counts'])
+        self.assertEqual(supplier_sampling_matrix(db=db,supplier_id='missing')['suppliers'],[])
+        self.assertEqual(supplier_sampling_matrix(db=db,date_from='2026-01-02')['suppliers'],[])
+        # Highest sequence is authoritative even with an earlier transaction date.
+        e=self.create(resample_of_id=b.id,receipt_datetime=self.start-timedelta(days=1));self.sample(e,9)
+        group=supplier_sampling_matrix(db=db)['suppliers'][0]
+        self.assertEqual(group['total'],3);self.assertEqual(group['counts']['REJECTED']['REJECTED'],1)
+        self.assertEqual(group['counts']['REJECTED']['ACCEPTED'],0)
+
+    def test_supplier_sampling_matrix_material_and_supplier_groups(self):
+        from app.main import supplier_sampling_matrix
+        db=self.db
+        a=self.create();self.sample(a,7)
+        material=Material(material_code='FA2',material_name='FeCr',material_description='FeCr')
+        supplier=Supplier(supplier_code='SUP2',supplier_name='Supplier 2')
+        db.add_all([material,supplier]);db.flush()
+        spec=Specification(material_id=material.id,version='V1',status='APPROVED',created_at=self.start-timedelta(days=1))
+        db.add(spec);db.commit()
+        other_material=self.create(material_id=material.id)
+        other_supplier=self.create(supplier_id=supplier.id)
+        rows=supplier_sampling_matrix(db=db)['suppliers']
+        self.assertEqual([row['total'] for row in rows],[2,1])
+        self.assertEqual(len(rows[0]['materials']),2)
+        self.assertEqual(rows[0]['counts']['OTHER']['OTHER'],1)
+        filtered=supplier_sampling_matrix(db=db,material_id=material.id)['suppliers']
+        self.assertEqual(len(filtered),1);self.assertEqual(filtered[0]['total'],1)
+        self.assertEqual(filtered[0]['materials'][0]['id'],material.id)
+        self.assertEqual(filtered[0]['percentages']['OTHER']['OTHER'],100)
+        self.assertEqual(supplier_sampling_matrix(db=db,supplier_id=supplier.id)['suppliers'][0]['total'],1)
+
+    def test_changed_identity_rejected_and_independent_receipt(self):
+        r=self.create();self.sample(r,7)
+        with self.assertRaises(HTTPException):self.create(resample_of_id=r.id,vehicle_no='KA02AB1234')
+        other=self.create(vehicle_no='KA02AB1234');self.assertEqual(other.resample_sequence,0);self.assertNotEqual(other.material_identity,r.material_identity)
+    def test_legacy_upgrade(self):
+        eng=create_engine('sqlite:///:memory:')
+        with eng.begin() as c:
+            c.execute(text('CREATE TABLE receipts(id VARCHAR PRIMARY KEY, plant_id VARCHAR, sms_id VARCHAR, store_id VARCHAR, plant_code VARCHAR, sms_code VARCHAR, store_code VARCHAR, material_id VARCHAR, supplier_id VARCHAR, supplier_batch_no VARCHAR, internal_batch_no VARCHAR, po_no VARCHAR, grn_no VARCHAR, vehicle_no VARCHAR, receipt_datetime VARCHAR)'))
+            fields={k:self.fields[k] for k in ('plant_id','sms_id','store_id','material_id','supplier_id','supplier_batch_no','internal_batch_no','po_no','grn_no','vehicle_no')}
+            c.execute(text('INSERT INTO receipts (id,plant_id,sms_id,store_id,material_id,supplier_id,supplier_batch_no,internal_batch_no,po_no,grn_no,vehicle_no,receipt_datetime) VALUES (:id,:plant_id,:sms_id,:store_id,:material_id,:supplier_id,:supplier_batch_no,:internal_batch_no,:po_no,:grn_no,:vehicle_no,:dt)'),[dict(fields,id='a',dt='2025-01-01'),dict(fields,id='b',dt='2025-01-02')])
+        ensure_receipt_identity_schema(eng);ensure_receipt_identity_schema(eng)
+        with eng.connect() as c:self.assertEqual(c.execute(text('SELECT material_identity,resample_sequence FROM receipts ORDER BY id')).all(),[(identity(self.fields),0),(identity(self.fields),1)])
+        eng.dispose()

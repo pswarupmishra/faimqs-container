@@ -3,7 +3,10 @@
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 command -v docker >/dev/null 2>&1 || { echo 'Install Docker Engine/Desktop with Docker Compose v2, then run ./deploy.sh again.' >&2; exit 1; }
-docker compose version >/dev/null
+docker compose version >/dev/null 2>&1 || { echo 'Install the Docker Compose plugin (docker compose). The legacy docker-compose command is not used.' >&2; exit 1; }
+engine_os=$(docker info --format '{{.OSType}}' 2>/dev/null) || { echo 'Cannot reach Docker. Start Docker Desktop with WSL2 integration, or start the Docker service on Linux and check your permissions.' >&2; exit 1; }
+[ "$engine_os" = linux ] || { echo 'FAIQM requires a Linux Docker engine. Switch Docker Desktop to Linux containers / WSL2.' >&2; exit 1; }
+docker compose up --help | grep -q -- '--wait' || { echo 'Update Docker Compose: this deployment requires up --wait health-check support.' >&2; exit 1; }
 # Generate a unique database secret only for a fresh deployment. Existing volumes
 # must keep their original role password; changing an env value does not rotate it.
 if [ ! -f .env ] && ! docker volume inspect faimqs_postgres_data >/dev/null 2>&1; then

@@ -33,7 +33,18 @@ const localDateTime = () => {
 };
 const today = () => localDateTime().slice(0, 10);
 function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="badge">{children}</span>;
+  const status =
+    typeof children === "string" || typeof children === "number"
+      ? String(children).trim().toUpperCase()
+      : Array.isArray(children) &&
+          children.every((child) => typeof child === "string" || typeof child === "number")
+        ? children.join("").trim().toUpperCase()
+        : undefined;
+  return (
+    <span className="badge" data-status={status}>
+      {children}
+    </span>
+  );
 }
 type GridSort = [string, (row: any) => any];
 function DataGrid({

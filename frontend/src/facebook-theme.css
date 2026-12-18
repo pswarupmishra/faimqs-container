@@ -573,6 +573,85 @@ dialog table tbody tr:hover {
   padding: 4px 10px;
 }
 
+/* Semantic status colours (data-status is set by the Badge component). */
+.badge[data-status="PASS"],
+.badge[data-status="RELEASED"],
+.badge[data-status="ACTIVE"],
+.badge[data-status="ENABLED"],
+.badge[data-status="APPROVED"],
+.badge[data-status="ACCEPTED"],
+.badge[data-status="COMPLETED"],
+.workflow .badge[data-status="PASS"],
+.workflow .badge[data-status="RELEASED"],
+.workflow .badge[data-status="ACTIVE"],
+.workflow .badge[data-status="ENABLED"],
+.workflow .badge[data-status="APPROVED"],
+.workflow .badge[data-status="ACCEPTED"],
+.workflow .badge[data-status="COMPLETED"] {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.badge[data-status="FAIL"],
+.badge[data-status="REJECTED"],
+.badge[data-status="CRITICAL"],
+.workflow .badge[data-status="FAIL"],
+.workflow .badge[data-status="REJECTED"],
+.workflow .badge[data-status="CRITICAL"] {
+  background: #fce8e6;
+  color: #a50e0e;
+}
+
+.badge[data-status="BLOCKED"],
+.badge[data-status$=" BLOCKED"],
+.badge[data-status="ON_HOLD"],
+.badge[data-status="HIGH"],
+.badge[data-status="MEDIUM"],
+.badge[data-status="WARNING"],
+.badge[data-status="CAUTION"],
+.badge[data-status="OVERDUE"],
+.workflow .badge[data-status="BLOCKED"],
+.workflow .badge[data-status$=" BLOCKED"],
+.workflow .badge[data-status="ON_HOLD"],
+.workflow .badge[data-status="HIGH"],
+.workflow .badge[data-status="MEDIUM"],
+.workflow .badge[data-status="WARNING"],
+.workflow .badge[data-status="CAUTION"],
+.workflow .badge[data-status="OVERDUE"] {
+  background: #fef7e0;
+  color: #7a4d00;
+}
+
+.badge[data-status="UNDER_REVIEW"],
+.badge[data-status="LAB_PENDING"],
+.badge[data-status="PENDING_SAMPLING"],
+.badge[data-status="PENDING"],
+.badge[data-status="IN_PROGRESS"],
+.badge[data-status="DRAFT"],
+.badge[data-status="SUBMITTED"],
+.badge[data-status="COLLECTED"],
+.badge[data-status="RECEIVED"],
+.badge[data-status="TESTING"],
+.badge[data-status="SAMPLING"],
+.badge[data-status="OPEN"],
+.badge[data-status="LOW"],
+.workflow .badge[data-status="UNDER_REVIEW"],
+.workflow .badge[data-status="LAB_PENDING"],
+.workflow .badge[data-status="PENDING_SAMPLING"],
+.workflow .badge[data-status="PENDING"],
+.workflow .badge[data-status="IN_PROGRESS"],
+.workflow .badge[data-status="DRAFT"],
+.workflow .badge[data-status="SUBMITTED"],
+.workflow .badge[data-status="COLLECTED"],
+.workflow .badge[data-status="RECEIVED"],
+.workflow .badge[data-status="TESTING"],
+.workflow .badge[data-status="SAMPLING"],
+.workflow .badge[data-status="OPEN"],
+.workflow .badge[data-status="LOW"] {
+  background: #e8f0fe;
+  color: #174ea6;
+}
+
 /*
  * Status pills keep semantic colours. These only reinforce the pill shape;
  * pass/fail/blocked/severity hues from the base themes are not recoloured

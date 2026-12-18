@@ -364,3 +364,16 @@ Receipt.can_resample = column_property(and_(
     Receipt.inspection_status.in_(["ACCEPTED","ACCEPTED_WITH_DEVIATION","CONDITIONALLY_ACCEPTED","REJECTED"]),
     exists(select(Disposition.id).where(Disposition.receipt_id==Receipt.id,Disposition.disposition==Receipt.inspection_status).correlate(Receipt.__table__)),
 ))
+
+class ReportingTicket(Base):
+    __tablename__ = 'reporting_tickets'
+    token_hash = Column(String, primary_key=True)
+    auth_session_id = Column(String, ForeignKey('auth_sessions.id', ondelete='CASCADE'), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    consumed = Column(Boolean, nullable=False, default=False)
+
+class ReportingSession(Base):
+    __tablename__ = 'reporting_sessions'
+    token_hash = Column(String, primary_key=True)
+    auth_session_id = Column(String, ForeignKey('auth_sessions.id', ondelete='CASCADE'), nullable=False)
+    expires_at = Column(DateTime, nullable=False)

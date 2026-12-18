@@ -10,6 +10,7 @@ import AttentionDocuments from "./AttentionDocuments";
 import AlertsDashboard from "./AlertsDashboard";
 import LaboratoryWorkbench from "./LaboratoryWorkbench";
 import ReadingControls from "./ReadingControls";
+import SelfServiceReporting, {openSuperset} from "./SelfServiceReporting";
 import TatReport from "./TatReport";
 import DatabaseConfiguration from "./DatabaseConfiguration";
 import WorkflowConfiguration from "./WorkflowConfiguration";
@@ -190,6 +191,7 @@ function UserManagement({ notify }: any) {
 
 function App() {
   const [reportSection,setReportSection]=useState("sample");
+  const [selfServiceError,setSelfServiceError]=useState("");
   const [overviewFilter,setOverviewFilter]=useState("total");
   const overviewCategories:Record<string,string>={"Total Receipts":"total","Pending Sampling":"pending_sampling","Lab Pending":"lab_pending","Quality Review":"under_review","On Hold":"on_hold","Released":"released","Rejected":"rejected"};
   const [attentionSection, setAttentionSection] = useState<"documents" | "workbook">("workbook");
@@ -344,7 +346,7 @@ const r = await apiFetch(API + url, {
               : tab === "analysis"
                 ? "Batch & Quality Analysis"
               : tab === "report"
-                ? (reportSection==="tat"?"TAT Report":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
+                ? (reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
                 : tab === "users"
                   ? "User Management"
                 : tab === "docs"
@@ -385,7 +387,7 @@ const r = await apiFetch(API + url, {
           </nav>}{k === "attention" && tab === "attention" && <nav className="sqiSidebarSubmenu" aria-label="Attention Engine submenu">
             <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}>Documents</button>
             <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}>Workbook</button>
-          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["tat","TAT Report"],["supplier","Supplier Performance"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0)}}>{label}</button>)}</nav>}</React.Fragment>
+          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["tat","TAT Report"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}>{label}</button>)}</nav>}</React.Fragment>
         ))}
         <div className="asideFoot">
           FERRO ALLOY STORE
@@ -644,7 +646,7 @@ const r = await apiFetch(API + url, {
           <AnalysisPage resample={allowedPages.includes("new")?beginResampling:undefined} materials={materials} suppliers={suppliers} notify={setMsg} />
         )}
         {tab === "report" && (
-          <ReportPage section={reportSection} resample={allowedPages.includes("new")?beginResampling:undefined} openReceipt={openReceipt} materials={materials} suppliers={suppliers} />
+          <ReportPage selfServiceError={selfServiceError} section={reportSection} resample={allowedPages.includes("new")?beginResampling:undefined} openReceipt={openReceipt} materials={materials} suppliers={suppliers} />
         )}
         {tab === "docs" && <DocumentationPage />}
         {tab === "users" && <UserManagement notify={setMsg} />}
@@ -1660,7 +1662,7 @@ function SupplierPerformanceReport({ materials, suppliers }: any) {
 }
 
 function ReportPage({section,...props}:any){
- return section==='sample'?<MaterialQualityReport {...props}/>:section==='supplier'?<SupplierPerformanceReport materials={props.materials} suppliers={props.suppliers}/>:<TatReport api={API} fetcher={apiFetch} materials={props.materials} suppliers={props.suppliers} openReceipt={props.openReceipt}/>;
+ return section==='self-service'?<SelfServiceReporting api={API} fetcher={apiFetch} error={props.selfServiceError}/>:section==='sample'?<MaterialQualityReport {...props}/>:section==='supplier'?<SupplierPerformanceReport materials={props.materials} suppliers={props.suppliers}/>:<TatReport api={API} fetcher={apiFetch} materials={props.materials} suppliers={props.suppliers} openReceipt={props.openReceipt}/>;
 }
 
 function MaterialQualityReport({ openReceipt, materials, suppliers, resample }: any) {

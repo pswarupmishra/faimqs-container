@@ -30,7 +30,7 @@ Stop with `docker compose down`; data remains in the named PostgreSQL volume. Do
 
 ### Deployment configuration
 
-- Three services: Nginx + React, FastAPI, PostgreSQL 16. Only the frontend port is published; API calls are proxied on the same origin.
+- Five services: Nginx + React, FastAPI, application PostgreSQL 16, native Superset, and a separate PostgreSQL metadata database. The UI (8080) and Superset workbook (8088) bind to localhost; database ports are not published. App API calls are proxied on the same origin.
 - No Python or Node installation is needed on the host, but the first build requires access to the image and package registries.
 - Fresh local deployment creates the schema and default SQI rules; it does not import existing quality records or populate demo receipts. Load demo data only in a disposable database using the application's Configuration tools.
 - Copy `.env.example` to `.env` to override the host port, bind address, or bootstrap password. The example DB password is only for local development. Never commit credentials. Changing POSTGRES_PASSWORD after database initialization does not change an existing PostgreSQL role.
@@ -178,3 +178,7 @@ Docker must be installed and its daemon running. The deployment command builds a
 ### WSL2 and enterprise RHEL setup
 
 See [the WSL2/RHEL deployment guide](docs/DEPLOYMENT-WSL-RHEL.md) for platform prerequisites, first startup, application and PostgreSQL credentials, persistence, backups and external PostgreSQL selection. The same `./deploy.sh` command uses a Linux Docker Engine on both platforms; the guide distinguishes Docker validation from host acceptance testing.
+
+### Native self-service reporting
+
+**Report → Self Service Reporting** opens Apache Superset with one read-only, complete sample-history dataset. Users create and edit owned charts/dashboards using native Superset. Dataset/database creation, uploads and SQL Lab are disabled; a dedicated PostgreSQL reader enforces source isolation. `./deploy.sh` also starts Superset on localhost:8088 with a separate persistent PostgreSQL metadata volume. See [self-service reporting setup and external PostgreSQL requirements](docs/SELF-SERVICE-REPORTING.md).

@@ -28,6 +28,8 @@ from .sqi.api import router as sqi_router, seed_defaults as seed_sqi_defaults
 from .receipt_identity import identity, IDENTITY_FIELDS, ensure_receipt_identity_schema
 from .workflow_log import record as log_workflow, change as workflow_change, receipt_changes, history as workflow_history
 
+from .reporting.api import router as reporting_router
+from .reporting.provision import provision as provision_reporting
 from .database_configuration import router as database_configuration_router
 from .tat_report import router as tat_report_router
 from .alerts import router as alerts_router, seed_defaults as seed_alert_defaults
@@ -45,6 +47,7 @@ async def lifespan(app):
     seed_sqi_defaults()
     seed_alert_defaults()
     seed_workflow_defaults()
+    provision_reporting()
     yield
 
 
@@ -53,6 +56,7 @@ app.include_router(attention_router)
 app.include_router(alerts_router)
 app.include_router(tat_report_router)
 app.include_router(database_configuration_router)
+app.include_router(reporting_router)
 app.include_router(workflow_configuration_router)
 app.include_router(sqi_router)
 app.add_middleware(
@@ -125,7 +129,7 @@ def ensure_master_user():
 @app.middleware("http")
 async def authenticate_api(request:Request,call_next):
     path=request.url.path
-    if request.method=="OPTIONS" or not path.startswith("/api/v1/") or path in {"/api/v1/health","/api/v1/auth/login"}:
+    if request.method=="OPTIONS" or not path.startswith("/api/v1/") or path in {"/api/v1/health","/api/v1/auth/login","/api/v1/reports/self-service/redeem","/api/v1/reports/self-service/validate"}:
         return await call_next(request)
     authorization=request.headers.get("authorization","")
     token=authorization[7:] if authorization.lower().startswith("bearer ") else ""

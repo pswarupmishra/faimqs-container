@@ -12,7 +12,11 @@ docker compose up --help | grep -q -- '--wait' || { echo 'Update Docker Compose:
 if [ ! -f .env ] && ! docker volume inspect faimqs_postgres_data >/dev/null 2>&1; then
     (umask 077; printf 'POSTGRES_PASSWORD=%s\n' "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" > .env)
 fi
-docker compose up -d --build --wait
+if [ -f .env ]; then chmod 600 .env; fi
+if [ -z "${SUPERSET_DB_PASSWORD:-}" ] && ! grep -q '^SUPERSET_DB_PASSWORD=' .env 2>/dev/null; then
+    (umask 077; printf 'SUPERSET_DB_PASSWORD=%s\n' "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" >> .env)
+fi
+docker compose up -d --build --wait --wait-timeout 900
 printf '\nFAIQM is ready. Default URL: http://localhost:8080 (see APP_PORT / BIND_ADDRESS overrides).\n'
 printf 'Initial admin password: docker compose exec backend cat /run/faimqs/bootstrap-password\n'
 printf 'PostgreSQL records and database configuration persist in named Docker volumes.\n'

@@ -30,7 +30,7 @@ exit 1
     def test_fresh_secret_is_private_and_survives_redeploy(self):
         self.assertEqual(self.run_script().returncode,0)
         config=self.root/'.env';value=config.read_text()
-        self.assertRegex(value,r'^POSTGRES_PASSWORD=[0-9a-f]{48}\n$')
+        self.assertRegex(value,r'^POSTGRES_PASSWORD=[0-9a-f]{48}\nSUPERSET_DB_PASSWORD=[0-9a-f]{48}\n$')
         self.assertEqual(config.stat().st_mode&0o777,0o600)
         self.assertEqual(self.run_script().returncode,0)
         self.assertEqual(config.read_text(),value)

@@ -1255,3 +1255,281 @@ dialog, .specModal, .analysisModal, .comparisonModal, .performanceTrendModal,
 .card small, .batchInfoLabel { color: var(--ap-secondary); }
 .labWorkbench button, .labWorkbenchFooter button { border-radius: 980px; padding: 10px 20px; }
 :root .labWorkbenchHeader > button { border-radius: 980px !important; padding: 8px 16px; }
+
+/* ==========================================================================
+ * Polish pass: retained pre-theme accents found in the full preview review
+ * ========================================================================== */
+
+/* 1. Attention cockpit: severity badge is wrapped in a <button>; the generic
+ *    pill-button chrome created an oversized grey oval around the badge.
+ *    Strip the button back to a plain click target so the badge itself is
+ *    the pill, consistent with badges elsewhere. */
+td button:has(> .badge),
+button:has(> .badge) {
+  background: transparent;
+  border: 0;
+  border-radius: 980px;
+  box-shadow: none;
+  padding: 0;
+}
+td button:has(> .badge):hover:not(:disabled),
+button:has(> .badge):hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+}
+td button:has(> .badge):active:not(:disabled),
+button:has(> .badge):active:not(:disabled) {
+  transform: none;
+}
+td button:has(> .badge) .badge { display: inline-block; }
+
+/* Severity badges: distinguish HIGH (orange) from MEDIUM (amber) and
+ * WATCH (blue-grey); CRITICAL already red above. */
+.badge[data-status="HIGH"] { background: #fdeadd; color: #a33e00; }
+.badge[data-status="WATCH"] { background: #e8f0fe; color: #174ea6; }
+
+/* 2. Documentation / wiki: black Apple titles, grouped white article card. */
+.wikiArticle, .sqiWikiArticle {
+  background: #fff;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+}
+.wikiHero h2, .wikiSection h2, .wikiSection h3,
+.sqiWikiHero h2, .sqiWikiArticle h2, .sqiWikiArticle h3,
+.wikiCard h3, .wikiStep h3, .wikiNote > b {
+  color: var(--ap-text);
+  letter-spacing: -0.02em;
+}
+.wikiHero h2, .sqiWikiHero h2 { letter-spacing: -0.026em; }
+.wikiSection p, .wikiSection li, .sqiWikiArticle p, .sqiWikiArticle li {
+  color: #3a3a3c;
+}
+.wikiCard, .sqiWikiContents {
+  background: #fff;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04);
+}
+.sqiWikiContents b { color: var(--ap-text); }
+.sqiWikiContents a { color: var(--ap-blue); border-radius: 8px; }
+.wikiNote, .sqiWikiNote {
+  background: rgba(118,118,128,.08);
+  border-left: 0;
+  border-radius: 14px;
+  color: #3a3a3c;
+}
+.logicFlow, .wikiArticle code {
+  background: rgba(118,118,128,.1);
+  border: 0;
+  border-radius: 12px;
+  color: var(--ap-text);
+}
+.wikiArticle code { border-radius: 6px; padding: 2px 6px; }
+.apiLink { border: 0; border-radius: 980px; background: var(--ap-grey-button); color: var(--ap-text); }
+.apiLink.primary { background: var(--ap-blue); color: #fff; }
+
+/* 3. SQI Analysis Filters: give the supplier multi-select two grid columns
+ *    so full supplier names show; Apple grey-fill fields to match. */
+.sqiFilters .sqiSupplierSelect { grid-column: span 2; min-width: 0; }
+.sqiRoot .sqiSupplierSelect select[multiple] {
+  width: 100%;
+  min-height: 96px;
+}
+.sqiRoot select, .sqiRoot input:not([type="checkbox"]), .sqiRoot textarea {
+  background: rgba(118,118,128,.1);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--ap-text);
+  padding: 10px 12px;
+}
+.sqiRoot select[multiple] option { padding: 4px 8px; border-radius: 6px; }
+.sqiRoot label { color: var(--ap-secondary); }
+.sqiHeading, .sqiRoot h3 { color: var(--ap-text); letter-spacing: -0.018em; }
+.sqiHeading svg { color: var(--ap-blue); }
+@media (max-width: 560px) {
+  .sqiFilters .sqiSupplierSelect { grid-column: span 1; }
+}
+
+/* SQI extras: no blue top rule on the hero, segmented-style tabs,
+ * rounded summary groups and count chips. */
+.sqiHero { border-top: 0; }
+.sqiTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  background: rgba(118,118,128,.14);
+  border-radius: 980px;
+  padding: 3px;
+}
+.sqiTabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 980px;
+  color: #3a3a3c;
+  font-weight: 500;
+  padding: 7px 16px;
+}
+.sqiTabs button:hover:not(:disabled) { background: transparent; color: var(--ap-text); }
+.sqiTabs button.active {
+  background: #fff;
+  border: 0;
+  color: var(--ap-text);
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
+}
+.sqiSummaryGroup {
+  background: rgba(118,118,128,.06);
+  border: 0;
+  border-radius: 16px;
+  padding: 16px;
+}
+.sqiCount { border: 0; border-radius: 980px; padding: 5px 12px; font-weight: 600; }
+.sqiKpi { background: #fff; border: 0; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+.sqiBaselineNote, .sqiInsight {
+  background: rgba(118,118,128,.08);
+  border-left: 0;
+  border-radius: 14px;
+}
+.sqiTableWrap { border: 0; border-radius: 14px; }
+.sqiRoot .sqiTableWrap th { background: transparent; color: var(--ap-secondary); }
+
+/* 4a. Alerts: remove heavy blue top border from supplier panels,
+ *     black headings, softer selected severity card. */
+.app main .alertsEntityPanel.panel { border-top: 0; border-radius: 18px; }
+.alertsDashboardTools h2, .alertsEntityIdentity h3,
+.alertsDashboardHeading h2 { color: var(--ap-text); letter-spacing: -0.02em; }
+.alertsEntityIdentity .eyebrow { color: var(--ap-secondary); }
+.alertsSeverityCard {
+  background: #fff;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+  color: var(--ap-text);
+}
+.alertsSeverityCard:hover { box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+.alertsSeverityCard.selected {
+  background: #fff;
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--ap-blue), 0 8px 32px rgba(0,0,0,.06);
+}
+.alertsCalculationSlot {
+  background: rgba(118,118,128,.06);
+  border: 0;
+  border-radius: 14px;
+  color: var(--ap-secondary);
+}
+
+/* 4b. Attention severity cards + Supplier Performance KPI cards:
+ *     plain white Apple cards; meaning carried by label/icon colour. */
+.attentionCards .severityCard, .performanceKpi {
+  background: #fff;
+  border: 0;
+  border-left: 0;
+  border-top: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+}
+.attentionCards .severityCard.critical,
+.attentionCards .severityCard.high,
+.attentionCards .severityCard.medium,
+.attentionCards .severityCard.watch,
+.performanceKpi.accepted,
+.performanceKpi.accepted_with_deviation,
+.performanceKpi.rejected,
+.performanceKpi.other {
+  border-left: 0;
+  border-top: 0;
+}
+.performanceKpi:hover:not(:disabled) { background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+.performanceKpi.selected {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ap-blue), 0 8px 32px rgba(0,0,0,.06);
+}
+.severityCard.critical .design4CardHeading { color: #d70015; }
+.severityCard.high .design4CardHeading { color: #c93400; }
+.severityCard.medium .design4CardHeading { color: #7a4d00; }
+.severityCard.watch .design4CardHeading { color: #174ea6; }
+.performanceKpi.accepted .design4CardHeading { color: #187a35; }
+.performanceKpi.accepted_with_deviation .design4CardHeading { color: #7a4d00; }
+.performanceKpi.rejected .design4CardHeading { color: #d70015; }
+.performanceKpi.other .design4CardHeading { color: var(--ap-secondary); }
+.severityCard .design4MetricText > strong,
+.performanceKpi .design4MetricText > strong { color: var(--ap-text); }
+
+/* Supplier Performance extras: flat hero, segmented metric switch,
+ * grey compare pill, black bar labels. */
+.supplierPerformanceHero, .attentionHero {
+  background: #fff;
+  border: 0;
+  border-top: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+}
+.metricSwitch button.active {
+  background: #fff;
+  border: 0;
+  color: var(--ap-text);
+  box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
+}
+.samplingCompareAction button {
+  background: var(--ap-grey-button);
+  border: 0;
+  color: var(--ap-text);
+}
+.performanceBarLabel b { color: var(--ap-text); }
+.contributorPanel { border-top: 0; }
+
+/* 5. Batch detail: Sample Identification panel matches neighbouring
+ *    rounded white panels; inner chips/boxes softened to match. */
+.limsIdentityPanel.panel, .batchInfoPanel.panel {
+  background: #fff;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+  overflow: hidden;
+}
+.limsCardHeader, .limsEssentialFields, .limsAdditional { border-color: rgba(0,0,0,.06); }
+.limsStateRow > span {
+  background: rgba(118,118,128,.1);
+  border: 0;
+  border-radius: 980px;
+  color: #3a3a3c;
+  padding: 4px 10px;
+}
+.limsTraceability {
+  background: rgba(118,118,128,.07);
+  border: 0;
+  border-radius: 14px;
+}
+.limsTraceability code { color: #3a3a3c; }
+.limsField dd { color: var(--ap-text); }
+.limsField dt, .limsOverline { color: var(--ap-secondary); }
+.limsQr { border: 0; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.05); }
+
+/* Polish extras from the same review */
+:root .app main :is(.supplierPerformanceHero, .attentionHero) {
+  border: 0;
+  border-radius: 18px;
+}
+:root .app main .severityCard .design4CardHeading > svg,
+:root .app main .performanceKpi .design4CardHeading > svg { color: inherit; }
+.sqiSummaryGroup > :is(b, strong, h3) { color: var(--ap-text); }
+.alertsDashboardTools label { color: var(--ap-secondary); }
+.alertsDashboardTools input {
+  background: rgba(118,118,128,.1);
+  border: 1px solid transparent;
+  border-radius: 980px;
+  padding: 10px 16px;
+}
+.comparisonAction {
+  background: var(--ap-grey-button);
+  border: 0;
+  color: var(--ap-text);
+}
+.selfServiceHero {
+  background: rgba(118,118,128,.06);
+  border: 0;
+  border-radius: 18px;
+}
+.selfServiceHero h3, .selfServiceNote h3, .selfServiceHero dd { color: var(--ap-text); }

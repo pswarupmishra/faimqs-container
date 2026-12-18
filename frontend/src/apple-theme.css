@@ -1,0 +1,1257 @@
+/*
+ * Apple-style theme for FA-IQM.
+ *
+ * Presentation only: this file restyles existing markup and must never be
+ * relied on for behaviour. It is imported last in main.tsx so these rules
+ * override the base, compact, analysis and clean-header stylesheets.
+ * Quality/status colours (pass, fail, blocked, severity, ...) are
+ * deliberately left alone so dispositions stay distinguishable.
+ */
+
+:root {
+  --ap-blue: #0071e3;
+  --ap-blue-hover: #0077ed;
+  --ap-blue-active: #006edb;
+  --ap-blue-tint: #e8f2fe;
+  --ap-bg: #f5f5f7;
+  --ap-card: #ffffff;
+  --ap-text: #1d1d1f;
+  --ap-secondary: #6e6e73;
+  --ap-grey-button: #e8e8ed;
+  --ap-grey-button-hover: #dcdce1;
+  --ap-hover: #f5f5f7;
+  --ap-divider: #d2d2d7;
+  --ap-border-soft: #e8e8ed;
+  --ap-shadow: 0 4px 24px rgba(0, 0, 0, 0.04), 0 1px 4px rgba(0, 0, 0, 0.04);
+  --ap-shadow-raised: 0 12px 40px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --ap-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica,
+    Arial, sans-serif;
+}
+
+/* ------------------------------------------------------------------ base */
+
+body {
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  font-family: var(--ap-font);
+  font-size: calc(15px * var(--user-font-scale, 1));
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--ap-font);
+}
+
+a {
+  color: var(--ap-blue);
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+::selection {
+  background: var(--ap-blue-tint);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ap-blue);
+  outline-offset: 2px;
+}
+
+.muted,
+header p,
+.hero p,
+.eyebrow {
+  color: var(--ap-secondary);
+}
+
+.eyebrow {
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------- sidebar */
+
+.app {
+  background: var(--ap-bg);
+}
+
+.app > aside {
+  background: var(--ap-card);
+  color: var(--ap-text);
+  box-shadow: var(--ap-shadow);
+  padding: 16px 8px;
+  gap: 2px;
+}
+
+.brand {
+  border-bottom: 1px solid var(--ap-border-soft);
+  padding: 4px 8px 16px;
+  margin-bottom: 12px;
+}
+
+.brand .jswLogoPlate {
+  background: var(--ap-card);
+  border-radius: 8px;
+}
+
+.brand b,
+.brandProduct b {
+  color: var(--ap-blue);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.brand small,
+.brandProduct small {
+  color: var(--ap-secondary);
+}
+
+.app > aside button {
+  background: transparent;
+  color: var(--ap-text);
+  border: 0;
+  border-left: 0;
+  border-radius: 8px;
+  padding: 11px 12px;
+  font-size: calc(15px * var(--user-font-scale, 1));
+  font-weight: 500;
+  transition: background-color 0.15s ease;
+}
+
+.app > aside button:hover {
+  background: var(--ap-hover);
+  color: var(--ap-text);
+  border-left-color: transparent;
+}
+
+.app > aside button.active {
+  background: var(--ap-blue-tint);
+  color: var(--ap-blue);
+  border-left-color: transparent;
+  font-weight: 600;
+}
+
+.sqiSidebarSubmenu {
+  border-left: 1px solid var(--ap-divider);
+}
+
+.app > aside .sqiSidebarSubmenu button {
+  font-size: calc(14px * var(--user-font-scale, 1));
+  color: var(--ap-secondary);
+}
+
+.app > aside .sqiSidebarSubmenu button.active {
+  color: var(--ap-blue);
+}
+
+.asideFoot {
+  color: var(--ap-secondary);
+  border-top: 1px solid var(--ap-border-soft);
+  padding-top: 14px;
+}
+
+.asideFoot span {
+  color: var(--ap-secondary);
+}
+
+/* ---------------------------------------------------------------- header */
+
+main {
+  background: var(--ap-bg);
+}
+
+main > header {
+  background: var(--ap-card);
+  border-radius: 8px;
+  box-shadow: var(--ap-shadow);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+main > header h1 {
+  color: var(--ap-text);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+main > header p {
+  color: var(--ap-secondary);
+}
+
+.userMenu {
+  color: var(--ap-text);
+}
+
+.userMenu small {
+  color: var(--ap-secondary);
+}
+
+.readingControls {
+  background: var(--ap-hover);
+  border-color: transparent;
+  border-radius: 20px;
+}
+
+.readingControls button {
+  color: var(--ap-secondary);
+  border-radius: 20px;
+}
+
+.readingControls button:hover {
+  background: var(--ap-grey-button);
+}
+
+.readingControls select {
+  background: transparent;
+  color: var(--ap-secondary);
+}
+
+/* ------------------------------------------------- cards, panels, heroes */
+
+.card,
+.panel,
+.hero,
+.reportCard,
+.analysisChartCard,
+.alertsEntityPanel,
+.alertsSeverityCard,
+.performancePanel,
+.contributorPanel,
+.dataActionCard,
+.dataManagementPanel,
+.bawChart,
+.bawTechnicalContext,
+.bawStatSummary,
+.bawCalculation,
+.bawMetrics article,
+.selfServiceHero,
+.dbSummaryCards > *,
+.attentionCards > *,
+.wikiCards > *,
+.erdEntity {
+  background: var(--ap-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--ap-shadow);
+}
+
+.panel {
+  margin-bottom: 16px;
+}
+
+.panel h2,
+.panel h3,
+.hero h2,
+.design4Heading,
+.design4ReportHeader h2,
+.batchInfoHeader h2,
+.alertsDashboardHeading h2 {
+  color: var(--ap-text);
+  font-weight: 600;
+}
+
+/* Section headings that older themes painted as dark/gradient bars. */
+:root .app main :is(
+    .panel > .design4Heading,
+    .panel > .panelTitle:has(.design4Heading),
+    .design4ReportHeader,
+    .batchInfoHeader
+  ) {
+  background: var(--ap-card) !important;
+  color: var(--ap-text) !important;
+  border-bottom: 1px solid var(--ap-border-soft);
+  box-shadow: none;
+}
+
+:root .app main :is(.design4Heading, .design4ReportHeader h2, .batchInfoHeader h2) {
+  color: var(--ap-text) !important;
+}
+
+:root .app main :is(.attentionHero, .supplierPerformanceHero) {
+  background: var(--ap-card) !important;
+  color: var(--ap-text);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--ap-shadow);
+}
+
+:root .app main .attentionHero :is(h2, p, .eyebrow),
+.app main .attentionHero h2 {
+  color: var(--ap-text) !important;
+}
+
+.card small,
+.batchInfoLabel {
+  color: var(--ap-secondary);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.card strong,
+.batchInfoText strong {
+  color: var(--ap-text);
+  font-weight: 700;
+}
+
+/* Overview / metric tiles: white grouped tiles, blue ring when selected. */
+.overviewFilterCard {
+  background: var(--ap-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--ap-shadow);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.overviewFilterCard:hover {
+  background: var(--ap-hover);
+  border-color: rgba(0, 0, 0, 0.05);
+}
+
+.overviewFilterCard.selected {
+  background: var(--ap-blue-tint);
+  border-color: var(--ap-blue);
+  box-shadow: 0 0 0 1px var(--ap-blue);
+}
+
+.overviewFilterCard .batchInfoTile,
+.design4Tiles > .batchInfoTile,
+.design4OverviewCards > .batchInfoTile,
+.batchInfoHighlights .batchInfoTile,
+.batchInfoTile {
+  background: transparent;
+  border: 0;
+  border-left: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.design4Tiles > .batchInfoTile,
+.design4OverviewCards > .batchInfoTile {
+  background: var(--ap-card);
+  box-shadow: var(--ap-shadow);
+}
+
+.batchInfoTile .design4RuleIcon,
+.design4RuleIcon {
+  background: var(--ap-blue-tint);
+  color: var(--ap-blue);
+  border-radius: 50%;
+}
+
+/* --------------------------------------------------------------- buttons */
+
+button {
+  background: var(--ap-grey-button);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--ap-text);
+  font-weight: 600;
+  padding: 8px 16px;
+  transition: background-color 0.15s ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--ap-grey-button-hover);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.primary,
+button.primary,
+.dataGridExport,
+.perspectiveSwitch button.active,
+.metricSwitch button.active {
+  background: var(--ap-blue);
+  border-color: var(--ap-blue);
+  color: #ffffff;
+}
+
+.primary:hover:not(:disabled),
+button.primary:hover:not(:disabled),
+.dataGridExport:hover:not(:disabled) {
+  background: var(--ap-blue-hover);
+}
+
+.primary:active:not(:disabled),
+button.primary:active:not(:disabled),
+.dataGridExport:active:not(:disabled) {
+  background: var(--ap-blue-active);
+}
+
+.wikiStep > span,
+.erdEntity h3 {
+  background: var(--ap-blue);
+  color: #ffffff;
+}
+
+/* Destructive / caution actions keep their warning colours. */
+.danger,
+.dangerAction,
+.rejectAction,
+.masterResetButton {
+  background: #ffebe9;
+  border-color: transparent;
+  color: #c13515;
+}
+
+.danger:hover:not(:disabled),
+.dangerAction:hover:not(:disabled),
+.rejectAction:hover:not(:disabled) {
+  background: #ffdcd6;
+  border-color: transparent;
+}
+
+.deviationAction {
+  border-radius: 6px;
+}
+
+.link,
+td.link {
+  color: var(--ap-blue);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- inputs */
+
+input,
+select,
+textarea,
+.formgrid input,
+.formgrid select,
+.formgrid textarea,
+.inlineForm input,
+.inlineForm select,
+.attributeForm input,
+.attributeForm select,
+.specRow input,
+.specRow select,
+.specAttrs input,
+.specAttrs select,
+.lab input,
+.loginCard input,
+.userCreateForm input,
+.userCreateForm select,
+.groupNameField input,
+.userTable input,
+.userTable select,
+.specModal > label select,
+.reportFilterGrid input,
+.reportFilterGrid select,
+.performanceFilters input,
+.performanceFilters select,
+.bawToolbar select {
+  background: var(--ap-card);
+  border: 1px solid var(--ap-divider);
+  border-radius: 6px;
+  color: var(--ap-text);
+  caret-color: var(--ap-blue);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ap-secondary);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--ap-blue);
+  box-shadow: 0 0 0 2px var(--ap-blue-tint);
+  outline: none;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ap-blue);
+  box-shadow: none;
+}
+
+.formgrid label,
+.inlineForm label,
+.specAttrs label,
+.attributeForm label,
+.loginCard label,
+.userCreateForm label,
+.groupNameField {
+  color: var(--ap-secondary);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+/* Search / filter bars: light-grey pills, like the Apple search field. */
+.dataGridToolbar,
+.dataGridColumnFilters {
+  background: var(--ap-card);
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--ap-shadow);
+}
+
+.dataGridToolbar input,
+.dataGridColumnFilters input {
+  background: var(--ap-hover);
+  border: 1px solid transparent;
+  border-radius: 20px !important;
+  padding: 8px 14px !important;
+}
+
+.dataGridToolbar select {
+  background: var(--ap-hover);
+  border: 1px solid transparent;
+  border-radius: 20px !important;
+  padding: 8px 12px !important;
+}
+
+.dataGridToolbar input:focus,
+.dataGridColumnFilters input:focus,
+.dataGridToolbar select:focus {
+  background: var(--ap-card);
+  border-color: var(--ap-blue);
+}
+
+.dataGridPager button {
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.tablewrap {
+  border: 1px solid var(--ap-border-soft);
+  border-radius: 8px;
+  background: var(--ap-card);
+}
+
+table {
+  color: var(--ap-text);
+}
+
+.app table th,
+dialog table th,
+th {
+  background: var(--ap-hover) !important;
+  color: var(--ap-secondary);
+  border-bottom: 1px solid var(--ap-border-soft);
+  font-weight: 600;
+}
+
+.app table td,
+dialog table td,
+td {
+  border-bottom-color: var(--ap-border-soft);
+}
+
+tbody tr:hover,
+.app table tbody tr:hover,
+dialog table tbody tr:hover {
+  background: #f5f6f7;
+}
+
+/* ---------------------------------------------------------------- badges */
+
+.badge,
+.groupTag,
+.samplingSequence {
+  background: var(--ap-hover);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  color: var(--ap-secondary);
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+/* Semantic status colours (data-status is set by the Badge component). */
+.badge[data-status="PASS"],
+.badge[data-status="RELEASED"],
+.badge[data-status="ACTIVE"],
+.badge[data-status="ENABLED"],
+.badge[data-status="APPROVED"],
+.badge[data-status="ACCEPTED"],
+.badge[data-status="COMPLETED"],
+.workflow .badge[data-status="PASS"],
+.workflow .badge[data-status="RELEASED"],
+.workflow .badge[data-status="ACTIVE"],
+.workflow .badge[data-status="ENABLED"],
+.workflow .badge[data-status="APPROVED"],
+.workflow .badge[data-status="ACCEPTED"],
+.workflow .badge[data-status="COMPLETED"] {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.badge[data-status="FAIL"],
+.badge[data-status="REJECTED"],
+.badge[data-status="CRITICAL"],
+.workflow .badge[data-status="FAIL"],
+.workflow .badge[data-status="REJECTED"],
+.workflow .badge[data-status="CRITICAL"] {
+  background: #fce8e6;
+  color: #a50e0e;
+}
+
+.badge[data-status="BLOCKED"],
+.badge[data-status$=" BLOCKED"],
+.badge[data-status="ON_HOLD"],
+.badge[data-status="HIGH"],
+.badge[data-status="MEDIUM"],
+.badge[data-status="WARNING"],
+.badge[data-status="CAUTION"],
+.badge[data-status="OVERDUE"],
+.workflow .badge[data-status="BLOCKED"],
+.workflow .badge[data-status$=" BLOCKED"],
+.workflow .badge[data-status="ON_HOLD"],
+.workflow .badge[data-status="HIGH"],
+.workflow .badge[data-status="MEDIUM"],
+.workflow .badge[data-status="WARNING"],
+.workflow .badge[data-status="CAUTION"],
+.workflow .badge[data-status="OVERDUE"] {
+  background: #fef7e0;
+  color: #7a4d00;
+}
+
+.badge[data-status="UNDER_REVIEW"],
+.badge[data-status="LAB_PENDING"],
+.badge[data-status="PENDING_SAMPLING"],
+.badge[data-status="PENDING"],
+.badge[data-status="IN_PROGRESS"],
+.badge[data-status="DRAFT"],
+.badge[data-status="SUBMITTED"],
+.badge[data-status="COLLECTED"],
+.badge[data-status="RECEIVED"],
+.badge[data-status="TESTING"],
+.badge[data-status="SAMPLING"],
+.badge[data-status="OPEN"],
+.badge[data-status="LOW"],
+.workflow .badge[data-status="UNDER_REVIEW"],
+.workflow .badge[data-status="LAB_PENDING"],
+.workflow .badge[data-status="PENDING_SAMPLING"],
+.workflow .badge[data-status="PENDING"],
+.workflow .badge[data-status="IN_PROGRESS"],
+.workflow .badge[data-status="DRAFT"],
+.workflow .badge[data-status="SUBMITTED"],
+.workflow .badge[data-status="COLLECTED"],
+.workflow .badge[data-status="RECEIVED"],
+.workflow .badge[data-status="TESTING"],
+.workflow .badge[data-status="SAMPLING"],
+.workflow .badge[data-status="OPEN"],
+.workflow .badge[data-status="LOW"] {
+  background: #e8f0fe;
+  color: #174ea6;
+}
+
+/*
+ * Status pills keep semantic colours. These only reinforce the pill shape;
+ * pass/fail/blocked/severity hues from the base themes are not recoloured
+ * to blue.
+ */
+.pass,
+.fail,
+.pending,
+.good,
+.critical,
+.high,
+.medium,
+.low,
+.caution,
+.comparisonPass,
+.comparisonFail,
+.comparisonPending,
+.bawStatus {
+  border-radius: 20px;
+}
+
+/* ------------------------------------------------------------------ tabs */
+
+.configTabs,
+.configPrimaryTabs,
+.attentionTabs,
+.analysisTabs,
+.performanceTrendTabs,
+.chartPointTabs {
+  border-bottom: 1px solid var(--ap-border-soft);
+  background: transparent;
+}
+
+.configTabs button,
+.configPrimaryTabs button,
+.attentionTabs button,
+.analysisTabs button,
+.bawTabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  color: var(--ap-secondary);
+  font-weight: 600;
+}
+
+.configTabs button:hover,
+.configPrimaryTabs button:hover,
+.attentionTabs button:hover,
+.analysisTabs button:hover,
+.bawTabs button:hover {
+  background: var(--ap-hover);
+  color: var(--ap-text);
+}
+
+.configTabs button.active,
+.configPrimaryTabs button.active,
+.attentionTabs button.active,
+.analysisTabs button.active,
+.bawTabs button[aria-selected="true"] {
+  background: transparent;
+  border-bottom-color: var(--ap-blue);
+  color: var(--ap-blue);
+}
+
+.bawViewSwitch,
+.metricSwitch,
+.perspectiveSwitch {
+  background: var(--ap-hover);
+  border-color: transparent;
+  border-radius: 8px;
+}
+
+.bawViewSwitch button[aria-pressed="true"] {
+  background: var(--ap-card);
+  color: var(--ap-blue);
+  border-radius: 6px;
+  box-shadow: var(--ap-shadow);
+}
+
+/* ------------------------------------------------------ messages & notes */
+
+.message,
+.groupNotice,
+.resampleNotice,
+.labWorkbenchNotice,
+.dataSafetyNote {
+  background: var(--ap-blue-tint);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ap-text);
+}
+
+.loginError,
+.labWorkbenchError {
+  background: #ffebe9;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #c13515;
+}
+
+.empty,
+.smallEmpty {
+  color: var(--ap-secondary);
+}
+
+/* --------------------------------------------------------------- modals */
+
+.modalBackdrop {
+  background: rgba(244, 244, 244, 0.65);
+}
+
+dialog,
+.specModal,
+.analysisModal,
+.comparisonModal,
+.performanceTrendModal,
+.samplingMatrixModal,
+.batchAnalysisWorkspace,
+.labWorkbench,
+.alertsEvidenceDialog {
+  background: var(--ap-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 12px;
+  box-shadow: var(--ap-shadow-raised);
+  color: var(--ap-text);
+}
+
+dialog::backdrop,
+.batchAnalysisWorkspace::backdrop {
+  background: rgba(244, 244, 244, 0.65);
+  backdrop-filter: none;
+}
+
+.bawHeader,
+.bawTabs,
+.bawFooter,
+.labWorkbenchHeader,
+.labWorkbenchFooter,
+.sqiBaselineHelpHeader {
+  background: var(--ap-card);
+  border-color: var(--ap-border-soft);
+}
+
+.bawBody {
+  background: var(--ap-bg);
+}
+
+.bawHeader h2,
+.labWorkbenchHeader h2 {
+  color: var(--ap-text);
+}
+
+:root :is(.specModal, .analysisModal) > .panelTitle,
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) {
+  background: var(--ap-card) !important;
+  color: var(--ap-text) !important;
+  border-bottom: 1px solid var(--ap-border-soft) !important;
+}
+
+:root :is(.specModal, .analysisModal) > .panelTitle :is(h2, h3, .design4Heading),
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) h2 {
+  color: var(--ap-text) !important;
+}
+
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) > button,
+:root :is(.specModal, .analysisModal) > .panelTitle > button {
+  background: var(--ap-grey-button) !important;
+  color: var(--ap-secondary) !important;
+  border-color: transparent !important;
+  border-radius: 50%;
+}
+
+/* ----------------------------------------------------------------- login */
+
+.loginPage {
+  background: var(--ap-bg);
+}
+
+.loginVisual {
+  background: transparent;
+  color: var(--ap-text);
+}
+
+.loginVisual .eyebrow {
+  color: var(--ap-blue);
+}
+
+.loginVisual h1 {
+  color: var(--ap-text);
+  letter-spacing: -0.03em;
+}
+
+.loginVisual p {
+  color: var(--ap-secondary);
+}
+
+.loginVisual small {
+  color: var(--ap-secondary);
+}
+
+.loginBrand span {
+  color: var(--ap-blue);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.loginCard {
+  background: var(--ap-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--ap-shadow-raised);
+}
+
+.loginCard h2 {
+  color: var(--ap-text);
+  font-weight: 700;
+}
+
+.loginCard p {
+  color: var(--ap-secondary);
+}
+
+.loginCard input {
+  border-radius: 6px;
+  padding: 14px 16px;
+  font-size: calc(17px * var(--user-font-scale, 1));
+}
+
+.loginCard button.primary {
+  border-radius: 6px;
+  padding: 12px 16px;
+  font-size: calc(17px * var(--user-font-scale, 1));
+}
+
+.authLoading {
+  background: var(--ap-bg);
+  color: var(--ap-blue);
+  font-family: var(--ap-font);
+  font-weight: 600;
+}
+
+/* ------------------------------------------- SQI / alerts / TAT surfaces */
+
+.alertsDashboard,
+.sqiWiki,
+.wikiLayout,
+.tatReportPlaceholder,
+.selfServiceReporting,
+.databaseConfiguration {
+  color: var(--ap-text);
+}
+
+.alertsEntityIcon {
+  background: var(--ap-blue-tint);
+  color: var(--ap-blue);
+  border-radius: 50%;
+}
+
+.alertsSeverityCard strong,
+.performanceKpi strong,
+.bawMetrics strong {
+  color: var(--ap-text);
+}
+
+.specAttrs,
+.dbActive,
+.selfServiceNote,
+.bawCalculation,
+.weRuleCard {
+  background: var(--ap-hover);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.masterSidebar,
+.wikiNav {
+  background: var(--ap-card);
+  border-radius: 8px;
+  box-shadow: var(--ap-shadow);
+}
+
+.masterSidebar button,
+.wikiNav button {
+  background: transparent;
+  color: var(--ap-text);
+  border-radius: 8px;
+}
+
+.masterSidebar button:hover,
+.wikiNav button:hover {
+  background: var(--ap-hover);
+}
+
+.masterSidebar button.active,
+.wikiNav button.active {
+  background: var(--ap-blue-tint);
+  color: var(--ap-blue);
+}
+
+.kv span,
+.limsOverline,
+.bawOverline {
+  color: var(--ap-secondary);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.kv b {
+  color: var(--ap-text);
+}
+
+.workflow .badge,
+.ruleChecks .check {
+  background: var(--ap-hover);
+  border-radius: 20px;
+}
+
+code {
+  background: var(--ap-hover);
+  border-radius: 4px;
+}
+
+/* -------------------------------------------------------------- scrollbars */
+
+* {
+  scrollbar-color: #bcc0c4 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #bcc0c4;
+  border-radius: 20px;
+  border: 2px solid var(--ap-bg);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------- responsive */
+
+@media (max-width: 850px) {
+  main > header {
+    padding: 14px 16px;
+  }
+
+  .loginPage {
+    background: var(--ap-bg);
+  }
+}
+
+/* ======================================================================
+   Apple refinements: grouped, spacious, frosted, segmented.
+   These rules intentionally come last and define the Apple character
+   on top of the shared surface coverage above.
+   ====================================================================== */
+
+body {
+  letter-spacing: -0.011em;
+  line-height: 1.45;
+}
+
+/* Frosted sidebar, like macOS/iPadOS source list */
+.app > aside {
+  background: rgba(246, 246, 248, 0.82);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: none;
+  padding: 22px 14px;
+}
+.brand { border-bottom: 0; padding: 2px 10px 20px; }
+.brand .jswLogoPlate { border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+.brand b, .brandProduct b { color: var(--ap-text); font-size: calc(24px * var(--user-font-scale, 1)); }
+.app > aside button {
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-weight: 500;
+  color: #3a3a3c;
+}
+.app > aside button:hover { background: rgba(0,0,0,.045); }
+.app > aside button.active {
+  background: rgba(0, 113, 227, 0.12);
+  color: var(--ap-blue);
+  font-weight: 600;
+}
+.sqiSidebarSubmenu { border-left: 0; margin-left: 12px; }
+.asideFoot { border-top: 0; }
+
+/* Large title header, no card chrome */
+main { padding: 34px 40px; }
+main > header {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 4px 2px 10px;
+  margin-bottom: 18px;
+}
+main > header h1 {
+  font-size: calc(34px * var(--user-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  line-height: 1.12;
+}
+main > header p { font-size: calc(15px * var(--user-font-scale, 1)); margin-top: 5px; }
+.readingControls { background: rgba(118,118,128,.12); border-radius: 980px; padding: 3px; }
+.readingControls button { border-radius: 980px; }
+
+/* Grouped white cards, generous radius */
+.card, .panel, .hero, .reportCard, .analysisChartCard, .alertsEntityPanel,
+.alertsSeverityCard, .performancePanel, .contributorPanel, .dataActionCard,
+.dataManagementPanel, .selfServiceHero, .tatKpis article, .sqiKpi {
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+}
+.panel { padding: 26px 28px; margin-bottom: 20px; }
+.panel h2, .hero h2, .design4Heading {
+  font-size: calc(21px * var(--user-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+.card strong, .tatKpis strong, .batchInfoText strong {
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+.overviewFilterCard { border: 0; border-radius: 16px; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+.overviewFilterCard .batchInfoTile { border-left: 0; border-radius: 16px; padding: 16px; }
+.overviewFilterCard:hover { background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+.overviewFilterCard.selected { box-shadow: inset 0 0 0 2px var(--ap-blue), 0 8px 32px rgba(0,0,0,.06); background: #fff; }
+.batchInfoTile { border-radius: 16px; }
+.batchInfoTile .design4RuleIcon, .design4RuleIcon, .alertsEntityIcon {
+  background: rgba(0,113,227,.1); color: var(--ap-blue); border-radius: 12px;
+}
+
+/* Pill buttons */
+button { border-radius: 980px; padding: 9px 18px; font-weight: 500; letter-spacing: -0.01em; }
+button:active:not(:disabled) { transform: scale(.98); }
+.primary, button.primary, .dataGridExport { font-weight: 600; }
+.danger, .dangerAction, .rejectAction, .masterResetButton {
+  background: rgba(255,59,48,.1); color: #d70015; border-radius: 980px;
+}
+.deviationAction { border-radius: 980px; }
+.dataGridPager button { border-radius: 980px; }
+
+/* Grey-fill rounded fields with blue focus ring */
+input, select, textarea,
+.formgrid input, .formgrid select, .formgrid textarea,
+.inlineForm input, .inlineForm select, .attributeForm input, .attributeForm select,
+.specRow input, .specRow select, .specAttrs input, .specAttrs select,
+.lab input, .loginCard input, .userCreateForm input, .userCreateForm select,
+.groupNameField input, .userTable input, .userTable select,
+.reportFilterGrid input, .reportFilterGrid select,
+.performanceFilters input, .performanceFilters select, .bawToolbar select,
+.tatFilters select, .tatFilters input, .tatTopActions select,
+.labWorkbench input, .labWorkbench select {
+  background: rgba(118,118,128,.1);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+input:focus, select:focus, textarea:focus,
+.labWorkbench input:focus, .labWorkbench select:focus {
+  background: #fff;
+  border-color: var(--ap-blue);
+  box-shadow: 0 0 0 4px rgba(0,113,227,.18);
+  outline: none;
+}
+.dataGridToolbar, .dataGridColumnFilters {
+  border: 0 !important; border-radius: 16px !important;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04);
+}
+.dataGridToolbar input, .dataGridColumnFilters input,
+.dataGridToolbar select { border-radius: 980px !important; background: rgba(118,118,128,.12); }
+
+/* Minimal tables, hairline separators */
+.tablewrap { border: 0; border-radius: 14px; }
+.app table th, dialog table th, th {
+  background: transparent !important;
+  color: var(--ap-secondary);
+  font-size: calc(12px * var(--user-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: .01em;
+  text-transform: none;
+  border-bottom: 1px solid rgba(0,0,0,.1);
+  padding: 12px 14px;
+}
+.app table td, dialog table td, td {
+  border-bottom: 1px solid rgba(0,0,0,.055);
+  padding: 13px 14px;
+}
+tbody tr:hover, .app table tbody tr:hover, dialog table tbody tr:hover { background: rgba(0,113,227,.035); }
+
+/* Segmented controls for tabs and mode switches */
+.configTabs, .configPrimaryTabs, .attentionTabs, .analysisTabs,
+.performanceTrendTabs, .chartPointTabs, .bawTabs,
+.labWorkbenchModes [role="tablist"], .metricSwitch, .perspectiveSwitch, .bawViewSwitch {
+  display: inline-flex;
+  gap: 2px;
+  background: rgba(118,118,128,.14);
+  border: 0;
+  border-radius: 980px;
+  padding: 3px;
+}
+.configTabs button, .configPrimaryTabs button, .attentionTabs button,
+.analysisTabs button, .bawTabs button, .metricSwitch button,
+.perspectiveSwitch button, .bawViewSwitch button,
+.labWorkbenchModes [role="tab"] {
+  background: transparent;
+  border: 0;
+  border-bottom: 0;
+  border-radius: 980px;
+  color: #3a3a3c;
+  font-weight: 500;
+  padding: 7px 16px;
+}
+.configTabs button:hover, .configPrimaryTabs button:hover,
+.attentionTabs button:hover, .analysisTabs button:hover,
+.labWorkbenchModes [role="tab"]:hover { background: transparent; color: var(--ap-text); }
+.configTabs button.active, .configPrimaryTabs button.active,
+.attentionTabs button.active, .analysisTabs button.active,
+.bawTabs button[aria-selected="true"], .metricSwitch button.active,
+.perspectiveSwitch button.active, .bawViewSwitch button[aria-pressed="true"],
+.labWorkbenchModes [aria-selected="true"] {
+  background: #fff;
+  color: var(--ap-text);
+  border-bottom: 0;
+  box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
+  font-weight: 600;
+}
+
+/* Messages, notes */
+.message, .groupNotice, .resampleNotice, .labWorkbenchNotice, .dataSafetyNote {
+  border-radius: 14px; background: rgba(0,113,227,.08);
+}
+.loginError, .labWorkbenchError { border-radius: 14px; background: rgba(255,59,48,.09); color: #d70015; }
+
+/* Frosted sheets / modals */
+.modalBackdrop, dialog::backdrop, .batchAnalysisWorkspace::backdrop, .labWorkbench::backdrop {
+  background: rgba(60,60,67,.32);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  backdrop-filter: saturate(160%) blur(14px);
+}
+dialog, .specModal, .analysisModal, .comparisonModal, .performanceTrendModal,
+.samplingMatrixModal, .batchAnalysisWorkspace, .labWorkbench, .alertsEvidenceDialog {
+  border: 0;
+  border-radius: 22px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.22), 0 4px 18px rgba(0,0,0,.1);
+}
+.labWorkbenchHeader { padding: 28px 32px 18px; border-bottom: 0; }
+.labWorkbenchHeader h2 {
+  font-size: calc(28px * var(--user-font-scale, 1));
+  font-weight: 700; letter-spacing: -0.026em; color: var(--ap-text);
+}
+.labWorkbenchContext { background: transparent; border-bottom: 1px solid rgba(0,0,0,.06); padding: 10px 32px; }
+.labWorkbenchModes { padding: 18px 32px 8px; }
+.labWorkbenchBody { padding: 8px 32px 26px; }
+.labWorkbenchFooter { background: transparent; border-top: 1px solid rgba(0,0,0,.06); padding: 18px 32px 24px; }
+.labStandardTable, .labSheet { border: 1px solid rgba(0,0,0,.06); border-radius: 16px; overflow: hidden; }
+.labEvaluation { border-radius: 980px; padding: 4px 10px; font-weight: 600; }
+.labEvaluation.pass { background: rgba(52,199,89,.14); color: #187a35; }
+.labEvaluation.fail { background: rgba(255,59,48,.12); color: #d70015; }
+
+/* Reports: TAT, analysis, SQI */
+.tatTop h2 { font-size: calc(28px * var(--user-font-scale, 1)); letter-spacing: -0.026em; }
+.tatKpis { gap: 16px; }
+.tatKpis article { padding: 22px 24px; }
+.tatKpis strong { font-size: calc(34px * var(--user-font-scale, 1)); }
+.tatBarRow, .tatActivityRow { border-radius: 12px; }
+.tatBars i, .tatActivities i { border-radius: 980px; }
+.tatReceiptLink { color: var(--ap-blue); font-weight: 600; background: transparent; padding: 0; }
+.masterSidebar, .wikiNav { border-radius: 18px; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+.masterSidebar button, .wikiNav button { border-radius: 10px; }
+.masterSidebar button.active, .wikiNav button.active { background: rgba(0,113,227,.12); color: var(--ap-blue); }
+.specAttrs, .dbActive, .selfServiceNote, .bawCalculation, .weRuleCard {
+  background: rgba(118,118,128,.08); border-radius: 14px;
+}
+
+/* Login */
+.loginCard { border: 0; border-radius: 24px; padding: 36px; }
+.loginCard input { border-radius: 14px; }
+.loginCard button.primary { border-radius: 980px; padding: 14px 20px; }
+.loginVisual h1 { letter-spacing: -0.032em; }
+
+@media (max-width: 850px) {
+  main { padding: 22px 18px; }
+  main > header h1 { font-size: calc(28px * var(--user-font-scale, 1)); }
+  .panel { padding: 20px; border-radius: 16px; }
+}
+
+/* KPI numerals in primary text colour, Apple Health/Fitness style */
+.tatKpis strong, .tatCompare strong, .card strong,
+.batchInfoText strong, .performanceKpi strong, .sqiKpi strong,
+.alertsSeverityCard strong, .bawMetrics strong { color: var(--ap-text); }
+.tatKpis span, .tatKpis small, .tatCompare span, .tatCompare small,
+.card small, .batchInfoLabel { color: var(--ap-secondary); }
+.labWorkbench button, .labWorkbenchFooter button { border-radius: 980px; padding: 10px 20px; }
+:root .labWorkbenchHeader > button { border-radius: 980px !important; padding: 8px 16px; }

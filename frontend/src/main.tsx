@@ -17,6 +17,7 @@ import WorkflowConfiguration from "./WorkflowConfiguration";
 import "./compact-theme.css";
 import "./analysis-workspace.css";
 import "./clean-headers.css";
+import "./facebook-theme.css";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 const API_ROOT = API.replace(/\/api\/v1\/?$/, "");

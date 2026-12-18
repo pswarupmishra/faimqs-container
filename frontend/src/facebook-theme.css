@@ -1,0 +1,930 @@
+/*
+ * Facebook-style theme for FA-IQM.
+ *
+ * Presentation only: this file restyles existing markup and must never be
+ * relied on for behaviour. It is imported last in main.tsx so these rules
+ * override the base, compact, analysis and clean-header stylesheets.
+ * Quality/status colours (pass, fail, blocked, severity, ...) are
+ * deliberately left alone so dispositions stay distinguishable.
+ */
+
+:root {
+  --fb-blue: #1877f2;
+  --fb-blue-hover: #166fe5;
+  --fb-blue-active: #1464d2;
+  --fb-blue-tint: #e7f3ff;
+  --fb-bg: #f0f2f5;
+  --fb-card: #ffffff;
+  --fb-text: #050505;
+  --fb-secondary: #65676b;
+  --fb-grey-button: #e4e6eb;
+  --fb-grey-button-hover: #d8dadf;
+  --fb-hover: #f0f2f5;
+  --fb-divider: #ced0d4;
+  --fb-border-soft: #e4e6eb;
+  --fb-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  --fb-shadow-raised: 0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 16px rgba(0, 0, 0, 0.1);
+  --fb-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+}
+
+/* ------------------------------------------------------------------ base */
+
+body {
+  background: var(--fb-bg);
+  color: var(--fb-text);
+  font-family: var(--fb-font);
+  font-size: calc(15px * var(--user-font-scale, 1));
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--fb-font);
+}
+
+a {
+  color: var(--fb-blue);
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+::selection {
+  background: var(--fb-blue-tint);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--fb-blue);
+  outline-offset: 2px;
+}
+
+.muted,
+header p,
+.hero p,
+.eyebrow {
+  color: var(--fb-secondary);
+}
+
+.eyebrow {
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------- sidebar */
+
+.app {
+  background: var(--fb-bg);
+}
+
+.app > aside {
+  background: var(--fb-card);
+  color: var(--fb-text);
+  box-shadow: var(--fb-shadow);
+  padding: 16px 8px;
+  gap: 2px;
+}
+
+.brand {
+  border-bottom: 1px solid var(--fb-border-soft);
+  padding: 4px 8px 16px;
+  margin-bottom: 12px;
+}
+
+.brand .jswLogoPlate {
+  background: var(--fb-card);
+  border-radius: 8px;
+}
+
+.brand b,
+.brandProduct b {
+  color: var(--fb-blue);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.brand small,
+.brandProduct small {
+  color: var(--fb-secondary);
+}
+
+.app > aside button {
+  background: transparent;
+  color: var(--fb-text);
+  border: 0;
+  border-left: 0;
+  border-radius: 8px;
+  padding: 11px 12px;
+  font-size: calc(15px * var(--user-font-scale, 1));
+  font-weight: 500;
+  transition: background-color 0.15s ease;
+}
+
+.app > aside button:hover {
+  background: var(--fb-hover);
+  color: var(--fb-text);
+  border-left-color: transparent;
+}
+
+.app > aside button.active {
+  background: var(--fb-blue-tint);
+  color: var(--fb-blue);
+  border-left-color: transparent;
+  font-weight: 600;
+}
+
+.sqiSidebarSubmenu {
+  border-left: 1px solid var(--fb-divider);
+}
+
+.app > aside .sqiSidebarSubmenu button {
+  font-size: calc(14px * var(--user-font-scale, 1));
+  color: var(--fb-secondary);
+}
+
+.app > aside .sqiSidebarSubmenu button.active {
+  color: var(--fb-blue);
+}
+
+.asideFoot {
+  color: var(--fb-secondary);
+  border-top: 1px solid var(--fb-border-soft);
+  padding-top: 14px;
+}
+
+.asideFoot span {
+  color: var(--fb-secondary);
+}
+
+/* ---------------------------------------------------------------- header */
+
+main {
+  background: var(--fb-bg);
+}
+
+main > header {
+  background: var(--fb-card);
+  border-radius: 8px;
+  box-shadow: var(--fb-shadow);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+main > header h1 {
+  color: var(--fb-text);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+main > header p {
+  color: var(--fb-secondary);
+}
+
+.userMenu {
+  color: var(--fb-text);
+}
+
+.userMenu small {
+  color: var(--fb-secondary);
+}
+
+.readingControls {
+  background: var(--fb-hover);
+  border-color: transparent;
+  border-radius: 20px;
+}
+
+.readingControls button {
+  color: var(--fb-secondary);
+  border-radius: 20px;
+}
+
+.readingControls button:hover {
+  background: var(--fb-grey-button);
+}
+
+.readingControls select {
+  background: transparent;
+  color: var(--fb-secondary);
+}
+
+/* ------------------------------------------------- cards, panels, heroes */
+
+.card,
+.panel,
+.hero,
+.reportCard,
+.analysisChartCard,
+.alertsEntityPanel,
+.alertsSeverityCard,
+.performancePanel,
+.contributorPanel,
+.dataActionCard,
+.dataManagementPanel,
+.bawChart,
+.bawTechnicalContext,
+.bawStatSummary,
+.bawCalculation,
+.bawMetrics article,
+.selfServiceHero,
+.dbSummaryCards > *,
+.attentionCards > *,
+.wikiCards > *,
+.erdEntity {
+  background: var(--fb-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--fb-shadow);
+}
+
+.panel {
+  margin-bottom: 16px;
+}
+
+.panel h2,
+.panel h3,
+.hero h2,
+.design4Heading,
+.design4ReportHeader h2,
+.batchInfoHeader h2,
+.alertsDashboardHeading h2 {
+  color: var(--fb-text);
+  font-weight: 600;
+}
+
+/* Section headings that older themes painted as dark/gradient bars. */
+:root .app main :is(
+    .panel > .design4Heading,
+    .panel > .panelTitle:has(.design4Heading),
+    .design4ReportHeader,
+    .batchInfoHeader
+  ) {
+  background: var(--fb-card) !important;
+  color: var(--fb-text) !important;
+  border-bottom: 1px solid var(--fb-border-soft);
+  box-shadow: none;
+}
+
+:root .app main :is(.design4Heading, .design4ReportHeader h2, .batchInfoHeader h2) {
+  color: var(--fb-text) !important;
+}
+
+:root .app main :is(.attentionHero, .supplierPerformanceHero) {
+  background: var(--fb-card) !important;
+  color: var(--fb-text);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--fb-shadow);
+}
+
+:root .app main .attentionHero :is(h2, p, .eyebrow),
+.app main .attentionHero h2 {
+  color: var(--fb-text) !important;
+}
+
+.card small,
+.batchInfoLabel {
+  color: var(--fb-secondary);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.card strong,
+.batchInfoText strong {
+  color: var(--fb-text);
+  font-weight: 700;
+}
+
+/* Overview / metric tiles: white feed-card tiles, blue when selected. */
+.overviewFilterCard {
+  background: var(--fb-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--fb-shadow);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.overviewFilterCard:hover {
+  background: var(--fb-hover);
+  border-color: rgba(0, 0, 0, 0.05);
+}
+
+.overviewFilterCard.selected {
+  background: var(--fb-blue-tint);
+  border-color: var(--fb-blue);
+  box-shadow: 0 0 0 1px var(--fb-blue);
+}
+
+.overviewFilterCard .batchInfoTile,
+.design4Tiles > .batchInfoTile,
+.design4OverviewCards > .batchInfoTile,
+.batchInfoHighlights .batchInfoTile,
+.batchInfoTile {
+  background: transparent;
+  border: 0;
+  border-left: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.design4Tiles > .batchInfoTile,
+.design4OverviewCards > .batchInfoTile {
+  background: var(--fb-card);
+  box-shadow: var(--fb-shadow);
+}
+
+.batchInfoTile .design4RuleIcon,
+.design4RuleIcon {
+  background: var(--fb-blue-tint);
+  color: var(--fb-blue);
+  border-radius: 50%;
+}
+
+/* --------------------------------------------------------------- buttons */
+
+button {
+  background: var(--fb-grey-button);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--fb-text);
+  font-weight: 600;
+  padding: 8px 16px;
+  transition: background-color 0.15s ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--fb-grey-button-hover);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.primary,
+button.primary,
+.dataGridExport,
+.perspectiveSwitch button.active,
+.metricSwitch button.active {
+  background: var(--fb-blue);
+  border-color: var(--fb-blue);
+  color: #ffffff;
+}
+
+.primary:hover:not(:disabled),
+button.primary:hover:not(:disabled),
+.dataGridExport:hover:not(:disabled) {
+  background: var(--fb-blue-hover);
+}
+
+.primary:active:not(:disabled),
+button.primary:active:not(:disabled),
+.dataGridExport:active:not(:disabled) {
+  background: var(--fb-blue-active);
+}
+
+.wikiStep > span,
+.erdEntity h3 {
+  background: var(--fb-blue);
+  color: #ffffff;
+}
+
+/* Destructive / caution actions keep their warning colours. */
+.danger,
+.dangerAction,
+.rejectAction,
+.masterResetButton {
+  background: #ffebe9;
+  border-color: transparent;
+  color: #c13515;
+}
+
+.danger:hover:not(:disabled),
+.dangerAction:hover:not(:disabled),
+.rejectAction:hover:not(:disabled) {
+  background: #ffdcd6;
+  border-color: transparent;
+}
+
+.deviationAction {
+  border-radius: 6px;
+}
+
+.link,
+td.link {
+  color: var(--fb-blue);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- inputs */
+
+input,
+select,
+textarea,
+.formgrid input,
+.formgrid select,
+.formgrid textarea,
+.inlineForm input,
+.inlineForm select,
+.attributeForm input,
+.attributeForm select,
+.specRow input,
+.specRow select,
+.specAttrs input,
+.specAttrs select,
+.lab input,
+.loginCard input,
+.userCreateForm input,
+.userCreateForm select,
+.groupNameField input,
+.userTable input,
+.userTable select,
+.specModal > label select,
+.reportFilterGrid input,
+.reportFilterGrid select,
+.performanceFilters input,
+.performanceFilters select,
+.bawToolbar select {
+  background: var(--fb-card);
+  border: 1px solid var(--fb-divider);
+  border-radius: 6px;
+  color: var(--fb-text);
+  caret-color: var(--fb-blue);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--fb-secondary);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--fb-blue);
+  box-shadow: 0 0 0 2px var(--fb-blue-tint);
+  outline: none;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--fb-blue);
+  box-shadow: none;
+}
+
+.formgrid label,
+.inlineForm label,
+.specAttrs label,
+.attributeForm label,
+.loginCard label,
+.userCreateForm label,
+.groupNameField {
+  color: var(--fb-secondary);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+/* Search / filter bars: light-grey pills, like the Facebook search box. */
+.dataGridToolbar,
+.dataGridColumnFilters {
+  background: var(--fb-card);
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--fb-shadow);
+}
+
+.dataGridToolbar input,
+.dataGridColumnFilters input {
+  background: var(--fb-hover);
+  border: 1px solid transparent;
+  border-radius: 20px !important;
+  padding: 8px 14px !important;
+}
+
+.dataGridToolbar select {
+  background: var(--fb-hover);
+  border: 1px solid transparent;
+  border-radius: 20px !important;
+  padding: 8px 12px !important;
+}
+
+.dataGridToolbar input:focus,
+.dataGridColumnFilters input:focus,
+.dataGridToolbar select:focus {
+  background: var(--fb-card);
+  border-color: var(--fb-blue);
+}
+
+.dataGridPager button {
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.tablewrap {
+  border: 1px solid var(--fb-border-soft);
+  border-radius: 8px;
+  background: var(--fb-card);
+}
+
+table {
+  color: var(--fb-text);
+}
+
+.app table th,
+dialog table th,
+th {
+  background: var(--fb-hover) !important;
+  color: var(--fb-secondary);
+  border-bottom: 1px solid var(--fb-border-soft);
+  font-weight: 600;
+}
+
+.app table td,
+dialog table td,
+td {
+  border-bottom-color: var(--fb-border-soft);
+}
+
+tbody tr:hover,
+.app table tbody tr:hover,
+dialog table tbody tr:hover {
+  background: #f5f6f7;
+}
+
+/* ---------------------------------------------------------------- badges */
+
+.badge,
+.groupTag,
+.samplingSequence {
+  background: var(--fb-hover);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  color: var(--fb-secondary);
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+/*
+ * Status pills keep semantic colours. These only reinforce the pill shape;
+ * pass/fail/blocked/severity hues from the base themes are not recoloured
+ * to blue.
+ */
+.pass,
+.fail,
+.pending,
+.good,
+.critical,
+.high,
+.medium,
+.low,
+.caution,
+.comparisonPass,
+.comparisonFail,
+.comparisonPending,
+.bawStatus {
+  border-radius: 20px;
+}
+
+/* ------------------------------------------------------------------ tabs */
+
+.configTabs,
+.configPrimaryTabs,
+.attentionTabs,
+.analysisTabs,
+.performanceTrendTabs,
+.chartPointTabs {
+  border-bottom: 1px solid var(--fb-border-soft);
+  background: transparent;
+}
+
+.configTabs button,
+.configPrimaryTabs button,
+.attentionTabs button,
+.analysisTabs button,
+.bawTabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  color: var(--fb-secondary);
+  font-weight: 600;
+}
+
+.configTabs button:hover,
+.configPrimaryTabs button:hover,
+.attentionTabs button:hover,
+.analysisTabs button:hover,
+.bawTabs button:hover {
+  background: var(--fb-hover);
+  color: var(--fb-text);
+}
+
+.configTabs button.active,
+.configPrimaryTabs button.active,
+.attentionTabs button.active,
+.analysisTabs button.active,
+.bawTabs button[aria-selected="true"] {
+  background: transparent;
+  border-bottom-color: var(--fb-blue);
+  color: var(--fb-blue);
+}
+
+.bawViewSwitch,
+.metricSwitch,
+.perspectiveSwitch {
+  background: var(--fb-hover);
+  border-color: transparent;
+  border-radius: 8px;
+}
+
+.bawViewSwitch button[aria-pressed="true"] {
+  background: var(--fb-card);
+  color: var(--fb-blue);
+  border-radius: 6px;
+  box-shadow: var(--fb-shadow);
+}
+
+/* ------------------------------------------------------ messages & notes */
+
+.message,
+.groupNotice,
+.resampleNotice,
+.labWorkbenchNotice,
+.dataSafetyNote {
+  background: var(--fb-blue-tint);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--fb-text);
+}
+
+.loginError,
+.labWorkbenchError {
+  background: #ffebe9;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #c13515;
+}
+
+.empty,
+.smallEmpty {
+  color: var(--fb-secondary);
+}
+
+/* --------------------------------------------------------------- modals */
+
+.modalBackdrop {
+  background: rgba(244, 244, 244, 0.65);
+}
+
+dialog,
+.specModal,
+.analysisModal,
+.comparisonModal,
+.performanceTrendModal,
+.samplingMatrixModal,
+.batchAnalysisWorkspace,
+.labWorkbench,
+.alertsEvidenceDialog {
+  background: var(--fb-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 12px;
+  box-shadow: var(--fb-shadow-raised);
+  color: var(--fb-text);
+}
+
+dialog::backdrop,
+.batchAnalysisWorkspace::backdrop {
+  background: rgba(244, 244, 244, 0.65);
+  backdrop-filter: none;
+}
+
+.bawHeader,
+.bawTabs,
+.bawFooter,
+.labWorkbenchHeader,
+.labWorkbenchFooter,
+.sqiBaselineHelpHeader {
+  background: var(--fb-card);
+  border-color: var(--fb-border-soft);
+}
+
+.bawBody {
+  background: var(--fb-bg);
+}
+
+.bawHeader h2,
+.labWorkbenchHeader h2 {
+  color: var(--fb-text);
+}
+
+:root :is(.specModal, .analysisModal) > .panelTitle,
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) {
+  background: var(--fb-card) !important;
+  color: var(--fb-text) !important;
+  border-bottom: 1px solid var(--fb-border-soft) !important;
+}
+
+:root :is(.specModal, .analysisModal) > .panelTitle :is(h2, h3, .design4Heading),
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) h2 {
+  color: var(--fb-text) !important;
+}
+
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) > button,
+:root :is(.specModal, .analysisModal) > .panelTitle > button {
+  background: var(--fb-grey-button) !important;
+  color: var(--fb-secondary) !important;
+  border-color: transparent !important;
+  border-radius: 50%;
+}
+
+/* ----------------------------------------------------------------- login */
+
+.loginPage {
+  background: var(--fb-bg);
+}
+
+.loginVisual {
+  background: transparent;
+  color: var(--fb-text);
+}
+
+.loginVisual .eyebrow {
+  color: var(--fb-blue);
+}
+
+.loginVisual h1 {
+  color: var(--fb-text);
+  letter-spacing: -0.03em;
+}
+
+.loginVisual p {
+  color: var(--fb-secondary);
+}
+
+.loginVisual small {
+  color: var(--fb-secondary);
+}
+
+.loginBrand span {
+  color: var(--fb-blue);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.loginCard {
+  background: var(--fb-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--fb-shadow-raised);
+}
+
+.loginCard h2 {
+  color: var(--fb-text);
+  font-weight: 700;
+}
+
+.loginCard p {
+  color: var(--fb-secondary);
+}
+
+.loginCard input {
+  border-radius: 6px;
+  padding: 14px 16px;
+  font-size: calc(17px * var(--user-font-scale, 1));
+}
+
+.loginCard button.primary {
+  border-radius: 6px;
+  padding: 12px 16px;
+  font-size: calc(17px * var(--user-font-scale, 1));
+}
+
+.authLoading {
+  background: var(--fb-bg);
+  color: var(--fb-blue);
+  font-family: var(--fb-font);
+  font-weight: 600;
+}
+
+/* ------------------------------------------- SQI / alerts / TAT surfaces */
+
+.alertsDashboard,
+.sqiWiki,
+.wikiLayout,
+.tatReportPlaceholder,
+.selfServiceReporting,
+.databaseConfiguration {
+  color: var(--fb-text);
+}
+
+.alertsEntityIcon {
+  background: var(--fb-blue-tint);
+  color: var(--fb-blue);
+  border-radius: 50%;
+}
+
+.alertsSeverityCard strong,
+.performanceKpi strong,
+.bawMetrics strong {
+  color: var(--fb-text);
+}
+
+.specAttrs,
+.dbActive,
+.selfServiceNote,
+.bawCalculation,
+.weRuleCard {
+  background: var(--fb-hover);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.masterSidebar,
+.wikiNav {
+  background: var(--fb-card);
+  border-radius: 8px;
+  box-shadow: var(--fb-shadow);
+}
+
+.masterSidebar button,
+.wikiNav button {
+  background: transparent;
+  color: var(--fb-text);
+  border-radius: 8px;
+}
+
+.masterSidebar button:hover,
+.wikiNav button:hover {
+  background: var(--fb-hover);
+}
+
+.masterSidebar button.active,
+.wikiNav button.active {
+  background: var(--fb-blue-tint);
+  color: var(--fb-blue);
+}
+
+.kv span,
+.limsOverline,
+.bawOverline {
+  color: var(--fb-secondary);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.kv b {
+  color: var(--fb-text);
+}
+
+.workflow .badge,
+.ruleChecks .check {
+  background: var(--fb-hover);
+  border-radius: 20px;
+}
+
+code {
+  background: var(--fb-hover);
+  border-radius: 4px;
+}
+
+/* -------------------------------------------------------------- scrollbars */
+
+* {
+  scrollbar-color: #bcc0c4 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #bcc0c4;
+  border-radius: 20px;
+  border: 2px solid var(--fb-bg);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------- responsive */
+
+@media (max-width: 850px) {
+  main > header {
+    padding: 14px 16px;
+  }
+
+  .loginPage {
+    background: var(--fb-bg);
+  }
+}

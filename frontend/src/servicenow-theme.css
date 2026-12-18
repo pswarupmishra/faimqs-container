@@ -1,0 +1,1933 @@
+/*
+ * ServiceNow-style theme for FA-IQM.
+ *
+ * Presentation only: imported last in main.tsx so these rules override the
+ * base stylesheets. Colourful SaaS palette inspired by ServiceNow's Now
+ * Experience (deep navy, vibrant green, teal) — no ServiceNow assets or
+ * trademarks; JSW / FA-IQM branding is kept. Status colours stay distinct.
+ */
+
+:root {
+  --sn-blue: #2e7cf6;
+  --sn-blue-hover: #1f6ae0;
+  --sn-blue-active: #1859bd;
+  --sn-blue-tint: #e3efff;
+  --sn-bg: #eef4f6;
+  --sn-card: #ffffff;
+  --sn-text: #12212b;
+  --sn-secondary: #5b6b76;
+  --sn-grey-button: #e6edf1;
+  --sn-grey-button-hover: #d7e2e9;
+  --sn-hover: #eef6f3;
+  --sn-divider: #c9d6de;
+  --sn-border-soft: #dde7ec;
+  --sn-shadow: 0 4px 24px rgba(0, 0, 0, 0.04), 0 1px 4px rgba(0, 0, 0, 0.04);
+  --sn-shadow-raised: 0 12px 40px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --sn-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica,
+    Arial, sans-serif;
+}
+
+/* ------------------------------------------------------------------ base */
+
+body {
+  background: var(--sn-bg);
+  color: var(--sn-text);
+  font-family: var(--sn-font);
+  font-size: calc(15px * var(--user-font-scale, 1));
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--sn-font);
+}
+
+a {
+  color: var(--sn-blue);
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+::selection {
+  background: var(--sn-blue-tint);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--sn-blue);
+  outline-offset: 2px;
+}
+
+.muted,
+header p,
+.hero p,
+.eyebrow {
+  color: var(--sn-secondary);
+}
+
+.eyebrow {
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------- sidebar */
+
+.app {
+  background: var(--sn-bg);
+}
+
+.app > aside {
+  background: var(--sn-card);
+  color: var(--sn-text);
+  box-shadow: var(--sn-shadow);
+  padding: 16px 8px;
+  gap: 2px;
+}
+
+.brand {
+  border-bottom: 1px solid var(--sn-border-soft);
+  padding: 4px 8px 16px;
+  margin-bottom: 12px;
+}
+
+.brand .jswLogoPlate {
+  background: var(--sn-card);
+  border-radius: 8px;
+}
+
+.brand b,
+.brandProduct b {
+  color: var(--sn-blue);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.brand small,
+.brandProduct small {
+  color: var(--sn-secondary);
+}
+
+.app > aside button {
+  background: transparent;
+  color: var(--sn-text);
+  border: 0;
+  border-left: 0;
+  border-radius: 8px;
+  padding: 11px 12px;
+  font-size: calc(15px * var(--user-font-scale, 1));
+  font-weight: 500;
+  transition: background-color 0.15s ease;
+}
+
+.app > aside button:hover {
+  background: var(--sn-hover);
+  color: var(--sn-text);
+  border-left-color: transparent;
+}
+
+.app > aside button.active {
+  background: var(--sn-blue-tint);
+  color: var(--sn-blue);
+  border-left-color: transparent;
+  font-weight: 600;
+}
+
+.sqiSidebarSubmenu {
+  border-left: 1px solid var(--sn-divider);
+}
+
+.app > aside .sqiSidebarSubmenu button {
+  font-size: calc(14px * var(--user-font-scale, 1));
+  color: var(--sn-secondary);
+}
+
+.app > aside .sqiSidebarSubmenu button.active {
+  color: var(--sn-blue);
+}
+
+.asideFoot {
+  color: var(--sn-secondary);
+  border-top: 1px solid var(--sn-border-soft);
+  padding-top: 14px;
+}
+
+.asideFoot span {
+  color: var(--sn-secondary);
+}
+
+/* ---------------------------------------------------------------- header */
+
+main {
+  background: var(--sn-bg);
+}
+
+main > header {
+  background: var(--sn-card);
+  border-radius: 8px;
+  box-shadow: var(--sn-shadow);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+main > header h1 {
+  color: var(--sn-text);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+main > header p {
+  color: var(--sn-secondary);
+}
+
+.userMenu {
+  color: var(--sn-text);
+}
+
+.userMenu small {
+  color: var(--sn-secondary);
+}
+
+.readingControls {
+  background: var(--sn-hover);
+  border-color: transparent;
+  border-radius: 20px;
+}
+
+.readingControls button {
+  color: var(--sn-secondary);
+  border-radius: 20px;
+}
+
+.readingControls button:hover {
+  background: var(--sn-grey-button);
+}
+
+.readingControls select {
+  background: transparent;
+  color: var(--sn-secondary);
+}
+
+/* ------------------------------------------------- cards, panels, heroes */
+
+.card,
+.panel,
+.hero,
+.reportCard,
+.analysisChartCard,
+.alertsEntityPanel,
+.alertsSeverityCard,
+.performancePanel,
+.contributorPanel,
+.dataActionCard,
+.dataManagementPanel,
+.bawChart,
+.bawTechnicalContext,
+.bawStatSummary,
+.bawCalculation,
+.bawMetrics article,
+.selfServiceHero,
+.dbSummaryCards > *,
+.attentionCards > *,
+.wikiCards > *,
+.erdEntity {
+  background: var(--sn-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--sn-shadow);
+}
+
+.panel {
+  margin-bottom: 16px;
+}
+
+.panel h2,
+.panel h3,
+.hero h2,
+.design4Heading,
+.design4ReportHeader h2,
+.batchInfoHeader h2,
+.alertsDashboardHeading h2 {
+  color: var(--sn-text);
+  font-weight: 600;
+}
+
+/* Section headings that older themes painted as dark/gradient bars. */
+:root .app main :is(
+    .panel > .design4Heading,
+    .panel > .panelTitle:has(.design4Heading),
+    .design4ReportHeader,
+    .batchInfoHeader
+  ) {
+  background: var(--sn-card) !important;
+  color: var(--sn-text) !important;
+  border-bottom: 1px solid var(--sn-border-soft);
+  box-shadow: none;
+}
+
+:root .app main :is(.design4Heading, .design4ReportHeader h2, .batchInfoHeader h2) {
+  color: var(--sn-text) !important;
+}
+
+:root .app main :is(.attentionHero, .supplierPerformanceHero) {
+  background: var(--sn-card) !important;
+  color: var(--sn-text);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--sn-shadow);
+}
+
+:root .app main .attentionHero :is(h2, p, .eyebrow),
+.app main .attentionHero h2 {
+  color: var(--sn-text) !important;
+}
+
+.card small,
+.batchInfoLabel {
+  color: var(--sn-secondary);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.card strong,
+.batchInfoText strong {
+  color: var(--sn-text);
+  font-weight: 700;
+}
+
+/* Overview / metric tiles: white grouped tiles, blue ring when selected. */
+.overviewFilterCard {
+  background: var(--sn-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--sn-shadow);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.overviewFilterCard:hover {
+  background: var(--sn-hover);
+  border-color: rgba(0, 0, 0, 0.05);
+}
+
+.overviewFilterCard.selected {
+  background: var(--sn-blue-tint);
+  border-color: var(--sn-blue);
+  box-shadow: 0 0 0 1px var(--sn-blue);
+}
+
+.overviewFilterCard .batchInfoTile,
+.design4Tiles > .batchInfoTile,
+.design4OverviewCards > .batchInfoTile,
+.batchInfoHighlights .batchInfoTile,
+.batchInfoTile {
+  background: transparent;
+  border: 0;
+  border-left: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.design4Tiles > .batchInfoTile,
+.design4OverviewCards > .batchInfoTile {
+  background: var(--sn-card);
+  box-shadow: var(--sn-shadow);
+}
+
+.batchInfoTile .design4RuleIcon,
+.design4RuleIcon {
+  background: var(--sn-blue-tint);
+  color: var(--sn-blue);
+  border-radius: 50%;
+}
+
+/* --------------------------------------------------------------- buttons */
+
+button {
+  background: var(--sn-grey-button);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--sn-text);
+  font-weight: 600;
+  padding: 8px 16px;
+  transition: background-color 0.15s ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--sn-grey-button-hover);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.primary,
+button.primary,
+.dataGridExport,
+.perspectiveSwitch button.active,
+.metricSwitch button.active {
+  background: var(--sn-blue);
+  border-color: var(--sn-blue);
+  color: #ffffff;
+}
+
+.primary:hover:not(:disabled),
+button.primary:hover:not(:disabled),
+.dataGridExport:hover:not(:disabled) {
+  background: var(--sn-blue-hover);
+}
+
+.primary:active:not(:disabled),
+button.primary:active:not(:disabled),
+.dataGridExport:active:not(:disabled) {
+  background: var(--sn-blue-active);
+}
+
+.wikiStep > span,
+.erdEntity h3 {
+  background: var(--sn-blue);
+  color: #ffffff;
+}
+
+/* Destructive / caution actions keep their warning colours. */
+.danger,
+.dangerAction,
+.rejectAction,
+.masterResetButton {
+  background: #ffebe9;
+  border-color: transparent;
+  color: #c13515;
+}
+
+.danger:hover:not(:disabled),
+.dangerAction:hover:not(:disabled),
+.rejectAction:hover:not(:disabled) {
+  background: #ffdcd6;
+  border-color: transparent;
+}
+
+.deviationAction {
+  border-radius: 6px;
+}
+
+.link,
+td.link {
+  color: var(--sn-blue);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- inputs */
+
+input,
+select,
+textarea,
+.formgrid input,
+.formgrid select,
+.formgrid textarea,
+.inlineForm input,
+.inlineForm select,
+.attributeForm input,
+.attributeForm select,
+.specRow input,
+.specRow select,
+.specAttrs input,
+.specAttrs select,
+.lab input,
+.loginCard input,
+.userCreateForm input,
+.userCreateForm select,
+.groupNameField input,
+.userTable input,
+.userTable select,
+.specModal > label select,
+.reportFilterGrid input,
+.reportFilterGrid select,
+.performanceFilters input,
+.performanceFilters select,
+.bawToolbar select {
+  background: var(--sn-card);
+  border: 1px solid var(--sn-divider);
+  border-radius: 6px;
+  color: var(--sn-text);
+  caret-color: var(--sn-blue);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--sn-secondary);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--sn-blue);
+  box-shadow: 0 0 0 2px var(--sn-blue-tint);
+  outline: none;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--sn-blue);
+  box-shadow: none;
+}
+
+.formgrid label,
+.inlineForm label,
+.specAttrs label,
+.attributeForm label,
+.loginCard label,
+.userCreateForm label,
+.groupNameField {
+  color: var(--sn-secondary);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+/* Search / filter bars: light-grey pills, like the Apple search field. */
+.dataGridToolbar,
+.dataGridColumnFilters {
+  background: var(--sn-card);
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--sn-shadow);
+}
+
+.dataGridToolbar input,
+.dataGridColumnFilters input {
+  background: var(--sn-hover);
+  border: 1px solid transparent;
+  border-radius: 20px !important;
+  padding: 8px 14px !important;
+}
+
+.dataGridToolbar select {
+  background: var(--sn-hover);
+  border: 1px solid transparent;
+  border-radius: 20px !important;
+  padding: 8px 12px !important;
+}
+
+.dataGridToolbar input:focus,
+.dataGridColumnFilters input:focus,
+.dataGridToolbar select:focus {
+  background: var(--sn-card);
+  border-color: var(--sn-blue);
+}
+
+.dataGridPager button {
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.tablewrap {
+  border: 1px solid var(--sn-border-soft);
+  border-radius: 8px;
+  background: var(--sn-card);
+}
+
+table {
+  color: var(--sn-text);
+}
+
+.app table th,
+dialog table th,
+th {
+  background: var(--sn-hover) !important;
+  color: var(--sn-secondary);
+  border-bottom: 1px solid var(--sn-border-soft);
+  font-weight: 600;
+}
+
+.app table td,
+dialog table td,
+td {
+  border-bottom-color: var(--sn-border-soft);
+}
+
+tbody tr:hover,
+.app table tbody tr:hover,
+dialog table tbody tr:hover {
+  background: #f5f6f7;
+}
+
+/* ---------------------------------------------------------------- badges */
+
+.badge,
+.groupTag,
+.samplingSequence {
+  background: var(--sn-hover);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  color: var(--sn-secondary);
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+/* Semantic status colours (data-status is set by the Badge component). */
+.badge[data-status="PASS"],
+.badge[data-status="RELEASED"],
+.badge[data-status="ACTIVE"],
+.badge[data-status="ENABLED"],
+.badge[data-status="APPROVED"],
+.badge[data-status="ACCEPTED"],
+.badge[data-status="COMPLETED"],
+.workflow .badge[data-status="PASS"],
+.workflow .badge[data-status="RELEASED"],
+.workflow .badge[data-status="ACTIVE"],
+.workflow .badge[data-status="ENABLED"],
+.workflow .badge[data-status="APPROVED"],
+.workflow .badge[data-status="ACCEPTED"],
+.workflow .badge[data-status="COMPLETED"] {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.badge[data-status="FAIL"],
+.badge[data-status="REJECTED"],
+.badge[data-status="CRITICAL"],
+.workflow .badge[data-status="FAIL"],
+.workflow .badge[data-status="REJECTED"],
+.workflow .badge[data-status="CRITICAL"] {
+  background: #fce8e6;
+  color: #a50e0e;
+}
+
+.badge[data-status="BLOCKED"],
+.badge[data-status$=" BLOCKED"],
+.badge[data-status="ON_HOLD"],
+.badge[data-status="HIGH"],
+.badge[data-status="MEDIUM"],
+.badge[data-status="WARNING"],
+.badge[data-status="CAUTION"],
+.badge[data-status="OVERDUE"],
+.workflow .badge[data-status="BLOCKED"],
+.workflow .badge[data-status$=" BLOCKED"],
+.workflow .badge[data-status="ON_HOLD"],
+.workflow .badge[data-status="HIGH"],
+.workflow .badge[data-status="MEDIUM"],
+.workflow .badge[data-status="WARNING"],
+.workflow .badge[data-status="CAUTION"],
+.workflow .badge[data-status="OVERDUE"] {
+  background: #fef7e0;
+  color: #7a4d00;
+}
+
+.badge[data-status="UNDER_REVIEW"],
+.badge[data-status="LAB_PENDING"],
+.badge[data-status="PENDING_SAMPLING"],
+.badge[data-status="PENDING"],
+.badge[data-status="IN_PROGRESS"],
+.badge[data-status="DRAFT"],
+.badge[data-status="SUBMITTED"],
+.badge[data-status="COLLECTED"],
+.badge[data-status="RECEIVED"],
+.badge[data-status="TESTING"],
+.badge[data-status="SAMPLING"],
+.badge[data-status="OPEN"],
+.badge[data-status="LOW"],
+.workflow .badge[data-status="UNDER_REVIEW"],
+.workflow .badge[data-status="LAB_PENDING"],
+.workflow .badge[data-status="PENDING_SAMPLING"],
+.workflow .badge[data-status="PENDING"],
+.workflow .badge[data-status="IN_PROGRESS"],
+.workflow .badge[data-status="DRAFT"],
+.workflow .badge[data-status="SUBMITTED"],
+.workflow .badge[data-status="COLLECTED"],
+.workflow .badge[data-status="RECEIVED"],
+.workflow .badge[data-status="TESTING"],
+.workflow .badge[data-status="SAMPLING"],
+.workflow .badge[data-status="OPEN"],
+.workflow .badge[data-status="LOW"] {
+  background: #e8f0fe;
+  color: #174ea6;
+}
+
+/*
+ * Status pills keep semantic colours. These only reinforce the pill shape;
+ * pass/fail/blocked/severity hues from the base themes are not recoloured
+ * to blue.
+ */
+.pass,
+.fail,
+.pending,
+.good,
+.critical,
+.high,
+.medium,
+.low,
+.caution,
+.comparisonPass,
+.comparisonFail,
+.comparisonPending,
+.bawStatus {
+  border-radius: 20px;
+}
+
+/* ------------------------------------------------------------------ tabs */
+
+.configTabs,
+.configPrimaryTabs,
+.attentionTabs,
+.analysisTabs,
+.performanceTrendTabs,
+.chartPointTabs {
+  border-bottom: 1px solid var(--sn-border-soft);
+  background: transparent;
+}
+
+.configTabs button,
+.configPrimaryTabs button,
+.attentionTabs button,
+.analysisTabs button,
+.bawTabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  color: var(--sn-secondary);
+  font-weight: 600;
+}
+
+.configTabs button:hover,
+.configPrimaryTabs button:hover,
+.attentionTabs button:hover,
+.analysisTabs button:hover,
+.bawTabs button:hover {
+  background: var(--sn-hover);
+  color: var(--sn-text);
+}
+
+.configTabs button.active,
+.configPrimaryTabs button.active,
+.attentionTabs button.active,
+.analysisTabs button.active,
+.bawTabs button[aria-selected="true"] {
+  background: transparent;
+  border-bottom-color: var(--sn-blue);
+  color: var(--sn-blue);
+}
+
+.bawViewSwitch,
+.metricSwitch,
+.perspectiveSwitch {
+  background: var(--sn-hover);
+  border-color: transparent;
+  border-radius: 8px;
+}
+
+.bawViewSwitch button[aria-pressed="true"] {
+  background: var(--sn-card);
+  color: var(--sn-blue);
+  border-radius: 6px;
+  box-shadow: var(--sn-shadow);
+}
+
+/* ------------------------------------------------------ messages & notes */
+
+.message,
+.groupNotice,
+.resampleNotice,
+.labWorkbenchNotice,
+.dataSafetyNote {
+  background: var(--sn-blue-tint);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--sn-text);
+}
+
+.loginError,
+.labWorkbenchError {
+  background: #ffebe9;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #c13515;
+}
+
+.empty,
+.smallEmpty {
+  color: var(--sn-secondary);
+}
+
+/* --------------------------------------------------------------- modals */
+
+.modalBackdrop {
+  background: rgba(244, 244, 244, 0.65);
+}
+
+dialog,
+.specModal,
+.analysisModal,
+.comparisonModal,
+.performanceTrendModal,
+.samplingMatrixModal,
+.batchAnalysisWorkspace,
+.labWorkbench,
+.alertsEvidenceDialog {
+  background: var(--sn-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 12px;
+  box-shadow: var(--sn-shadow-raised);
+  color: var(--sn-text);
+}
+
+dialog::backdrop,
+.batchAnalysisWorkspace::backdrop {
+  background: rgba(244, 244, 244, 0.65);
+  backdrop-filter: none;
+}
+
+.bawHeader,
+.bawTabs,
+.bawFooter,
+.labWorkbenchHeader,
+.labWorkbenchFooter,
+.sqiBaselineHelpHeader {
+  background: var(--sn-card);
+  border-color: var(--sn-border-soft);
+}
+
+.bawBody {
+  background: var(--sn-bg);
+}
+
+.bawHeader h2,
+.labWorkbenchHeader h2 {
+  color: var(--sn-text);
+}
+
+:root :is(.specModal, .analysisModal) > .panelTitle,
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) {
+  background: var(--sn-card) !important;
+  color: var(--sn-text) !important;
+  border-bottom: 1px solid var(--sn-border-soft) !important;
+}
+
+:root :is(.specModal, .analysisModal) > .panelTitle :is(h2, h3, .design4Heading),
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) h2 {
+  color: var(--sn-text) !important;
+}
+
+:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) > button,
+:root :is(.specModal, .analysisModal) > .panelTitle > button {
+  background: var(--sn-grey-button) !important;
+  color: var(--sn-secondary) !important;
+  border-color: transparent !important;
+  border-radius: 50%;
+}
+
+/* ----------------------------------------------------------------- login */
+
+.loginPage {
+  background: var(--sn-bg);
+}
+
+.loginVisual {
+  background: transparent;
+  color: var(--sn-text);
+}
+
+.loginVisual .eyebrow {
+  color: var(--sn-blue);
+}
+
+.loginVisual h1 {
+  color: var(--sn-text);
+  letter-spacing: -0.03em;
+}
+
+.loginVisual p {
+  color: var(--sn-secondary);
+}
+
+.loginVisual small {
+  color: var(--sn-secondary);
+}
+
+.loginBrand span {
+  color: var(--sn-blue);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.loginCard {
+  background: var(--sn-card);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  box-shadow: var(--sn-shadow-raised);
+}
+
+.loginCard h2 {
+  color: var(--sn-text);
+  font-weight: 700;
+}
+
+.loginCard p {
+  color: var(--sn-secondary);
+}
+
+.loginCard input {
+  border-radius: 6px;
+  padding: 14px 16px;
+  font-size: calc(17px * var(--user-font-scale, 1));
+}
+
+.loginCard button.primary {
+  border-radius: 6px;
+  padding: 12px 16px;
+  font-size: calc(17px * var(--user-font-scale, 1));
+}
+
+.authLoading {
+  background: var(--sn-bg);
+  color: var(--sn-blue);
+  font-family: var(--sn-font);
+  font-weight: 600;
+}
+
+/* ------------------------------------------- SQI / alerts / TAT surfaces */
+
+.alertsDashboard,
+.sqiWiki,
+.wikiLayout,
+.tatReportPlaceholder,
+.selfServiceReporting,
+.databaseConfiguration {
+  color: var(--sn-text);
+}
+
+.alertsEntityIcon {
+  background: var(--sn-blue-tint);
+  color: var(--sn-blue);
+  border-radius: 50%;
+}
+
+.alertsSeverityCard strong,
+.performanceKpi strong,
+.bawMetrics strong {
+  color: var(--sn-text);
+}
+
+.specAttrs,
+.dbActive,
+.selfServiceNote,
+.bawCalculation,
+.weRuleCard {
+  background: var(--sn-hover);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.masterSidebar,
+.wikiNav {
+  background: var(--sn-card);
+  border-radius: 8px;
+  box-shadow: var(--sn-shadow);
+}
+
+.masterSidebar button,
+.wikiNav button {
+  background: transparent;
+  color: var(--sn-text);
+  border-radius: 8px;
+}
+
+.masterSidebar button:hover,
+.wikiNav button:hover {
+  background: var(--sn-hover);
+}
+
+.masterSidebar button.active,
+.wikiNav button.active {
+  background: var(--sn-blue-tint);
+  color: var(--sn-blue);
+}
+
+.kv span,
+.limsOverline,
+.bawOverline {
+  color: var(--sn-secondary);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.kv b {
+  color: var(--sn-text);
+}
+
+.workflow .badge,
+.ruleChecks .check {
+  background: var(--sn-hover);
+  border-radius: 20px;
+}
+
+code {
+  background: var(--sn-hover);
+  border-radius: 4px;
+}
+
+/* -------------------------------------------------------------- scrollbars */
+
+* {
+  scrollbar-color: #bcc0c4 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #bcc0c4;
+  border-radius: 20px;
+  border: 2px solid var(--sn-bg);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------- responsive */
+
+@media (max-width: 850px) {
+  main > header {
+    padding: 14px 16px;
+  }
+
+  .loginPage {
+    background: var(--sn-bg);
+  }
+}
+
+/* ======================================================================
+   Apple refinements: grouped, spacious, frosted, segmented.
+   These rules intentionally come last and define the Apple character
+   on top of the shared surface coverage above.
+   ====================================================================== */
+
+body {
+  letter-spacing: -0.011em;
+  line-height: 1.45;
+}
+
+/* Frosted sidebar, like macOS/iPadOS source list */
+.app > aside {
+  background: rgba(246, 246, 248, 0.82);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: none;
+  padding: 22px 14px;
+}
+.brand { border-bottom: 0; padding: 2px 10px 20px; }
+.brand .jswLogoPlate { border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+.brand b, .brandProduct b { color: var(--sn-text); font-size: calc(24px * var(--user-font-scale, 1)); }
+.app > aside button {
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-weight: 500;
+  color: #3a3a3c;
+}
+.app > aside button:hover { background: rgba(0,0,0,.045); }
+.app > aside button.active {
+  background: rgba(0, 113, 227, 0.12);
+  color: var(--sn-blue);
+  font-weight: 600;
+}
+.sqiSidebarSubmenu { border-left: 0; margin-left: 12px; }
+.asideFoot { border-top: 0; }
+
+/* Large title header, no card chrome */
+main { padding: 34px 40px; }
+main > header {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 4px 2px 10px;
+  margin-bottom: 18px;
+}
+main > header h1 {
+  font-size: calc(34px * var(--user-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  line-height: 1.12;
+}
+main > header p { font-size: calc(15px * var(--user-font-scale, 1)); margin-top: 5px; }
+.readingControls { background: rgba(118,118,128,.12); border-radius: 980px; padding: 3px; }
+.readingControls button { border-radius: 980px; }
+
+/* Grouped white cards, generous radius */
+.card, .panel, .hero, .reportCard, .analysisChartCard, .alertsEntityPanel,
+.alertsSeverityCard, .performancePanel, .contributorPanel, .dataActionCard,
+.dataManagementPanel, .selfServiceHero, .tatKpis article, .sqiKpi {
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+}
+.panel { padding: 26px 28px; margin-bottom: 20px; }
+.panel h2, .hero h2, .design4Heading {
+  font-size: calc(21px * var(--user-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+.card strong, .tatKpis strong, .batchInfoText strong {
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+.overviewFilterCard { border: 0; border-radius: 16px; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+.overviewFilterCard .batchInfoTile { border-left: 0; border-radius: 16px; padding: 16px; }
+.overviewFilterCard:hover { background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+.overviewFilterCard.selected { box-shadow: inset 0 0 0 2px var(--sn-blue), 0 8px 32px rgba(0,0,0,.06); background: #fff; }
+.batchInfoTile { border-radius: 16px; }
+.batchInfoTile .design4RuleIcon, .design4RuleIcon, .alertsEntityIcon {
+  background: rgba(0,113,227,.1); color: var(--sn-blue); border-radius: 12px;
+}
+
+/* Pill buttons */
+button { border-radius: 980px; padding: 9px 18px; font-weight: 500; letter-spacing: -0.01em; }
+button:active:not(:disabled) { transform: scale(.98); }
+.primary, button.primary, .dataGridExport { font-weight: 600; }
+.danger, .dangerAction, .rejectAction, .masterResetButton {
+  background: rgba(255,59,48,.1); color: #d70015; border-radius: 980px;
+}
+.deviationAction { border-radius: 980px; }
+.dataGridPager button { border-radius: 980px; }
+
+/* Grey-fill rounded fields with blue focus ring */
+input, select, textarea,
+.formgrid input, .formgrid select, .formgrid textarea,
+.inlineForm input, .inlineForm select, .attributeForm input, .attributeForm select,
+.specRow input, .specRow select, .specAttrs input, .specAttrs select,
+.lab input, .loginCard input, .userCreateForm input, .userCreateForm select,
+.groupNameField input, .userTable input, .userTable select,
+.reportFilterGrid input, .reportFilterGrid select,
+.performanceFilters input, .performanceFilters select, .bawToolbar select,
+.tatFilters select, .tatFilters input, .tatTopActions select,
+.labWorkbench input, .labWorkbench select {
+  background: rgba(118,118,128,.1);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+input:focus, select:focus, textarea:focus,
+.labWorkbench input:focus, .labWorkbench select:focus {
+  background: #fff;
+  border-color: var(--sn-blue);
+  box-shadow: 0 0 0 4px rgba(0,113,227,.18);
+  outline: none;
+}
+.dataGridToolbar, .dataGridColumnFilters {
+  border: 0 !important; border-radius: 16px !important;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04);
+}
+.dataGridToolbar input, .dataGridColumnFilters input,
+.dataGridToolbar select { border-radius: 980px !important; background: rgba(118,118,128,.12); }
+
+/* Minimal tables, hairline separators */
+.tablewrap { border: 0; border-radius: 14px; }
+.app table th, dialog table th, th {
+  background: transparent !important;
+  color: var(--sn-secondary);
+  font-size: calc(12px * var(--user-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: .01em;
+  text-transform: none;
+  border-bottom: 1px solid rgba(0,0,0,.1);
+  padding: 12px 14px;
+}
+.app table td, dialog table td, td {
+  border-bottom: 1px solid rgba(0,0,0,.055);
+  padding: 13px 14px;
+}
+tbody tr:hover, .app table tbody tr:hover, dialog table tbody tr:hover { background: rgba(0,113,227,.035); }
+
+/* Segmented controls for tabs and mode switches */
+.configTabs, .configPrimaryTabs, .attentionTabs, .analysisTabs,
+.performanceTrendTabs, .chartPointTabs, .bawTabs,
+.labWorkbenchModes [role="tablist"], .metricSwitch, .perspectiveSwitch, .bawViewSwitch {
+  display: inline-flex;
+  gap: 2px;
+  background: rgba(118,118,128,.14);
+  border: 0;
+  border-radius: 980px;
+  padding: 3px;
+}
+.configTabs button, .configPrimaryTabs button, .attentionTabs button,
+.analysisTabs button, .bawTabs button, .metricSwitch button,
+.perspectiveSwitch button, .bawViewSwitch button,
+.labWorkbenchModes [role="tab"] {
+  background: transparent;
+  border: 0;
+  border-bottom: 0;
+  border-radius: 980px;
+  color: #3a3a3c;
+  font-weight: 500;
+  padding: 7px 16px;
+}
+.configTabs button:hover, .configPrimaryTabs button:hover,
+.attentionTabs button:hover, .analysisTabs button:hover,
+.labWorkbenchModes [role="tab"]:hover { background: transparent; color: var(--sn-text); }
+.configTabs button.active, .configPrimaryTabs button.active,
+.attentionTabs button.active, .analysisTabs button.active,
+.bawTabs button[aria-selected="true"], .metricSwitch button.active,
+.perspectiveSwitch button.active, .bawViewSwitch button[aria-pressed="true"],
+.labWorkbenchModes [aria-selected="true"] {
+  background: #fff;
+  color: var(--sn-text);
+  border-bottom: 0;
+  box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
+  font-weight: 600;
+}
+
+/* Messages, notes */
+.message, .groupNotice, .resampleNotice, .labWorkbenchNotice, .dataSafetyNote {
+  border-radius: 14px; background: rgba(0,113,227,.08);
+}
+.loginError, .labWorkbenchError { border-radius: 14px; background: rgba(255,59,48,.09); color: #d70015; }
+
+/* Frosted sheets / modals */
+.modalBackdrop, dialog::backdrop, .batchAnalysisWorkspace::backdrop, .labWorkbench::backdrop {
+  background: rgba(60,60,67,.32);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  backdrop-filter: saturate(160%) blur(14px);
+}
+dialog, .specModal, .analysisModal, .comparisonModal, .performanceTrendModal,
+.samplingMatrixModal, .batchAnalysisWorkspace, .labWorkbench, .alertsEvidenceDialog {
+  border: 0;
+  border-radius: 22px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.22), 0 4px 18px rgba(0,0,0,.1);
+}
+.labWorkbenchHeader { padding: 28px 32px 18px; border-bottom: 0; }
+.labWorkbenchHeader h2 {
+  font-size: calc(28px * var(--user-font-scale, 1));
+  font-weight: 700; letter-spacing: -0.026em; color: var(--sn-text);
+}
+.labWorkbenchContext { background: transparent; border-bottom: 1px solid rgba(0,0,0,.06); padding: 10px 32px; }
+.labWorkbenchModes { padding: 18px 32px 8px; }
+.labWorkbenchBody { padding: 8px 32px 26px; }
+.labWorkbenchFooter { background: transparent; border-top: 1px solid rgba(0,0,0,.06); padding: 18px 32px 24px; }
+.labStandardTable, .labSheet { border: 1px solid rgba(0,0,0,.06); border-radius: 16px; overflow: hidden; }
+.labEvaluation { border-radius: 980px; padding: 4px 10px; font-weight: 600; }
+.labEvaluation.pass { background: rgba(52,199,89,.14); color: #187a35; }
+.labEvaluation.fail { background: rgba(255,59,48,.12); color: #d70015; }
+
+/* Reports: TAT, analysis, SQI */
+.tatTop h2 { font-size: calc(28px * var(--user-font-scale, 1)); letter-spacing: -0.026em; }
+.tatKpis { gap: 16px; }
+.tatKpis article { padding: 22px 24px; }
+.tatKpis strong { font-size: calc(34px * var(--user-font-scale, 1)); }
+.tatBarRow, .tatActivityRow { border-radius: 12px; }
+.tatBars i, .tatActivities i { border-radius: 980px; }
+.tatReceiptLink { color: var(--sn-blue); font-weight: 600; background: transparent; padding: 0; }
+.masterSidebar, .wikiNav { border-radius: 18px; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+.masterSidebar button, .wikiNav button { border-radius: 10px; }
+.masterSidebar button.active, .wikiNav button.active { background: rgba(0,113,227,.12); color: var(--sn-blue); }
+.specAttrs, .dbActive, .selfServiceNote, .bawCalculation, .weRuleCard {
+  background: rgba(118,118,128,.08); border-radius: 14px;
+}
+
+/* Login */
+.loginCard { border: 0; border-radius: 24px; padding: 36px; }
+.loginCard input { border-radius: 14px; }
+.loginCard button.primary { border-radius: 980px; padding: 14px 20px; }
+.loginVisual h1 { letter-spacing: -0.032em; }
+
+@media (max-width: 850px) {
+  main { padding: 22px 18px; }
+  main > header h1 { font-size: calc(28px * var(--user-font-scale, 1)); }
+  .panel { padding: 20px; border-radius: 16px; }
+}
+
+/* KPI numerals in primary text colour, Apple Health/Fitness style */
+.tatKpis strong, .tatCompare strong, .card strong,
+.batchInfoText strong, .performanceKpi strong, .sqiKpi strong,
+.alertsSeverityCard strong, .bawMetrics strong { color: var(--sn-text); }
+.tatKpis span, .tatKpis small, .tatCompare span, .tatCompare small,
+.card small, .batchInfoLabel { color: var(--sn-secondary); }
+.labWorkbench button, .labWorkbenchFooter button { border-radius: 980px; padding: 10px 20px; }
+:root .labWorkbenchHeader > button { border-radius: 980px !important; padding: 8px 16px; }
+
+/* ==========================================================================
+ * Polish pass: retained pre-theme accents found in the full preview review
+ * ========================================================================== */
+
+/* 1. Attention cockpit: severity badge is wrapped in a <button>; the generic
+ *    pill-button chrome created an oversized grey oval around the badge.
+ *    Strip the button back to a plain click target so the badge itself is
+ *    the pill, consistent with badges elsewhere. */
+td button:has(> .badge),
+button:has(> .badge) {
+  background: transparent;
+  border: 0;
+  border-radius: 980px;
+  box-shadow: none;
+  padding: 0;
+}
+td button:has(> .badge):hover:not(:disabled),
+button:has(> .badge):hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+}
+td button:has(> .badge):active:not(:disabled),
+button:has(> .badge):active:not(:disabled) {
+  transform: none;
+}
+td button:has(> .badge) .badge { display: inline-block; }
+
+/* Severity badges: distinguish HIGH (orange) from MEDIUM (amber) and
+ * WATCH (blue-grey); CRITICAL already red above. */
+.badge[data-status="HIGH"] { background: #fdeadd; color: #a33e00; }
+.badge[data-status="WATCH"] { background: #e8f0fe; color: #174ea6; }
+
+/* 2. Documentation / wiki: black Apple titles, grouped white article card. */
+.wikiArticle, .sqiWikiArticle {
+  background: #fff;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+}
+.wikiHero h2, .wikiSection h2, .wikiSection h3,
+.sqiWikiHero h2, .sqiWikiArticle h2, .sqiWikiArticle h3,
+.wikiCard h3, .wikiStep h3, .wikiNote > b {
+  color: var(--sn-text);
+  letter-spacing: -0.02em;
+}
+.wikiHero h2, .sqiWikiHero h2 { letter-spacing: -0.026em; }
+.wikiSection p, .wikiSection li, .sqiWikiArticle p, .sqiWikiArticle li {
+  color: #3a3a3c;
+}
+.wikiCard, .sqiWikiContents {
+  background: #fff;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04);
+}
+.sqiWikiContents b { color: var(--sn-text); }
+.sqiWikiContents a { color: var(--sn-blue); border-radius: 8px; }
+.wikiNote, .sqiWikiNote {
+  background: rgba(118,118,128,.08);
+  border-left: 0;
+  border-radius: 14px;
+  color: #3a3a3c;
+}
+.logicFlow, .wikiArticle code {
+  background: rgba(118,118,128,.1);
+  border: 0;
+  border-radius: 12px;
+  color: var(--sn-text);
+}
+.wikiArticle code { border-radius: 6px; padding: 2px 6px; }
+.apiLink { border: 0; border-radius: 980px; background: var(--sn-grey-button); color: var(--sn-text); }
+.apiLink.primary { background: var(--sn-blue); color: #fff; }
+
+/* 3. SQI Analysis Filters: give the supplier multi-select two grid columns
+ *    so full supplier names show; Apple grey-fill fields to match. */
+.sqiFilters .sqiSupplierSelect { grid-column: span 2; min-width: 0; }
+.sqiRoot .sqiSupplierSelect select[multiple] {
+  width: 100%;
+  min-height: 96px;
+}
+.sqiRoot select, .sqiRoot input:not([type="checkbox"]), .sqiRoot textarea {
+  background: rgba(118,118,128,.1);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--sn-text);
+  padding: 10px 12px;
+}
+.sqiRoot select[multiple] option { padding: 4px 8px; border-radius: 6px; }
+.sqiRoot label { color: var(--sn-secondary); }
+.sqiHeading, .sqiRoot h3 { color: var(--sn-text); letter-spacing: -0.018em; }
+.sqiHeading svg { color: var(--sn-blue); }
+@media (max-width: 560px) {
+  .sqiFilters .sqiSupplierSelect { grid-column: span 1; }
+}
+
+/* SQI extras: no blue top rule on the hero, segmented-style tabs,
+ * rounded summary groups and count chips. */
+.sqiHero { border-top: 0; }
+.sqiTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  background: rgba(118,118,128,.14);
+  border-radius: 980px;
+  padding: 3px;
+}
+.sqiTabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 980px;
+  color: #3a3a3c;
+  font-weight: 500;
+  padding: 7px 16px;
+}
+.sqiTabs button:hover:not(:disabled) { background: transparent; color: var(--sn-text); }
+.sqiTabs button.active {
+  background: #fff;
+  border: 0;
+  color: var(--sn-text);
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
+}
+.sqiSummaryGroup {
+  background: rgba(118,118,128,.06);
+  border: 0;
+  border-radius: 16px;
+  padding: 16px;
+}
+.sqiCount { border: 0; border-radius: 980px; padding: 5px 12px; font-weight: 600; }
+.sqiKpi { background: #fff; border: 0; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+.sqiBaselineNote, .sqiInsight {
+  background: rgba(118,118,128,.08);
+  border-left: 0;
+  border-radius: 14px;
+}
+.sqiTableWrap { border: 0; border-radius: 14px; }
+.sqiRoot .sqiTableWrap th { background: transparent; color: var(--sn-secondary); }
+
+/* 4a. Alerts: remove heavy blue top border from supplier panels,
+ *     black headings, softer selected severity card. */
+.app main .alertsEntityPanel.panel { border-top: 0; border-radius: 18px; }
+.alertsDashboardTools h2, .alertsEntityIdentity h3,
+.alertsDashboardHeading h2 { color: var(--sn-text); letter-spacing: -0.02em; }
+.alertsEntityIdentity .eyebrow { color: var(--sn-secondary); }
+.alertsSeverityCard {
+  background: #fff;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+  color: var(--sn-text);
+}
+.alertsSeverityCard:hover { box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+.alertsSeverityCard.selected {
+  background: #fff;
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--sn-blue), 0 8px 32px rgba(0,0,0,.06);
+}
+.alertsCalculationSlot {
+  background: rgba(118,118,128,.06);
+  border: 0;
+  border-radius: 14px;
+  color: var(--sn-secondary);
+}
+
+/* 4b. Attention severity cards + Supplier Performance KPI cards:
+ *     plain white Apple cards; meaning carried by label/icon colour. */
+.attentionCards .severityCard, .performanceKpi {
+  background: #fff;
+  border: 0;
+  border-left: 0;
+  border-top: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+}
+.attentionCards .severityCard.critical,
+.attentionCards .severityCard.high,
+.attentionCards .severityCard.medium,
+.attentionCards .severityCard.watch,
+.performanceKpi.accepted,
+.performanceKpi.accepted_with_deviation,
+.performanceKpi.rejected,
+.performanceKpi.other {
+  border-left: 0;
+  border-top: 0;
+}
+.performanceKpi:hover:not(:disabled) { background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+.performanceKpi.selected {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--sn-blue), 0 8px 32px rgba(0,0,0,.06);
+}
+.severityCard.critical .design4CardHeading { color: #d70015; }
+.severityCard.high .design4CardHeading { color: #c93400; }
+.severityCard.medium .design4CardHeading { color: #7a4d00; }
+.severityCard.watch .design4CardHeading { color: #174ea6; }
+.performanceKpi.accepted .design4CardHeading { color: #187a35; }
+.performanceKpi.accepted_with_deviation .design4CardHeading { color: #7a4d00; }
+.performanceKpi.rejected .design4CardHeading { color: #d70015; }
+.performanceKpi.other .design4CardHeading { color: var(--sn-secondary); }
+.severityCard .design4MetricText > strong,
+.performanceKpi .design4MetricText > strong { color: var(--sn-text); }
+
+/* Supplier Performance extras: flat hero, segmented metric switch,
+ * grey compare pill, black bar labels. */
+.supplierPerformanceHero, .attentionHero {
+  background: #fff;
+  border: 0;
+  border-top: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+}
+.metricSwitch button.active {
+  background: #fff;
+  border: 0;
+  color: var(--sn-text);
+  box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
+}
+.samplingCompareAction button {
+  background: var(--sn-grey-button);
+  border: 0;
+  color: var(--sn-text);
+}
+.performanceBarLabel b { color: var(--sn-text); }
+.contributorPanel { border-top: 0; }
+
+/* 5. Batch detail: Sample Identification panel matches neighbouring
+ *    rounded white panels; inner chips/boxes softened to match. */
+.limsIdentityPanel.panel, .batchInfoPanel.panel {
+  background: #fff;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
+  overflow: hidden;
+}
+.limsCardHeader, .limsEssentialFields, .limsAdditional { border-color: rgba(0,0,0,.06); }
+.limsStateRow > span {
+  background: rgba(118,118,128,.1);
+  border: 0;
+  border-radius: 980px;
+  color: #3a3a3c;
+  padding: 4px 10px;
+}
+.limsTraceability {
+  background: rgba(118,118,128,.07);
+  border: 0;
+  border-radius: 14px;
+}
+.limsTraceability code { color: #3a3a3c; }
+.limsField dd { color: var(--sn-text); }
+.limsField dt, .limsOverline { color: var(--sn-secondary); }
+.limsQr { border: 0; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.05); }
+
+/* Polish extras from the same review */
+:root .app main :is(.supplierPerformanceHero, .attentionHero) {
+  border: 0;
+  border-radius: 18px;
+}
+:root .app main .severityCard .design4CardHeading > svg,
+:root .app main .performanceKpi .design4CardHeading > svg { color: inherit; }
+.sqiSummaryGroup > :is(b, strong, h3) { color: var(--sn-text); }
+.alertsDashboardTools label { color: var(--sn-secondary); }
+.alertsDashboardTools input {
+  background: rgba(118,118,128,.1);
+  border: 1px solid transparent;
+  border-radius: 980px;
+  padding: 10px 16px;
+}
+.comparisonAction {
+  background: var(--sn-grey-button);
+  border: 0;
+  color: var(--sn-text);
+}
+.selfServiceHero {
+  background: rgba(118,118,128,.06);
+  border: 0;
+  border-radius: 18px;
+}
+.selfServiceHero h3, .selfServiceNote h3, .selfServiceHero dd { color: var(--sn-text); }
+
+/* ==========================================================================
+ * ServiceNow layer: colourful, exciting SaaS-grade Now Experience styling.
+ * Deep navy + vibrant green signature, teal/blue/violet/amber/coral hues.
+ * ========================================================================== */
+
+:root {
+  --sn-navy: #032d42;
+  --sn-navy-2: #063a54;
+  --sn-green: #62d84e;
+  --sn-green-dark: #2f9e1f;
+  --sn-teal: #00c7b7;
+  --sn-violet: #7c5cfc;
+  --sn-amber: #ffb020;
+  --sn-coral: #ff5a5f;
+  --sn-grad: linear-gradient(135deg, #032d42 0%, #065a60 55%, #0a7c6c 100%);
+  --sn-grad-green: linear-gradient(135deg, #62d84e 0%, #00c7b7 100%);
+  --sn-shadow: 0 10px 30px rgba(3, 45, 66, 0.1), 0 2px 8px rgba(3, 45, 66, 0.06);
+  --sn-shadow-raised: 0 24px 60px rgba(3, 45, 66, 0.28), 0 4px 16px rgba(3, 45, 66, 0.14);
+}
+
+body {
+  background:
+    radial-gradient(1100px 500px at 85% -10%, rgba(98, 216, 78, 0.16), transparent 60%),
+    radial-gradient(900px 480px at -10% 0%, rgba(0, 199, 183, 0.14), transparent 55%),
+    linear-gradient(180deg, #f2f8f7 0%, #e9f1f4 100%);
+  color: var(--sn-text);
+}
+
+a, .link, .tatReceiptLink { color: #0a7c6c; font-weight: 600; }
+a:hover { color: var(--sn-green-dark); }
+::selection { background: rgba(98, 216, 78, 0.35); }
+button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--sn-teal); outline-offset: 2px;
+}
+.eyebrow { color: #0a7c6c; letter-spacing: 0.09em; font-weight: 700; }
+
+/* ---------------------------------------------------------- dark sidebar */
+.app { background: transparent; }
+.app > aside {
+  background: var(--sn-grad);
+  color: #eaf6f2;
+  box-shadow: 12px 0 36px rgba(3, 45, 66, 0.22);
+  padding: 20px 12px;
+  gap: 3px;
+}
+.brand { border-bottom: 1px solid rgba(255,255,255,.16); padding: 6px 10px 18px; }
+.brand .jswLogoPlate, .brand img { border-radius: 12px; }
+.brand b, .brandProduct b { color: #fff; letter-spacing: 0.01em; }
+.brand small, .brandProduct small { color: rgba(234,246,242,.72); }
+.app > aside button {
+  background: transparent; color: rgba(234,246,242,.86);
+  border: 0; border-radius: 12px; padding: 11px 14px;
+  font-weight: 550; text-align: left;
+  transition: background .15s ease, color .15s ease, transform .15s ease;
+}
+.app > aside button:hover { background: rgba(255,255,255,.12); color: #fff; transform: translateX(2px); }
+.app > aside button.active {
+  background: linear-gradient(90deg, rgba(98,216,78,.32), rgba(0,199,183,.22));
+  color: #fff; font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--sn-green), 0 6px 18px rgba(0,0,0,.18);
+}
+.sqiSidebarSubmenu { border-left: 1px solid rgba(255,255,255,.22); }
+.app > aside .sqiSidebarSubmenu button { color: rgba(234,246,242,.75); }
+.app > aside .sqiSidebarSubmenu button.active { color: #fff; }
+.asideFoot { color: rgba(234,246,242,.65); border-top: 1px solid rgba(255,255,255,.16); }
+.asideFoot span { color: rgba(234,246,242,.55); }
+
+/* --------------------------------------------------------------- header */
+main { background: transparent; }
+main > header {
+  background: linear-gradient(120deg, rgba(255,255,255,.96), rgba(232,248,240,.92));
+  border: 1px solid rgba(0,199,183,.18);
+  border-radius: 20px;
+  box-shadow: var(--sn-shadow);
+  padding: 20px 26px;
+}
+main > header h1 {
+  color: var(--sn-navy); font-weight: 800; letter-spacing: -0.025em;
+  background: linear-gradient(90deg, #032d42, #0a7c6c 70%, #2f9e1f);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+main > header p { color: var(--sn-secondary); }
+.readingControls { background: #e2f2ec; border-radius: 999px; }
+.readingControls button:hover { background: #cdeadd; }
+
+/* ----------------------------------------------------- cards and panels */
+.card, .panel, .hero, .reportCard, .analysisChartCard, .alertsEntityPanel,
+.alertsSeverityCard, .performancePanel, .contributorPanel, .dataActionCard,
+.dataManagementPanel, .selfServiceHero, .tatKpis article, .sqiKpi,
+.overviewFilterCard, .masterSidebar, .wikiNav {
+  background: #fff;
+  border: 1px solid rgba(3,45,66,.06);
+  border-radius: 18px;
+  box-shadow: var(--sn-shadow);
+}
+.panel { padding: 26px 28px; }
+.panel h2, .hero h2, .design4Heading, .tatTop h2 {
+  color: var(--sn-navy); font-weight: 800; letter-spacing: -0.02em;
+}
+.hero, .selfServiceHero, .supplierPerformanceHero, .sqiHero, .wikiHero {
+  background: linear-gradient(120deg, #032d42 0%, #065a60 60%, #0a7c6c 100%) !important;
+  color: #eaf6f2; border: 0;
+}
+.hero h2, .selfServiceHero h3, .supplierPerformanceHero h2,
+.sqiHero h2, .wikiHero h2 { color: #fff !important; }
+.hero p, .selfServiceHero p, .supplierPerformanceHero p,
+.sqiHero p, .wikiHero p { color: rgba(234,246,242,.85) !important; }
+.hero .eyebrow, .selfServiceHero .eyebrow, .sqiHero .eyebrow { color: var(--sn-green) !important; }
+
+/* Colourful KPI / overview tiles: each tile its own hue */
+.cards .card, .design4OverviewCards > *, .design4Tiles > *,
+.tatKpis article, .sqiKpi, .performanceKpi, .bawMetrics > * {
+  border: 0; border-radius: 18px; position: relative; overflow: hidden;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.cards .card:hover, .tatKpis article:hover, .sqiKpi:hover, .performanceKpi:hover {
+  transform: translateY(-3px); box-shadow: 0 18px 38px rgba(3,45,66,.16);
+}
+.cards .card::before, .tatKpis article::before, .sqiKpi::before, .performanceKpi::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 5px;
+  background: var(--sn-grad-green);
+}
+.cards .card:nth-child(1), .tatKpis article:nth-child(1) { background: linear-gradient(150deg,#e8fbff,#d3f2ff); }
+.cards .card:nth-child(2), .tatKpis article:nth-child(2) { background: linear-gradient(150deg,#fff6e0,#ffe9b8); }
+.cards .card:nth-child(3), .tatKpis article:nth-child(3) { background: linear-gradient(150deg,#f0eaff,#e0d4ff); }
+.cards .card:nth-child(4), .tatKpis article:nth-child(4) { background: linear-gradient(150deg,#e6fff3,#c9f7dd); }
+.cards .card:nth-child(5) { background: linear-gradient(150deg,#ffeef0,#ffd9de); }
+.cards .card:nth-child(6) { background: linear-gradient(150deg,#eaffea,#d2f7c8); }
+.cards .card:nth-child(7) { background: linear-gradient(150deg,#ffe9e4,#ffd2c4); }
+.cards .card:nth-child(2)::before, .tatKpis article:nth-child(2)::before { background: linear-gradient(90deg,#ffb020,#ff8a3d); }
+.cards .card:nth-child(3)::before, .tatKpis article:nth-child(3)::before { background: linear-gradient(90deg,#7c5cfc,#2e7cf6); }
+.cards .card:nth-child(4)::before, .tatKpis article:nth-child(4)::before { background: linear-gradient(90deg,#00c7b7,#62d84e); }
+.cards .card:nth-child(5)::before { background: linear-gradient(90deg,#ff5a5f,#ff8a3d); }
+.cards .card:nth-child(6)::before { background: linear-gradient(90deg,#2f9e1f,#62d84e); }
+.cards .card:nth-child(7)::before { background: linear-gradient(90deg,#ff5a5f,#7c5cfc); }
+.cards .card:nth-child(1) strong, .tatKpis article:nth-child(1) strong { color: #0b6fa4; }
+.cards .card:nth-child(2) strong, .tatKpis article:nth-child(2) strong { color: #b26a00; }
+.cards .card:nth-child(3) strong, .tatKpis article:nth-child(3) strong { color: #5b3df0; }
+.cards .card:nth-child(4) strong, .tatKpis article:nth-child(4) strong { color: #067a5e; }
+.cards .card:nth-child(5) strong { color: #c92a30; }
+.cards .card:nth-child(6) strong { color: #247a16; }
+.cards .card:nth-child(7) strong { color: #c2410c; }
+.card small, .tatKpis span, .tatKpis small { color: #47606e; font-weight: 650; }
+.design4RuleIcon, .alertsEntityIcon, .batchInfoTile .design4RuleIcon {
+  background: linear-gradient(135deg, rgba(98,216,78,.25), rgba(0,199,183,.25));
+  color: #067a5e; border-radius: 12px;
+}
+.overviewFilterCard.selected {
+  box-shadow: inset 0 0 0 2px var(--sn-green), 0 14px 32px rgba(3,45,66,.14);
+}
+
+/* --------------------------------------------------------------- buttons */
+button { border-radius: 999px; font-weight: 600; transition: transform .14s ease, box-shadow .14s ease, background .14s ease; }
+button:hover:not(:disabled) { transform: translateY(-1px); }
+button:active:not(:disabled) { transform: scale(.98); }
+.primary, button.primary, .dataGridExport {
+  background: var(--sn-grad-green) !important;
+  color: #06300f !important; border: 0 !important; font-weight: 800;
+  box-shadow: 0 10px 24px rgba(98,216,78,.38);
+}
+.primary:hover:not(:disabled), button.primary:hover:not(:disabled) {
+  box-shadow: 0 14px 30px rgba(98,216,78,.48); filter: brightness(1.04);
+}
+button:not(.primary) { }
+.actions button:not(.primary), .labWorkbenchFooter button:not(.primary),
+.dataGridPager button, .readingControls button { background: #e6f0f2; color: var(--sn-navy); border: 1px solid rgba(3,45,66,.1); }
+.actions button:not(.primary):hover, .labWorkbenchFooter button:not(.primary):hover {
+  background: #d8ecdf; border-color: rgba(98,216,78,.6);
+}
+.danger, .dangerAction, .rejectAction, .masterResetButton {
+  background: linear-gradient(135deg,#ff5a5f,#e03131) !important; color: #fff !important; border: 0 !important;
+  box-shadow: 0 10px 24px rgba(255,90,95,.32);
+}
+.deviationAction {
+  background: linear-gradient(135deg,#ffb020,#ff8a3d) !important; color: #4a2c00 !important; border: 0 !important;
+}
+
+/* ---------------------------------------------------------------- inputs */
+input, select, textarea,
+.formgrid input, .formgrid select, .formgrid textarea,
+.inlineForm input, .inlineForm select, .attributeForm input, .attributeForm select,
+.specRow input, .specRow select, .specAttrs input, .specAttrs select,
+.lab input, .loginCard input, .userCreateForm input, .userCreateForm select,
+.groupNameField input, .userTable input, .userTable select,
+.reportFilterGrid input, .reportFilterGrid select,
+.performanceFilters input, .performanceFilters select, .bawToolbar select,
+.tatFilters select, .tatFilters input, .labWorkbench input, .labWorkbench select,
+.sqiFilters input, .sqiFilters select {
+  background: #fff;
+  border: 1.5px solid #cfdde4;
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--sn-text);
+}
+input:focus, select:focus, textarea:focus,
+.labWorkbench input:focus, .labWorkbench select:focus {
+  background: #fff; border-color: var(--sn-teal);
+  box-shadow: 0 0 0 4px rgba(0,199,183,.22); outline: none;
+}
+.dataGridToolbar, .dataGridColumnFilters {
+  background: linear-gradient(120deg,#e8f7ef,#e3f2fb) !important;
+  border: 1px solid rgba(0,199,183,.25) !important; border-radius: 16px !important;
+}
+.dataGridToolbar input, .dataGridColumnFilters input,
+.dataGridToolbar select { border-radius: 999px !important; background: #fff; }
+
+/* ---------------------------------------------------------------- tables */
+.tablewrap { border: 1px solid rgba(3,45,66,.08); border-radius: 16px; overflow: auto; }
+.app table th, dialog table th, th {
+  background: linear-gradient(90deg,#032d42,#065a60) !important;
+  color: #d9f7e8 !important;
+  font-size: calc(12px * var(--user-font-scale, 1));
+  font-weight: 750; letter-spacing: .04em; text-transform: uppercase;
+  border-bottom: 0; padding: 13px 14px;
+}
+.app table td, dialog table td, td {
+  border-bottom: 1px solid rgba(3,45,66,.07); padding: 13px 14px;
+}
+tbody tr:nth-child(even), .app table tbody tr:nth-child(even) { background: rgba(0,199,183,.045); }
+tbody tr:hover, .app table tbody tr:hover, dialog table tbody tr:hover { background: rgba(98,216,78,.12); }
+
+/* -------------------------------------------------------- badges / status */
+.badge {
+  border-radius: 999px; padding: 4px 11px; font-weight: 800;
+  background: #e6edf1; color: #33505f; border: 0;
+}
+.badge[data-status="PASS"], .badge[data-status="RELEASED"], .badge[data-status="ACTIVE"],
+.badge[data-status="ENABLED"], .badge[data-status="APPROVED"], .badge[data-status="ACCEPTED"],
+.badge[data-status="COMPLETED"] { background: linear-gradient(90deg,#c9f7c0,#a9efc9); color: #14532d; }
+.badge[data-status="FAIL"], .badge[data-status="REJECTED"], .badge[data-status="CRITICAL"] {
+  background: linear-gradient(90deg,#ffd9de,#ffc4c9); color: #8f1d22; }
+.badge[data-status="BLOCKED"], .badge[data-status="ON_HOLD"], .badge[data-status="HIGH"],
+.badge[data-status="MEDIUM"], .badge[data-status="WARNING"], .badge[data-status="CAUTION"],
+.badge[data-status="OVERDUE"] { background: linear-gradient(90deg,#ffe9b8,#ffd98a); color: #7a4a00; }
+.badge[data-status="UNDER_REVIEW"], .badge[data-status="LAB_PENDING"],
+.badge[data-status="PENDING_SAMPLING"], .badge[data-status="PENDING"],
+.badge[data-status="IN_PROGRESS"], .badge[data-status="DRAFT"], .badge[data-status="SUBMITTED"],
+.badge[data-status="COLLECTED"], .badge[data-status="RECEIVED"], .badge[data-status="TESTING"],
+.badge[data-status="SAMPLING"], .badge[data-status="OPEN"], .badge[data-status="LOW"],
+.badge[data-status="WATCH"] { background: linear-gradient(90deg,#d6e9ff,#c9dcff); color: #17457e; }
+.labEvaluation { border-radius: 999px; font-weight: 800; }
+.labEvaluation.pass { background: linear-gradient(90deg,#c9f7c0,#a9efc9); color: #14532d; }
+.labEvaluation.fail { background: linear-gradient(90deg,#ffd9de,#ffc4c9); color: #8f1d22; }
+.pass, .good { color: #247a16; } .fail, .critical { color: #c92a30; }
+.caution, .medium { color: #b26a00; } .high { color: #e05d00; } .low { color: #17457e; }
+
+/* Severity cards: strongly colour-coded */
+.alertsSeverityCard, .attentionCards .severityCard {
+  border-radius: 18px; border: 0; box-shadow: var(--sn-shadow);
+}
+.alertsSeverityCard:nth-child(1), .attentionCards .severityCard:nth-child(1) {
+  background: linear-gradient(150deg,#ffe3e5,#ffc9ce); }
+.alertsSeverityCard:nth-child(2), .attentionCards .severityCard:nth-child(2) {
+  background: linear-gradient(150deg,#fff0d6,#ffe0a3); }
+.alertsSeverityCard:nth-child(3), .attentionCards .severityCard:nth-child(3) {
+  background: linear-gradient(150deg,#fff6d9,#ffedb0); }
+.alertsSeverityCard:nth-child(4), .attentionCards .severityCard:nth-child(4) {
+  background: linear-gradient(150deg,#e0efff,#c4deff); }
+.alertsSeverityCard.selected, .attentionCards .severityCard.selected {
+  box-shadow: inset 0 0 0 2.5px var(--sn-navy), 0 16px 34px rgba(3,45,66,.18);
+}
+
+/* ---------------------------------------------------- segmented controls */
+.configTabs, .configPrimaryTabs, .attentionTabs, .analysisTabs,
+.performanceTrendTabs, .chartPointTabs, .bawTabs,
+.labWorkbenchModes [role="tablist"], .metricSwitch, .perspectiveSwitch, .bawViewSwitch {
+  background: #dcebe7; border-radius: 999px; padding: 4px; gap: 3px;
+}
+.configTabs button, .configPrimaryTabs button, .attentionTabs button,
+.analysisTabs button, .bawTabs button, .metricSwitch button,
+.perspectiveSwitch button, .bawViewSwitch button,
+.labWorkbenchModes [role="tab"] {
+  background: transparent; color: #33505f; border-radius: 999px; font-weight: 650;
+}
+.configTabs button.active, .configPrimaryTabs button.active,
+.attentionTabs button.active, .analysisTabs button.active,
+.bawTabs button[aria-selected="true"], .metricSwitch button.active,
+.perspectiveSwitch button.active, .bawViewSwitch button[aria-pressed="true"],
+.labWorkbenchModes [aria-selected="true"] {
+  background: linear-gradient(120deg,#032d42,#0a7c6c);
+  color: #fff; box-shadow: 0 8px 20px rgba(3,45,66,.28); font-weight: 800;
+}
+.masterSidebar button.active, .wikiNav button.active {
+  background: linear-gradient(90deg, rgba(98,216,78,.28), rgba(0,199,183,.2));
+  color: var(--sn-navy); font-weight: 750;
+}
+
+/* ---------------------------------------------------------- modals/sheets */
+.modalBackdrop, dialog::backdrop, .batchAnalysisWorkspace::backdrop, .labWorkbench::backdrop {
+  background: rgba(3,45,66,.48);
+  -webkit-backdrop-filter: saturate(150%) blur(10px);
+  backdrop-filter: saturate(150%) blur(10px);
+}
+dialog, .specModal, .analysisModal, .comparisonModal, .performanceTrendModal,
+.samplingMatrixModal, .batchAnalysisWorkspace, .labWorkbench, .alertsEvidenceDialog {
+  border: 0; border-radius: 22px; box-shadow: var(--sn-shadow-raised);
+  border-top: 6px solid var(--sn-green);
+}
+.labWorkbenchHeader h2 { color: var(--sn-navy); font-weight: 800; }
+.labWorkbenchContext { background: linear-gradient(90deg,#e8f7ef,#e3f2fb); }
+.labStandardTable, .labSheet { border: 1px solid rgba(3,45,66,.1); border-radius: 16px; overflow: hidden; }
+.message, .groupNotice, .resampleNotice, .labWorkbenchNotice, .dataSafetyNote {
+  border-radius: 14px; background: linear-gradient(90deg,#e6f9e0,#dff6f1);
+  border: 1px solid rgba(98,216,78,.45); color: #17452a;
+}
+.loginError, .labWorkbenchError {
+  border-radius: 14px; background: #ffe3e5; color: #8f1d22;
+  border: 1px solid rgba(255,90,95,.45);
+}
+
+/* ------------------------------------------------------------ reports etc */
+.tatBars i, .tatActivities i {
+  background: linear-gradient(90deg,#00c7b7,#62d84e) !important; border-radius: 999px;
+}
+.performancePanel, .contributorPanel { border-top: 5px solid var(--sn-violet); }
+.reportCard { border-top: 5px solid var(--sn-teal); }
+.analysisChartCard { border-top: 5px solid var(--sn-blue); }
+.alertsEntityPanel { border-top: 5px solid var(--sn-amber) !important; }
+.dataActionCard { border-top: 5px solid var(--sn-green); }
+.selfServiceNote, .specAttrs, .dbActive, .bawCalculation, .weRuleCard {
+  background: linear-gradient(135deg,#eef8f2,#e8f2fb); border-radius: 16px;
+  border: 1px solid rgba(0,199,183,.22);
+}
+.workflow .badge { box-shadow: 0 4px 12px rgba(3,45,66,.12); }
+.wikiArticle, .wikiCard { border-radius: 18px; }
+.wikiArticle h1, .wikiArticle h2, .wikiArticle h3,
+.sqiWiki h1, .sqiWiki h2, .sqiWiki h3 { color: var(--sn-navy); }
+
+/* ------------------------------------------------------------------ login */
+.loginPage {
+  background:
+    radial-gradient(900px 520px at 12% 8%, rgba(98,216,78,.5), transparent 55%),
+    radial-gradient(800px 520px at 92% 90%, rgba(124,92,252,.42), transparent 55%),
+    linear-gradient(135deg,#032d42 0%,#065a60 52%,#0a7c6c 100%);
+}
+.loginVisual { background: transparent; color: #eaf6f2; }
+.loginVisual .eyebrow { color: var(--sn-green); }
+.loginVisual h1 { color: #fff; letter-spacing: -0.03em; }
+.loginVisual p { color: rgba(234,246,242,.88); }
+.loginVisual small { color: rgba(234,246,242,.68); }
+.loginBrand span { color: #fff; font-weight: 800; }
+.loginBrand img { border-radius: 12px; }
+.loginCard {
+  background: rgba(255,255,255,.97); border: 0; border-radius: 26px;
+  box-shadow: 0 34px 80px rgba(0,0,0,.34); padding: 38px;
+  border-top: 7px solid var(--sn-green);
+}
+.loginCard h2 { color: var(--sn-navy); font-weight: 850; }
+.loginCard p { color: var(--sn-secondary); }
+.loginCard input { border-radius: 14px; padding: 14px 16px; }
+.loginCard button.primary { border-radius: 999px; padding: 15px 20px; font-size: calc(17px * var(--user-font-scale, 1)); }
+.authLoading { background: var(--sn-grad); color: #fff; }
+
+@media (max-width: 850px) {
+  main > header { border-radius: 16px; }
+  .panel { border-radius: 16px; }
+}
+
+/* Dashboard overview filter tiles (button.overviewFilterCard) — rainbow hues */
+.design4OverviewCards .overviewFilterCard {
+  border: 0; border-radius: 18px; position: relative; overflow: hidden;
+  text-align: left; padding: 0;
+  box-shadow: 0 10px 26px rgba(3,45,66,.1);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.design4OverviewCards .overviewFilterCard:hover {
+  transform: translateY(-3px); box-shadow: 0 18px 38px rgba(3,45,66,.18);
+}
+.design4OverviewCards .overviewFilterCard::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; z-index: 1;
+  background: var(--sn-grad-green);
+}
+.design4OverviewCards .overviewFilterCard .batchInfoTile { background: transparent; }
+.design4OverviewCards .overviewFilterCard:nth-child(1) { background: linear-gradient(150deg,#e8fbff,#c9efff); }
+.design4OverviewCards .overviewFilterCard:nth-child(2) { background: linear-gradient(150deg,#fff6e0,#ffe3a3); }
+.design4OverviewCards .overviewFilterCard:nth-child(3) { background: linear-gradient(150deg,#f0eaff,#dccfff); }
+.design4OverviewCards .overviewFilterCard:nth-child(4) { background: linear-gradient(150deg,#e6fff3,#bdf3d4); }
+.design4OverviewCards .overviewFilterCard:nth-child(5) { background: linear-gradient(150deg,#ffeef0,#ffc9ce); }
+.design4OverviewCards .overviewFilterCard:nth-child(6) { background: linear-gradient(150deg,#eaffea,#c2f2b4); }
+.design4OverviewCards .overviewFilterCard:nth-child(7) { background: linear-gradient(150deg,#ffe9e4,#ffc4ae); }
+.design4OverviewCards .overviewFilterCard:nth-child(2)::before { background: linear-gradient(90deg,#ffb020,#ff8a3d); }
+.design4OverviewCards .overviewFilterCard:nth-child(3)::before { background: linear-gradient(90deg,#7c5cfc,#2e7cf6); }
+.design4OverviewCards .overviewFilterCard:nth-child(4)::before { background: linear-gradient(90deg,#00c7b7,#62d84e); }
+.design4OverviewCards .overviewFilterCard:nth-child(5)::before { background: linear-gradient(90deg,#ff5a5f,#ff8a3d); }
+.design4OverviewCards .overviewFilterCard:nth-child(6)::before { background: linear-gradient(90deg,#2f9e1f,#62d84e); }
+.design4OverviewCards .overviewFilterCard:nth-child(7)::before { background: linear-gradient(90deg,#ff5a5f,#7c5cfc); }
+.design4OverviewCards .overviewFilterCard:nth-child(1) strong { color: #0b6fa4; }
+.design4OverviewCards .overviewFilterCard:nth-child(2) strong { color: #b26a00; }
+.design4OverviewCards .overviewFilterCard:nth-child(3) strong { color: #5b3df0; }
+.design4OverviewCards .overviewFilterCard:nth-child(4) strong { color: #067a5e; }
+.design4OverviewCards .overviewFilterCard:nth-child(5) strong { color: #c92a30; }
+.design4OverviewCards .overviewFilterCard:nth-child(6) strong { color: #247a16; }
+.design4OverviewCards .overviewFilterCard:nth-child(7) strong { color: #c2410c; }
+.design4OverviewCards .overviewFilterCard .batchInfoLabel { color: #33505f; font-weight: 700; }
+.design4OverviewCards .overviewFilterCard.selected {
+  box-shadow: inset 0 0 0 2.5px var(--sn-green), 0 16px 34px rgba(3,45,66,.18);
+}

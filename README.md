@@ -173,7 +173,7 @@ At incoming receipt creation, FA-IQM resolves the approved specification using t
 
 The runtime rejects SQLite URLs: there is no SQLite application database in a deployed container. In-memory SQLite is limited to disposable unit tests. The optional legacy SQLite importer reads an existing file without modifying it; keep that source file on persistent host storage (or a mounted volume) and retain its backup.
 
-Docker must be installed and its daemon running. The deployment command builds and starts the three services, waits for health checks, and preserves data on updates. A failed external database selection can prevent startup; use the recovery command above.
+Docker must be installed and its daemon running. The deployment command builds and starts the five services, waits for health checks, and preserves data on updates. A failed external database selection can prevent startup; use the recovery command above.
 
 ### WSL2 and enterprise RHEL setup
 

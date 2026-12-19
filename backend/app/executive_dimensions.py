@@ -1,0 +1,87 @@
+"""Compact executive dimensions for original-receipt cohorts; no quantities."""
+from collections import defaultdict
+from .tat_report import metrics as time_metrics, TERMINAL
+
+def lifecycle_bucket(chain,samplemap,decisions):
+    """Shared partition used by the waterfall and its MR drilldown."""
+    initial,latest=chain[0],chain[-1]
+    if not any(getattr(s,'sample_type',None)=='INITIAL' for s in samplemap[initial.id]):return 'no_initial'
+    decision=decisions.get(latest.id)
+    completed=[s for s in samplemap[latest.id] if s.sample_status=='RESULTS_APPROVED' and decision and decision.disposition in TERMINAL and decision.disposition==latest.inspection_status]
+    if any(getattr(s,'is_final',False) for s in completed):return 'finalized'
+    if completed:return 'ready_to_mark'
+    return latest.inspection_status
+
+def summarize_dimensions(receipts,samples,dispositions,results,start,end):
+    chains=defaultdict(list);samplemap=defaultdict(list);resultmap=defaultdict(list);decisions={};locations={}
+    for r in receipts:chains[r.material_identity or r.id].append(r)
+    for s in samples:samplemap[s.receipt_id].append(s)
+    for t in results:resultmap[t.receipt_id].append(t)
+    for d in sorted(dispositions,key=lambda d:(d.decided_at,d.id)):decisions[d.receipt_id]=d
+    for chain in chains.values():
+        chain.sort(key=lambda r:(r.resample_sequence,r.receipt_datetime,r.id));initial=chain[0];latest=chain[-1]
+        if initial.resample_sequence!=0 or not start<=initial.receipt_datetime<end or not all((initial.plant_id,initial.sms_id,initial.store_id)):continue
+        loc=locations.setdefault(initial.store_id,{'workflow':defaultdict(int),'release':defaultdict(int),'quality':defaultdict(int),'samples':defaultdict(int),'tests':defaultdict(int),'_materials':set(),'_suppliers':set(),'_specs':set(),'_attrs':set(),'_tat':[],'location_mismatches':0,'lifecycle':{'total':0,'no_initial':0,'finalized':0,'ready_to_mark':0,'incomplete':defaultdict(int)},'final_dispositions':{'pending_marking':0,'flagged':0,'eligible':0,'pending':0,'superseded':0,'counts':{'ACCEPTED':0,'ACCEPTED_WITH_DEVIATION':0,'CONDITIONALLY_ACCEPTED':0,'REJECTED':0}}})
+        if any((r.plant_id,r.sms_id,r.store_id)!=(initial.plant_id,initial.sms_id,initial.store_id) for r in chain):
+            loc['location_mismatches']+=1;continue
+        latest_counts=loc.setdefault('latest_dispositions',{'eligible':0,'pending':0,'total':0,'counts':{'ACCEPTED':0,'ACCEPTED_WITH_DEVIATION':0,'CONDITIONALLY_ACCEPTED':0,'REJECTED':0}})
+        latest_decision=decisions.get(latest.id)
+        for latest_sample in samplemap[latest.id]:
+            latest_counts['total']+=1
+            if latest_sample.sample_status=='RESULTS_APPROVED' and latest_decision and latest_decision.disposition in TERMINAL and latest_decision.disposition==latest.inspection_status:
+                latest_counts['eligible']+=1;latest_counts['counts'][latest_decision.disposition]+=1
+            else:latest_counts['pending']+=1
+        lifecycle=loc['lifecycle'];lifecycle['total']+=1
+        bucket=lifecycle_bucket(chain,samplemap,decisions)
+        if bucket in ('no_initial','finalized','ready_to_mark'):lifecycle[bucket]+=1
+        else:lifecycle['incomplete'][bucket]+=1
+        loc['_materials'].add(initial.material_id)
+        supplier=getattr(initial,'supplier_id',None)
+        if supplier:loc['_suppliers'].add(supplier)
+        loc['workflow'][latest.inspection_status]+=1
+        release=getattr(latest,'release_state',None)
+        if release:loc['release'][release]+=1
+        if latest.inspection_status in TERMINAL:loc['quality'][latest.inspection_status]+=1
+        for r in chain:
+            spec=getattr(r,'specification_id',None)
+            if spec:loc['_specs'].add(spec)
+            for s in samplemap[r.id]:
+                loc['samples']['total']+=1
+                loc['samples'][s.sample_status]+=1
+                loc['samples']['final']+=int(bool(getattr(s,'is_final',False)))
+                decision=decisions.get(r.id)
+                if not getattr(s,'is_final',False) and r.id==latest.id and s.sample_status=='RESULTS_APPROVED' and decision and decision.disposition in TERMINAL and decision.disposition==r.inspection_status:
+                    loc['final_dispositions']['pending_marking']+=1
+                if getattr(s,'is_final',False):
+                    final=loc['final_dispositions'];final['flagged']+=1
+                    decision=decisions.get(r.id)
+                    if r.id!=latest.id:final['superseded']+=1
+                    # Disposition classification is not a duration calculation. Receipt
+                    # wall times and UTC audit times may use different naive conventions.
+                    elif s.sample_status=='RESULTS_APPROVED' and decision and decision.disposition in TERMINAL and decision.disposition==r.inspection_status:
+                        final['eligible']+=1;final['counts'][decision.disposition]+=1
+                    else:final['pending']+=1
+                loc['samples']['resample']+=int(r.resample_sequence>0)
+                loc['samples']['type_'+str(getattr(s,'sample_type','UNKNOWN'))]+=1
+            for t in resultmap[r.id]:
+                loc['tests']['total']+=1
+                loc['_attrs'].add(t.attribute_id)
+                if t.result_status=='APPROVED':
+                    loc['tests']['approved']+=1
+                    loc['tests'][t.evaluation_status]+=1
+                else:loc['tests']['unapproved']+=1
+        valid=[r.resample_sequence for r in chain]==list(range(len(chain)))
+        ds=[]
+        for r in chain:
+            d=decisions.get(r.id)
+            if not d or d.disposition not in TERMINAL or d.disposition!=r.inspection_status or d.decided_at<r.receipt_datetime or not samplemap[r.id] or any(s.sample_status!='RESULTS_APPROVED' for s in samplemap[r.id]):valid=False;break
+            ds.append(d)
+        if valid and all(chain[i+1].receipt_datetime>=ds[i].decided_at for i in range(len(chain)-1)):
+            loc['_tat'].append((ds[-1].decided_at-initial.receipt_datetime).total_seconds()/3600)
+    for loc in locations.values():
+        loc['lifecycle']['incomplete']=dict(loc['lifecycle']['incomplete'])
+        loc['coverage']={'materials':len(loc.pop('_materials')),'suppliers':len(loc.pop('_suppliers')),'specifications':len(loc.pop('_specs')),'attributes':len(loc.pop('_attrs'))}
+        loc['tat']=time_metrics(loc.pop('_tat'))
+        tests=loc['tests'];tests['pass_rate']=100*tests['PASS']/(tests['PASS']+tests['FAIL']) if tests['PASS']+tests['FAIL'] else None
+        for key in ('workflow','release','quality','samples','tests'):loc[key]=dict(loc[key])
+    return locations

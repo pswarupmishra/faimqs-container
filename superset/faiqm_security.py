@@ -1,5 +1,5 @@
 """FAIQM single-use handoff and dataset-scoped native Superset authoring."""
-import json,os,threading
+import json,os,threading,hmac
 from datetime import datetime
 from pathlib import Path
 import requests
@@ -73,9 +73,17 @@ def configure_app(app):
         session.permanent=True
         return redirect('/explore/?datasource_type=table&datasource_id='+str(dataset_id))
 
+    @app.route('/faiqm/demo',methods=['GET','POST'])
+    @csrf.exempt
+    def faiqm_demo():
+        from demo_content import status,replace_content
+        if not hmac.compare_digest(request.headers.get('X-FAIQM-Reporting-Key',''),shared()['service_key']):abort(403)
+        if request.method=='GET':return status()
+        return replace_content((request.get_json(silent=True) or {}).get('actor','Administrator'))
+
     @app.before_request
     def require_faiqm_session():
-        if request.path.startswith('/static/') or request.path in {'/health','/faiqm/launch'}:return None
+        if request.path.startswith('/static/') or request.path in {'/health','/faiqm/launch','/faiqm/demo'}:return None
         if not current_user.is_authenticated or not session.get('faiqm_token'):
             abort(401,'Open this workbook from FAIQM → Report → Self Service Reporting.')
         # Every page/API request rechecks the originating live FAIQM session and

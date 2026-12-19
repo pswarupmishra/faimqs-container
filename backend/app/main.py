@@ -13,8 +13,8 @@ from collections import defaultdict
 from decimal import Decimal
 from statistics import mean, pstdev
 from typing import Optional
-from fastapi import FastAPI, Depends, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Depends, HTTPException, Query, Request, UploadFile, File, Form
+from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session, joinedload, aliased
 from sqlalchemy import func, and_, or_, inspect, text, case
@@ -28,10 +28,14 @@ from .sqi.api import router as sqi_router, seed_defaults as seed_sqi_defaults
 from .receipt_identity import identity, IDENTITY_FIELDS, ensure_receipt_identity_schema
 from .workflow_log import record as log_workflow, change as workflow_change, receipt_changes, history as workflow_history
 
+from .reporting.demo import router as superset_demo_router
 from .reporting.api import router as reporting_router
 from .reporting.provision import provision as provision_reporting
 from .database_configuration import router as database_configuration_router
+from .deployment_topology import router as deployment_topology_router
 from .tat_report import router as tat_report_router
+from .executive_resampling import router as executive_resampling_router
+from . import executive_drilldown
 from .alerts import router as alerts_router, seed_defaults as seed_alert_defaults
 from .workflow_configuration import router as workflow_configuration_router, seed_defaults as seed_workflow_defaults
 
@@ -55,8 +59,11 @@ app = FastAPI(title="FA-IQM API", version="0.1.0", lifespan=lifespan)
 app.include_router(attention_router)
 app.include_router(alerts_router)
 app.include_router(tat_report_router)
+app.include_router(executive_resampling_router)
 app.include_router(database_configuration_router)
+app.include_router(deployment_topology_router)
 app.include_router(reporting_router)
+app.include_router(superset_demo_router)
 app.include_router(workflow_configuration_router)
 app.include_router(sqi_router)
 app.add_middleware(
@@ -146,7 +153,7 @@ async def authenticate_api(request:Request,call_next):
         elif path.startswith("/api/v1/attention/"): required={"attention"}
         elif path.startswith("/api/v1/analysis/"): required={"analysis"}
         elif path.startswith("/api/v1/reports/"): required={"report"}
-        elif path=="/api/v1/dashboard": required={"dashboard"}
+        elif path=="/api/v1/dashboard" or path.startswith("/api/v1/dashboard/"): required={"dashboard"}
         elif path.startswith("/api/v1/documentation/"): required={"docs"}
         elif path.startswith("/api/v1/samples/"): required={"receipts"}
         elif path.startswith("/api/v1/receipts"):
@@ -475,8 +482,28 @@ def specifications(db: Session=Depends(get_db)):
              "is_current":x.status=="APPROVED" and resolve_spec(db,x.material_id,transaction_at=now) is not None and resolve_spec(db,x.material_id,transaction_at=now).id==x.id,
              "attributes":[{"id":a.id,"attribute_id":a.attribute_id,"code":a.attribute.attribute_code,"name":a.attribute.attribute_name,"data_type":a.attribute.data_type,"uom":a.attribute.uom,"mandatory":a.mandatory,"lsl":float(a.lsl) if a.lsl is not None else None,"aim_value":float(a.aim_value) if a.aim_value is not None else None,"usl":float(a.usl) if a.usl is not None else None,"target_value":a.target_value,"display_sequence":a.display_sequence} for a in sorted(x.attributes,key=lambda z:z.display_sequence)]} for x in rows]
 
+@app.get("/api/v1/config/specifications/excel/template")
+def specification_excel_template(material_id:Optional[str]=None,db:Session=Depends(get_db)):
+    from .specification_excel import template
+    return Response(template(db,material_id),media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':'attachment; filename="FAIQMS-specification-template.xlsx"'})
+
+@app.post("/api/v1/config/specifications/excel/preview")
+async def specification_excel_preview(file:UploadFile=File(...),db:Session=Depends(get_db)):
+    from .specification_excel import review,MAX_BYTES
+    if not (file.filename or '').lower().endswith('.xlsx'):raise HTTPException(400,'Upload an .xlsx workbook')
+    content=await file.read(MAX_BYTES+1)
+    return review(content,db)[0]
+
+@app.post("/api/v1/config/specifications/excel/commit")
+async def specification_excel_commit(request:Request,file:UploadFile=File(...),fingerprint:str=Form(...),db:Session=Depends(get_db)):
+    from .specification_excel import commit,MAX_BYTES
+    if not (file.filename or '').lower().endswith('.xlsx'):raise HTTPException(400,'Upload an .xlsx workbook')
+    content=await file.read(MAX_BYTES+1)
+    return commit(content,fingerprint,db,request.state.user.username)
+
 @app.post("/api/v1/config/specifications")
 def create_specification(data: SpecificationCreate, db: Session=Depends(get_db)):
+    if db.get_bind().dialect.name=='postgresql':db.execute(text('LOCK TABLE specifications IN SHARE ROW EXCLUSIVE MODE'))
     if not db.get(Material,data.material_id): raise HTTPException(400,"Invalid material")
     scope=current_master_query(db, Specification, "specification").filter(Specification.material_id==data.material_id)
     existing=scope.order_by(Specification.created_at).all()
@@ -533,6 +560,7 @@ def latest_specification(material_id: str, db: Session=Depends(get_db)):
 
 @app.post("/api/v1/config/specifications/{source_id}/new-version")
 def create_new_specification_version(source_id: str, db: Session=Depends(get_db)):
+    if db.get_bind().dialect.name=='postgresql':db.execute(text('LOCK TABLE specifications IN SHARE ROW EXCLUSIVE MODE'))
     source=(current_master_query(db, Specification, "specification").options(joinedload(Specification.attributes)).filter(Specification.id==source_id).first())
     if not source or source.status not in {"APPROVED","APPROVED_HISTORY"}: raise HTTPException(400,"An approved specification is required as the source")
     candidate=next_spec_version(source.version)
@@ -581,6 +609,16 @@ def reset_masters(db: Session=Depends(get_db)):
 def reset_app(db: Session=Depends(get_db)):
     counts = clear_all_data(db)
     return {"message": "Application reset completed. All master and transaction data was removed.", "deleted": counts}
+
+@app.get("/api/v1/config/demo-status")
+def demo_status(db: Session=Depends(get_db)):
+    from .models import DemoDataLoad
+    row = db.query(DemoDataLoad).order_by(DemoDataLoad.loaded_at.desc()).first()
+    url = db.get_bind().url
+    return {"last_loaded_at": row.loaded_at.isoformat()+"Z" if row else None,
+            "loaded_database": {"database": row.database_name, "host": row.database_host, "port": row.database_port} if row else None,
+            "active_database": {"database": url.database, "host": url.host, "port": url.port}}
+
 
 @app.post("/api/v1/config/load-demo")
 def load_demo(db: Session=Depends(get_db)):
@@ -969,6 +1007,11 @@ def receipt_identity_check(data: dict, db: Session=Depends(get_db)):
     eligible=bool(latest and latest.can_resample)
     return {"material_identity":key,"existing":bool(matches),"sampled":any(r.has_sample for r in matches),"source_id":latest.id if eligible else None,"source_receipt":latest.receipt_no if eligible else None,"can_resample":eligible,"latest_id":latest.id if latest else None,"next_sequence":latest.resample_sequence+1 if latest else 0}
 
+@app.get("/api/v1/receipts/{rid}/elements/{attribute_spec_id}")
+def receipt_element_insight(rid:str,attribute_spec_id:str,scope:str='historical',days:int=Query(365,ge=1,le=3650),limit:int=Query(500,ge=1,le=1000),population:str='all',sample_selection:str='all',db:Session=Depends(get_db)):
+    from .element_insight import element_insight
+    return element_insight(rid,attribute_spec_id,scope,days,limit,db,population,sample_selection)
+
 @app.get("/api/v1/receipts/{rid}/resample-form")
 def resample_form(rid: str, db: Session=Depends(get_db)):
     r=db.get(Receipt,rid)
@@ -976,7 +1019,7 @@ def resample_form(rid: str, db: Session=Depends(get_db)):
     matches=identity_matches(db,r.material_identity)
     if not matches or matches[0].id != rid:
         raise HTTPException(409,"Only the latest sampling sequence can be resampled. Open the latest receipt.")
-    if not r.can_resample: raise HTTPException(409,"Resampling requires a completed latest-receipt disposition, enabled resampling in Workflow Configuration, and no final sample flag.")
+    if not r.can_resample: raise HTTPException(409,"Resampling requires an initial sample, a completed latest-receipt disposition, enabled resampling in Workflow Configuration, and no final sample flag.")
     return {**{k:getattr(r,k) for k in IDENTITY_FIELDS},"quantity":float(r.quantity),"uom":r.uom,"resample_of_id":r.id,"source_receipt_no":r.receipt_no}
 
 @app.post("/api/v1/receipts", response_model=ReceiptOut)
@@ -997,7 +1040,7 @@ def create_receipt(data: ReceiptCreate, db: Session=Depends(get_db), request: Re
         if not source or source.material_identity!=key or not source.has_sample:
             raise HTTPException(409,"Resampling requires a matching receipt with an existing sample")
         if not source.can_resample:
-            raise HTTPException(409,"Resampling requires a completed quality disposition on the latest receipt and no final sample flag")
+            raise HTTPException(409,"Resampling requires an initial sample, a completed quality disposition on the latest receipt and no final sample flag")
         # Revalidate inside the existing PostgreSQL allocation lock: old forms
         # and concurrent requests must not create branches from earlier sequences.
         if not matches or matches[0].id != source.id:
@@ -1022,6 +1065,16 @@ def receipt_detail(rid: str, db: Session=Depends(get_db)):
     from .workflow_log import material_audit
     approved_results=(db.query(TestResult).join(Sample,TestResult.sample_id==Sample.id)
         .filter(Sample.receipt_id==rid,TestResult.result_status=="APPROVED").all())
+    chain=db.query(Receipt).options(joinedload(Receipt.samples)).filter(Receipt.material_identity==r.material_identity).order_by(Receipt.resample_sequence,Receipt.receipt_datetime,Receipt.id).all() if r.material_identity else [r]
+    final_samples=[(item,s) for item in chain for s in item.samples if s.is_final]
+    final_designation=None
+    if final_samples:
+        final_receipt,final_sample=max(final_samples,key=lambda pair:(pair[0].resample_sequence,pair[1].finalized_at or datetime.min,pair[1].id))
+        from .executive_dimensions import summarize_dimensions
+        chain_decisions=db.query(Disposition).filter(Disposition.receipt_id.in_([item.id for item in chain])).all()
+        dimensions=summarize_dimensions(chain,[s for item in chain for s in item.samples],chain_decisions,[],datetime.min,datetime.max)
+        timing=dimensions.get(chain[0].store_id,{}).get('tat',{})
+        final_designation={'sample_no':final_sample.sample_no,'marked_by':final_sample.finalized_by,'marked_at':final_sample.finalized_at,'tat_hours':timing.get('avg_hours'),'resamples':len(chain)-1,'initial_receipt':chain[0].receipt_no}
     quality_summary={
       "total":len(approved_results),
       "pass":sum(x.evaluation_status=="PASS" for x in approved_results),
@@ -1039,6 +1092,7 @@ def receipt_detail(rid: str, db: Session=Depends(get_db)):
       "samples":[{"id":s.id,"sample_no":s.sample_no,"sample_type":s.sample_type,"sample_status":s.sample_status,"is_final":s.is_final,"finalized_at":s.finalized_at,"finalized_by":s.finalized_by} for s in sorted(r.samples,key=lambda x:(x.sample_datetime,x.id),reverse=True)],
       "material_identity":r.material_identity,"resample_sequence":r.resample_sequence,"resample_of_id":r.resample_of_id,"resample_source_receipt":db.query(Receipt.receipt_no).filter(Receipt.id==r.resample_of_id).scalar() if r.resample_of_id else None,"has_sample":bool(r.samples),"can_resample":bool(r.can_resample),
       "quality_summary":quality_summary,
+      "final_designation":final_designation,
       "can_mark_final":bool(r.can_mark_final),
       "workflow_log":workflow_history(db,r),
       "sample_audit_log":material_audit(db,r),
@@ -1219,6 +1273,19 @@ def disposition(rid:str,data:DispositionIn,db:Session=Depends(get_db), request: 
     log_workflow(db,r.id,11,[workflow_change("Inspection status",before_status,r.inspection_status),workflow_change("Release state",before_release,r.release_state)]+([workflow_change("Reason",None,data.reason_text)] if data.reason_text else []),request)
     db.commit()
     return {"inspection_status":r.inspection_status,"release_state":r.release_state}
+
+@app.get("/api/v1/dashboard/locations")
+def executive_locations(db: Session=Depends(get_db)):
+    plants={x.id:x for x in current_master_query(db,Plant,"plant").filter(Plant.active==True).all()}
+    shops={x.id:x for x in current_master_query(db,SmsLocation,"sms_location").filter(SmsLocation.active==True).all() if x.plant_id in plants}
+    stores=current_master_query(db,StoreLocation,"store_location").filter(StoreLocation.active==True).all()
+    rows=[]
+    for store in stores:
+        shop=shops.get(store.sms_id)
+        if not shop: continue
+        plant=plants[shop.plant_id]
+        rows.append({"id":store.id,"plant_id":plant.id,"plant_name":plant.plant_name,"sms_id":shop.id,"sms_name":shop.sms_name,"store_name":store.store_name})
+    return sorted(rows,key=lambda x:(x["plant_name"],x["sms_name"],x["store_name"]))
 
 @app.get("/api/v1/dashboard")
 def dashboard(db:Session=Depends(get_db)):

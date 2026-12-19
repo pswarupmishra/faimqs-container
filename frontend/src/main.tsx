@@ -1,3 +1,8 @@
+import DeploymentTopology from './DeploymentTopology';
+import SpecificationExcel from './SpecificationExcel';
+import ElementInsight from './ElementInsight';
+import LoginJourney from './LoginJourney';
+import ExecutiveHome from "./ExecutiveHome";
 import PopupBrand from "./PopupBrand";
 import React, { useEffect, useState } from "react";
 import qrcode from "qrcode-generator";
@@ -7,9 +12,11 @@ import SupplierQualityIntelligence from "./SupplierQualityIntelligence";
 import SqiDocuments from "./SqiDocuments";
 import AttentionSeverityHelp from "./AttentionSeverityHelp";
 import AttentionDocuments from "./AttentionDocuments";
+import SupersetDemo from "./SupersetDemo";
 import AlertsDashboard from "./AlertsDashboard";
 import LaboratoryWorkbench from "./LaboratoryWorkbench";
 import ReadingControls from "./ReadingControls";
+import SidebarIcon from "./SidebarIcon";
 import SelfServiceReporting, {openSuperset} from "./SelfServiceReporting";
 import TatReport from "./TatReport";
 import DatabaseConfiguration from "./DatabaseConfiguration";
@@ -17,6 +24,7 @@ import WorkflowConfiguration from "./WorkflowConfiguration";
 import "./compact-theme.css";
 import "./analysis-workspace.css";
 import "./clean-headers.css";
+import "./apple-theme.css";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 const API_ROOT = API.replace(/\/api\/v1\/?$/, "");
@@ -32,7 +40,18 @@ const localDateTime = () => {
 };
 const today = () => localDateTime().slice(0, 10);
 function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="badge">{children}</span>;
+  const status =
+    typeof children === "string" || typeof children === "number"
+      ? String(children).trim().toUpperCase()
+      : Array.isArray(children) &&
+          children.every((child) => typeof child === "string" || typeof child === "number")
+        ? children.join("").trim().toUpperCase()
+        : undefined;
+  return (
+    <span className="badge" data-status={status}>
+      {children}
+    </span>
+  );
 }
 type GridSort = [string, (row: any) => any];
 function DataGrid({
@@ -165,7 +184,7 @@ function DataGrid({
 function LoginPage({ onLogin }: { onLogin: (user: any) => void }) {
   const [username,setUsername]=useState(""),[password,setPassword]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const submit=async(event:any)=>{event.preventDefault();setBusy(true);setError("");try{const response=await apiFetch(API+"/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to sign in");localStorage.setItem("faiqm_token",body.token);onLogin(body.user);}catch(reason){setError(reason instanceof Error?reason.message:"Unable to sign in");}finally{setBusy(false)}};
-  return <div className="loginPage"><div className="loginVisual"><div className="loginBrand"><img src="/jsw-group-logo.webp" alt="JSW Group"/><span>FA-IQM</span></div><div><span className="eyebrow">FERRO ALLOY STORE</span><h1>Incoming Quality<br/>Management</h1><p>Controlled receipts, laboratory quality, specifications and supplier insights in one secure workspace.</p></div><small>Integrated Steel Plant · Quality Assurance</small></div><form className="loginCard" onSubmit={submit}><span className="eyebrow">SECURE ACCESS</span><h2>Welcome back</h2><p>Sign in with your FA-IQM credentials.</p>{error&&<div className="loginError">{error}</div>}<label>Username<input autoFocus autoComplete="username" value={username} onChange={event=>setUsername(event.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)} required/></label><button className="primary" disabled={busy}>{busy?"Signing in…":"Sign In"}</button></form></div>;
+  return <div className="loginPage"><div className="loginVisual"><div className="loginBrand"><img src="/jsw-group-logo.webp" alt="JSW Group"/><span>FA-IQM</span></div><div><span className="eyebrow">FERRO ALLOY STORE</span><h1 className="loginProductTitle">Incoming Ferro Alloy<br/>Quality Management<span>and Predictive Insights</span></h1><p>Controlled receipts, laboratory quality, specifications and supplier insights in one secure workspace.</p><LoginJourney/></div><footer className="loginCredits"><small>Integrated Steel Plant · Quality Assurance</small><strong>Developed by VJNR MoM Team</strong><span>Credits: Niveditha, Bhuvana, Abhishek, SMS MES team</span></footer></div><form className="loginCard" onSubmit={submit}><span className="eyebrow">FAIQMS</span><h2>Welcome back</h2><p>Sign in with your FA-IQM credentials.</p>{error&&<div className="loginError">{error}</div>}<label>Username<input autoFocus autoComplete="username" value={username} onChange={event=>setUsername(event.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)} required/></label><button className="primary" disabled={busy}>{busy?"Signing in…":"Sign In"}</button></form></div>;
 }
 
 function ManagedUserRow({ user, groups, refresh, notify }: any) {
@@ -190,6 +209,7 @@ function UserManagement({ notify }: any) {
 }
 
 function App() {
+  const [openAlertBaseline,setOpenAlertBaseline]=useState(false);
   const [reportSection,setReportSection]=useState("sample");
   const [selfServiceError,setSelfServiceError]=useState("");
   const [overviewFilter,setOverviewFilter]=useState("total");
@@ -197,7 +217,7 @@ function App() {
   const [attentionSection, setAttentionSection] = useState<"documents" | "workbook">("workbook");
   const [sqiSection, setSqiSection] = useState<"documents" | "workbook">("workbook");
   const [authUser,setAuthUser]=useState<any>(null),[authChecking,setAuthChecking]=useState(true),
-    [tab, setTab] = useState("dashboard"),
+    [tab, setTab] = useState("home"),
     [dash, setDash] = useState<AnyObj>({}),
     [receipts, setReceipts] = useState<any[]>([]),
     [blockedReceipts, setBlockedReceipts] = useState<any[]>([]),
@@ -259,8 +279,8 @@ const r = await apiFetch(API + path);
   };
   useEffect(()=>{const token=localStorage.getItem("faiqm_token");if(!token){setAuthChecking(false);return;}apiFetch(API+"/auth/me").then(async response=>{if(!response.ok)throw new Error();setAuthUser(await response.json());}).catch(()=>localStorage.removeItem("faiqm_token")).finally(()=>setAuthChecking(false));},[]);
   useEffect(()=>{if(authUser)load();},[authUser?.id]);
-  useEffect(()=>{if(authUser&&!authUser.pages?.includes(tab)&&!(tab==="detail"&&authUser.pages?.includes("receipts"))&&!(tab==="alerts"&&authUser.pages?.includes("dashboard")))setTab(authUser.pages?.[0]||"")},[authUser,tab]);
-  const logout=async()=>{await apiFetch(API+"/auth/logout",{method:"POST"}).catch(()=>null);localStorage.removeItem("faiqm_token");setAuthUser(null);setTab("dashboard")};
+  useEffect(()=>{if(authUser&&!authUser.pages?.includes(tab)&&!(tab==="detail"&&authUser.pages?.includes("receipts"))&& !(["home","alerts"].includes(tab)&&authUser.pages?.includes("dashboard")))setTab(authUser.pages?.[0]||"")},[authUser,tab]);
+  const logout=async()=>{await apiFetch(API+"/auth/logout",{method:"POST"}).catch(()=>null);localStorage.removeItem("faiqm_token");setAuthUser(null);setTab("home")};
   const createReceipt = async (e: any) => {
     e.preventDefault();
     if(receiptBusy)return;
@@ -329,10 +349,12 @@ const r = await apiFetch(API + url, {
   if(!authUser)return <LoginPage onLogin={setAuthUser}/>;
   const allowedPages:string[]=authUser.pages||[];
   const title =
-    tab === "alerts"
-      ? "Alerts Dashboard"
+    tab === "home"
+      ? "Executive Overview"
+      : tab === "alerts"
+      ? "Predictive Insights"
       : tab === "dashboard"
-      ? "Quality Control Center"
+      ? "Overview"
       : tab === "new"
         ? "Incoming Material Receipt"
         : tab === "detail"
@@ -365,8 +387,9 @@ const r = await apiFetch(API + url, {
           </div>
         </div>
         {[
-          ["dashboard", "Dashboard"],
-          ["alerts", "Alerts Dashboard"],
+          ["home", "Home"],
+          ["dashboard", "Overview"],
+          ["alerts", "Predictive Insights"],
           ["receipts", "Receipts"],
           ["analysis", "Analysis"],
           ["sqi", "Supplier Quality Intelligence"],
@@ -375,19 +398,19 @@ const r = await apiFetch(API + url, {
           ["config", "Configuration"],
           ["docs", "Documentation"],
           ["users", "User Management"],
-        ].filter(([k])=>allowedPages.includes(k) || (k === "alerts" && allowedPages.includes("dashboard")) || (k === "receipts" && allowedPages.includes("new"))).map(([k, l]) => (
+        ].filter(([k])=>allowedPages.includes(k) || (["home","alerts"].includes(k) && allowedPages.includes("dashboard")) || (k === "receipts" && allowedPages.includes("new"))).map(([k, l]) => (
           <React.Fragment key={k}><button
             className={tab === k || (k === "receipts" && (tab === "new" || tab === "detail")) ? "active" : ""}
             onClick={() => setTab(k === "receipts" && !allowedPages.includes("receipts") ? "new" : k)}
           >
-            {l}
+            <SidebarIcon name={k}/><span className="sidebarNavText">{l}</span>
           </button>{k === "sqi" && tab === "sqi" && <nav className="sqiSidebarSubmenu" aria-label="Supplier Quality Intelligence submenu">
-            <button type="button" className={sqiSection === "documents" ? "active" : ""} aria-current={sqiSection === "documents" ? "page" : undefined} onClick={() => { setSqiSection("documents"); window.scrollTo(0, 0); }}>Documents</button>
-            <button type="button" className={sqiSection === "workbook" ? "active" : ""} aria-current={sqiSection === "workbook" ? "page" : undefined} onClick={() => { setSqiSection("workbook"); window.scrollTo(0, 0); }}>Workbook</button>
+            <button type="button" className={sqiSection === "documents" ? "active" : ""} aria-current={sqiSection === "documents" ? "page" : undefined} onClick={() => { setSqiSection("documents"); window.scrollTo(0, 0); }}><SidebarIcon name="docs"/><span>Documents</span></button>
+            <button type="button" className={sqiSection === "workbook" ? "active" : ""} aria-current={sqiSection === "workbook" ? "page" : undefined} onClick={() => { setSqiSection("workbook"); window.scrollTo(0, 0); }}><SidebarIcon name="workbook"/><span>Workbook</span></button>
           </nav>}{k === "attention" && tab === "attention" && <nav className="sqiSidebarSubmenu" aria-label="Attention Engine submenu">
-            <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}>Documents</button>
-            <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}>Workbook</button>
-          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["tat","TAT Report"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}>{label}</button>)}</nav>}</React.Fragment>
+            <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}><SidebarIcon name="docs"/><span>Documents</span></button>
+            <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}><SidebarIcon name="workbook"/><span>Workbook</span></button>
+          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["tat","TAT Report"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"?"tat":key==="supplier"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
         ))}
         <div className="asideFoot">
           FERRO ALLOY STORE
@@ -401,13 +424,14 @@ const r = await apiFetch(API + url, {
             <h1>{title}</h1>
             <p>Ferro Alloy Store · Laboratory · Quality</p>
           </div>
-          <div className="userMenu"><div className="userIdentity"><b>{authUser.display_name}</b><small>{authUser.group_name}</small><ReadingControls key={authUser.id||authUser.username} userId={authUser.id||authUser.username}/></div><button onClick={logout}>Sign Out</button></div>
+          <div className="userMenu"><div className="userIdentity"><div className="userNameRow"><ReadingControls key={authUser.id||authUser.username} userId={authUser.id||authUser.username}/><b>{authUser.display_name}</b></div><small>{authUser.group_name}</small></div><button onClick={logout}>Sign Out</button></div>
         </header>
         {msg && (
           <div className="message" onClick={() => setMsg("")}>
             {msg} ×
           </div>
         )}
+        {tab === "home" && <ExecutiveHome api={API} fetcher={apiFetch} openWorkflow={allowedPages.includes("receipts")?async(id)=>{if(!authUser.pages?.includes("receipts"))return;const response=await apiFetch(API+"/receipts/"+encodeURIComponent(id));if(!response.ok)return;setSelected(await response.json());setTests([]);setTab("detail")}:undefined} openBaseline={()=>{setOpenAlertBaseline(true);setTab("alerts")}}/> }
         {tab === "dashboard" && (
           <>
             <section className="panel design4Overview"><ReportHeading icon="chart">Incoming Quality Overview</ReportHeading><div className="cards design4OverviewCards">
@@ -633,7 +657,7 @@ const r = await apiFetch(API + url, {
           />
         )}
         {tab === "config" && <ConfigPage notify={setMsg} refreshApp={load} />}{" "}
-        {tab === "alerts" && <AlertsDashboard suppliers={suppliers} materials={materials} api={API} fetcher={apiFetch} canManage={allowedPages.includes("config")}/>}
+        {tab === "alerts" && <AlertsDashboard initialBaseline={openAlertBaseline} onBaselineOpened={()=>setOpenAlertBaseline(false)} suppliers={suppliers} materials={materials} api={API} fetcher={apiFetch} canManage={allowedPages.includes("config")}/>}
         {tab === "attention" && <>
           {attentionSection === "documents" && <AttentionDocuments openWorkbook={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}/>}
           <div hidden={attentionSection !== "workbook"}><AttentionPage notify={setMsg} resample={allowedPages.includes("new")?beginResampling:undefined}/></div>
@@ -786,7 +810,7 @@ function DocumentationPage() {
               <DocScreenshot src="/docs/config-attention.png" alt="Attention Engine configuration and reference profiler" caption="Attention configuration: test policy, baseline, rules and reference identity are version controlled." />
             </WikiSection>
             <WikiSection title="6. Reset data or load the demonstration dataset">
-              <ol><li>Open <b>Configuration → Masters</b> and locate the data tools at the bottom of the master sidebar.</li><li>Use <b>Reset Master Data</b> when configuration must be cleared while preserving historical transactions.</li><li>Use <b>Reset Entire App</b> only when all masters, specifications, transactions, results, attention data and audit history must be permanently deleted.</li><li>Use <b>Load Demo Data</b> to replace current data with 8 ferro-alloy materials, 12 suppliers, 50,100 completed samples and 250,500 numerical results.</li><li>Read the confirmation dialog carefully. Reset Entire App and Load Demo Data both replace transaction data.</li><li>During demo generation, leave the page open until the success message appears.</li></ol>
+              <ol><li>Open <b>Configuration → Masters</b> and locate the data tools at the bottom of the master sidebar.</li><li>Use <b>Reset Master Data</b> when configuration must be cleared while preserving historical transactions.</li><li>Use <b>Reset Entire App</b> only when all masters, specifications, transactions, results, attention data and audit history must be permanently deleted.</li><li>Use <b>Load Demo Data</b> to replace current data with 8 ferro-alloy materials, 12 suppliers, 50,100 original MRs with linked resamples, explicit final flags, changing dispositions and varied supplier/material TAT.</li><li>Read the confirmation dialog carefully. Reset Entire App and Load Demo Data both replace transaction data.</li><li>During demo generation, leave the page open until the success message appears.</li></ol>
               <DocScreenshot src="/docs/config-data-tools.svg" alt="Illustrated Configuration data tools" caption="Illustrated guide: master-only reset, full application reset and large demo-data generation have different data impacts." />
             </WikiSection>
             <WikiNote>
@@ -1085,7 +1109,7 @@ function DocumentationPage() {
                 ],
                 ["POST", "/config/reset-masters", "Archive active masters while preserving transactions"],
                 ["POST", "/config/reset-app", "Permanently delete all application data"],
-                ["POST", "/config/load-demo", "Replace data with the 50,100-sample demonstration dataset"],
+                ["POST", "/config/load-demo", "Replace data with the lifecycle demonstration dataset (50,100 original MRs)"],
               ]}
             />
             <ApiGroup
@@ -1644,14 +1668,14 @@ function SupplierPerformanceReport({ materials, suppliers }: any) {
   const contributors=data.attribute_contributors.filter((row:any)=>row.quality_state===drillState);
   const openAttributeTrend=async(row:any)=>{setTrendAttribute(row);setTrendSeries(null);setTrendTab("CHART");setTrendLoading(true);const params=new URLSearchParams({attribute_id:row.attribute_id});if(filters.supplier)params.set("supplier_id",filters.supplier);if(filters.material)params.set("material_id",filters.material);if(filters.from)params.set("date_from",filters.from);if(filters.to)params.set("date_to",filters.to);try{const response=await apiFetch(API+`/reports/supplier-performance/attribute-trend?${params}`);const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load attribute trend");setTrendSeries(body);}catch(reason){setError(reason instanceof Error?reason.message:"Unable to load attribute trend");setTrendAttribute(null);}finally{setTrendLoading(false)}};
   return <>
-    <section className="panel supplierPerformanceHero"><div className="panelTitle"><div><span className="eyebrow">EXECUTIVE QUALITY INSIGHT</span><ReportHeading icon="chart">Supplier Performance</ReportHeading><p className="muted">Receipt quality outcomes by supplier, material and contributing exception attribute.</p></div><div className="metricSwitch"><button className={display==="ABSOLUTE"?"active":""} onClick={()=>setDisplay("ABSOLUTE")}>Absolute</button><button className={display==="PERCENT"?"active":""} onClick={()=>setDisplay("PERCENT")}>Percentage</button></div></div>
+    <section className="panel supplierPerformanceHero"><div className="panelTitle"><div><span className="eyebrow">EXECUTIVE QUALITY INSIGHT</span><ReportHeading icon="chart">Supplier Performance</ReportHeading><p className="muted">Receipt quality outcomes by supplier, material and contributing exception attribute.</p></div><div className="metricSwitch" role="group" aria-label="Metric display"><button aria-pressed={display==="ABSOLUTE"} className={display==="ABSOLUTE"?"active":""} onClick={()=>setDisplay("ABSOLUTE")}>Absolute</button><button aria-pressed={display==="PERCENT"} className={display==="PERCENT"?"active":""} onClick={()=>setDisplay("PERCENT")}>Percentage</button></div></div>
       <div className="performanceFilters"><label>Supplier<select value={filters.supplier} onChange={event=>setFilters({...filters,supplier:event.target.value})}><option value="">All suppliers</option>{suppliers.map((row:any)=><option key={row.id} value={row.id}>{row.supplier_code} · {row.supplier_name}</option>)}</select></label><label>Material<select value={filters.material} onChange={event=>setFilters({...filters,material:event.target.value})}><option value="">All materials</option>{materials.map((row:any)=><option key={row.id} value={row.id}>{row.material_code} · {row.material_name}</option>)}</select></label><label>Receipt From<input type="date" value={filters.from} onChange={event=>setFilters({...filters,from:event.target.value})}/></label><label>Receipt To<input type="date" min={filters.from} value={filters.to} onChange={event=>setFilters({...filters,to:event.target.value})}/></label><button onClick={()=>setFilters({supplier:"",material:"",from:"",to:""})}>Clear</button></div>
     </section>
     {error&&<div className="message">{error}. Check that the backend service is running with the latest code.</div>}
     <div className="performanceKpis">{PERFORMANCE_STATES.map(([state,label])=><button key={state} className={`performanceKpi ${state.toLowerCase()} ${drillState===state?"selected":""}`} onClick={()=>state!=="OTHER"&&setDrillState(state)}><div className="design4MetricText"><span className="design4CardHeading"><BatchIcon name={performanceIcons[state] || "chart"}/><span>{label}</span></span><strong>{loading?"…":value(summary[state]||0)}</strong><small>{(summary[state]||0).toLocaleString()} of {total.toLocaleString()} receipts</small></div></button>)}</div>
     <div className="performanceLegend">{PERFORMANCE_STATES.map(([state,label])=><span key={state}><i className={state.toLowerCase()}/>{label}</span>)}</div>
     <div className="samplingCompareAction"><button type="button" onClick={()=>openSampling()}><BatchIcon name="factory"/> Initial vs Latest Sampling · All suppliers</button><span className="muted">Click a supplier value for its comparison matrix.</span></div><div className="performanceSplit"><PerformanceBreakdown title="Supplier-wise Performance" rows={data.by_supplier} display={display} onSupplierClick={openSampling}/><PerformanceBreakdown title="Material-wise Performance" rows={data.by_material} display={display}/></div>{samplingOpen&&<SupplierSamplingMatrixDialog key={samplingSupplier} rows={samplingRows} initialSupplier={samplingSupplier} loading={samplingLoading} error={samplingError} close={()=>setSamplingOpen(false)}/>}
-    <section className="panel contributorPanel"><div className="panelTitle"><div><ReportHeading icon="alert">Exception Attribute Drill-down</ReportHeading><p className="muted">Failed attributes contributing to rejected or deviation-accepted receipts.</p></div><div className="metricSwitch"><button className={drillState==="REJECTED"?"active":""} onClick={()=>setDrillState("REJECTED")}>Rejected</button><button className={drillState==="ACCEPTED_WITH_DEVIATION"?"active":""} onClick={()=>setDrillState("ACCEPTED_WITH_DEVIATION")}>Accepted with Deviation</button></div></div>
+    <section className="panel contributorPanel"><div className="panelTitle"><div><ReportHeading icon="alert">Exception Attribute Drill-down</ReportHeading><p className="muted">Failed attributes contributing to rejected or deviation-accepted receipts.</p></div><div className="metricSwitch" role="group" aria-label="Exception outcome"><button aria-pressed={drillState==="REJECTED"} className={drillState==="REJECTED"?"active":""} onClick={()=>setDrillState("REJECTED")}>Rejected</button><button aria-pressed={drillState==="ACCEPTED_WITH_DEVIATION"} className={drillState==="ACCEPTED_WITH_DEVIATION"?"active":""} onClick={()=>setDrillState("ACCEPTED_WITH_DEVIATION")}>Accepted with Deviation</button></div></div>
       <div className="contributorChart">{contributors.slice(0,12).map((row:any)=>{const max=Math.max(...contributors.map((item:any)=>item.receipt_count),1);return <div className="contributorRow" key={`${row.attribute_id}-${row.quality_state}`} onContextMenu={event=>{event.preventDefault();openAttributeTrend(row)}} title="Right-click for SPC / SQC trend"><span><b>{row.attribute_code}</b> · {row.attribute_name}</span><div><i style={{width:`${(row.receipt_count/max)*100}%`}}/><strong>{row.receipt_count}</strong></div></div>})}</div>
       <DataGrid rows={contributors} searchText={(row)=>`${row.attribute_code} ${row.attribute_name} ${row.quality_state}`} sortOptions={[["Attribute",(row)=>row.attribute_name],["Affected receipts",(row)=>row.receipt_count],["Failed results",(row)=>row.failed_result_count]]} exportName={`supplier-performance-${drillState.toLowerCase()}`}>
       {(gridRows)=><div className="tablewrap"><table><thead><tr><th>Attribute</th><th>Quality State</th><th>Affected Receipts</th><th>Failed Results</th><th>Share of Outcome</th></tr></thead><tbody>{gridRows.map((row:any)=><tr key={`${row.attribute_id}-${row.quality_state}`} onContextMenu={event=>{event.preventDefault();openAttributeTrend(row)}} title="Right-click for SPC / SQC trend"><td><b>{row.attribute_code}</b><br/><small>{row.attribute_name}</small></td><td><Badge>{row.quality_state}</Badge></td><td>{row.receipt_count}</td><td>{row.failed_result_count}</td><td>{(summary[drillState]||0)?((row.receipt_count/summary[drillState])*100).toFixed(1):"0.0"}%</td></tr>)}</tbody></table>{!gridRows.length&&<div className="empty">No failed attributes contributed to this outcome in the selected period.</div>}</div>}
@@ -2692,6 +2716,16 @@ function ConfigPage({ notify, refreshApp }: any) {
     [specs, setSpecs] = useState<any[]>([]),
     [specLogs, setSpecLogs] = useState<any[]>([]);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [demoStatus, setDemoStatus] = useState<any>(null);
+  const [demoStatusError, setDemoStatusError] = useState(false);
+  const refreshDemoStatus = async () => {
+    try {
+      const response = await apiFetch(API + "/config/demo-status");
+      if (!response.ok) throw new Error("Status unavailable");
+      setDemoStatus(await response.json()); setDemoStatusError(false);
+    } catch { setDemoStatusError(true); }
+  };
+  useEffect(() => { if (section === "data") void refreshDemoStatus(); }, [section]);
   const [mat, setMat] = useState({
     material_code: "",
     material_name: "",
@@ -2823,11 +2857,12 @@ function ConfigPage({ notify, refreshApp }: any) {
     setSpec({ material_id: "", version: "V1", status: "", effective_from: "", effective_to: "", attributes: [] });
     setSpecGroupId("");
     notify(data.message);
+    await refreshDemoStatus();
     await reload();
   };
   const loadDemo = async () => {
     const confirmed = window.confirm(
-      "Load the large ferro-alloy demonstration dataset?\n\nThis replaces ALL current application data and generates 50,100 completed samples with approximately 250,500 quality results. Generation may take up to a minute.",
+      "Load the large ferro-alloy demonstration dataset?\n\nThis replaces ALL current application data and generates 50,100 original MRs plus linked resampling sequences, final-flagged samples, changing dispositions, lifecycle audit events and varied supplier/material TAT. Generation may take several minutes.",
     );
     if (!confirmed) return;
     setDemoLoading(true);
@@ -2838,6 +2873,7 @@ function ConfigPage({ notify, refreshApp }: any) {
         notify(data.detail || "Demo data generation failed");
         return;
       }
+      await refreshDemoStatus();
       notify(`${data.message} ${data.samples.toLocaleString()} samples and ${data.test_results.toLocaleString()} quality results created.`);
       await reload();
     } finally {
@@ -2962,7 +2998,7 @@ function ConfigPage({ notify, refreshApp }: any) {
     <>
       <div className="configTabs configPrimaryTabs">
         <button
-          className={!isSpecSheet&&section!=="workflow"&&section!=="database" ? "active" : ""}
+          className={!isSpecSheet&&section!=="workflow"&&section!=="database"&&section!=="deployment" ? "active" : ""}
           onClick={() => setSection("locations")}
         >
           Masters
@@ -2975,6 +3011,7 @@ function ConfigPage({ notify, refreshApp }: any) {
         </button>
         <button className={section==="workflow"?"active":""} onClick={()=>setSection("workflow")}>Workflow Configuration</button>
         <button className={section==="database"?"active":""} onClick={()=>setSection("database")}>Database Configuration</button>
+        <button className={section==="deployment"?"active":""} onClick={()=>setSection("deployment")}>Docker Deployment</button>
       </div>
       {newSpecOpen && (
         <div className="modalBackdrop">
@@ -3087,7 +3124,7 @@ function ConfigPage({ notify, refreshApp }: any) {
           </div>
         </div>
       )}
-      {section==="database"?<DatabaseConfiguration api={API} fetcher={apiFetch}/>:section==="workflow"?<WorkflowConfiguration api={API} fetcher={apiFetch}/>:<div className={isSpecSheet ? "configContent" : "configMasterLayout"}>
+      {section==="deployment"?<DeploymentTopology api={API} fetcher={apiFetch}/>:section==="database"?<DatabaseConfiguration api={API} fetcher={apiFetch}/>:section==="workflow"?<WorkflowConfiguration api={API} fetcher={apiFetch}/>:<div className={isSpecSheet ? "configContent" : "configMasterLayout"}>
         {!isSpecSheet && (
           <nav className="masterSidebar">
             <div className="masterSidebarTitle">Master Data</div>
@@ -3111,11 +3148,16 @@ function ConfigPage({ notify, refreshApp }: any) {
         <div className="configSection">
           {section === "data" && (
             <section className="panel dataManagementPanel">
-              <div className="panelTitle"><div><span className="eyebrow">CONTROLLED ADMINISTRATION</span><h2>Application Data Management</h2><p className="muted">Run high-impact maintenance operations from one controlled workspace. User accounts and access groups are preserved by all three operations.</p></div><Badge>ADMIN ONLY</Badge></div>
+              <div className="panelTitle"><div><span className="eyebrow">CONTROLLED ADMINISTRATION</span><h2>Application Data Management</h2><p className="muted">Run high-impact maintenance operations from one controlled workspace. User accounts and access groups are preserved by these operations.</p></div><Badge>ADMIN ONLY</Badge></div>
               <div className="dataManagementGrid">
                 <article className="dataActionCard masterDataAction"><div className="dataActionIcon">M</div><div><h3>Reset Master Data</h3><p>Archives current plants, SMS/store locations, materials, suppliers, quality attributes and specifications.</p><ul><li>Receipt and laboratory transactions remain intact</li><li>Historical transaction references remain available</li><li>New transactions require fresh master configuration</li></ul></div><button type="button" className="dangerAction" disabled={demoLoading} onClick={resetMasters}>Reset Master Data</button></article>
-                <article className="dataActionCard demoDataAction"><div className="dataActionIcon">D</div><div><h3>Load Demonstration Data</h3><p>Replaces operational data with a deterministic ferro-alloy demonstration environment.</p><ul><li>8 ferro-alloy materials and 12 suppliers</li><li>50,100 completed receipt samples</li><li>Approximately 250,500 quality results</li></ul></div><button type="button" className="primary" disabled={demoLoading} onClick={loadDemo}>{demoLoading?"Generating Demo Data…":"Load Demo Data"}</button></article>
-                <article className="dataActionCard resetAppAction"><div className="dataActionIcon">!</div><div><h3>Reset Entire Application</h3><p>Permanently removes all operational master, transaction, quality, attention and audit data.</p><ul><li>User accounts and permissions are preserved</li><li>All receipt and result history is deleted</li><li>This operation cannot be undone</li></ul></div><button type="button" className="dangerAction" disabled={demoLoading} onClick={resetApp}>Reset Entire App</button></article>
+                <article className="dataActionCard demoDataAction"><div className="dataActionIcon">D</div><div><h3>Load Demonstration Data</h3><p>Replaces operational data with a deterministic ferro-alloy demonstration environment.</p><ul><li>8 ferro-alloy materials and 12 suppliers</li><li>50,100 original MRs across 3 locations</li><li>Final samples, multiple resamples and changing dispositions</li><li>Varied TAT, full audit history and pending workflows</li></ul>
+                  <dl className="demoLoadMetadata">
+                    <div><dt>Last successful load</dt><dd>{demoStatusError ? "Unable to load status" : !demoStatus ? "Loading…" : demoStatus.last_loaded_at ? new Date(demoStatus.last_loaded_at).toLocaleString() : "No recorded load"}</dd></div>
+                    <div><dt>{demoStatus?.loaded_database ? "Database used" : "Active database"}</dt><dd>{demoStatus ? (demoStatus.loaded_database || demoStatus.active_database).database : "—"}</dd></div>
+                    {demoStatus && <div><dt>Server</dt><dd>{(demoStatus.loaded_database || demoStatus.active_database).host || "Local"}{(demoStatus.loaded_database || demoStatus.active_database).port ? `:${(demoStatus.loaded_database || demoStatus.active_database).port}` : ""}</dd></div>}
+                  </dl></div><button type="button" className="primary" disabled={demoLoading} onClick={loadDemo}>{demoLoading?"Generating Demo Data…":"Load Demo Data"}</button></article>
+                <SupersetDemo api={API} fetcher={apiFetch} busy={demoLoading} onBusy={setDemoLoading}/><article className="dataActionCard resetAppAction"><div className="dataActionIcon">!</div><div><h3>Reset Entire Application</h3><p>Permanently removes all operational master, transaction, quality, attention and audit data.</p><ul><li>User accounts and permissions are preserved</li><li>All receipt and result history is deleted</li><li>This operation cannot be undone</li></ul></div><button type="button" className="dangerAction" disabled={demoLoading} onClick={resetApp}>Reset Entire App</button></article>
               </div>
               <div className="dataSafetyNote"><b>Safety control</b><span>Every action requires confirmation immediately before execution. Demo generation and full reset are mutually locked while processing.</span></div>
             </section>
@@ -3488,6 +3530,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                     </p>
                   </div>
                 </div>
+                <SpecificationExcel api={API} fetcher={apiFetch} materialId={spec.material_id} onSaved={()=>{void reload();setSpec({...spec,material_id:"",attributes:[]});setSpecGroupId("")}}/>
                 <form onSubmit={saveSpec} className="formgrid">
                   <label>
                     Material
@@ -4216,9 +4259,13 @@ function BatchInformation({ r }: { r: any }) {
   const location=[r.location?.plant_name||r.location?.plant_code,r.location?.sms_name||r.location?.sms_code,r.location?.store_name||r.location?.store_code].filter(Boolean).join(' / ');
   const field=(label:string,value:React.ReactNode)=><div className="limsField" key={label}><dt>{label}</dt><dd>{value??'—'}</dd></div>;
   const identifier=sample?.sample_no||r.receipt_no;
+  const finalDesignation=r.final_designation;
+  const finalHours=finalDesignation?.tat_hours;
+  const duration=typeof finalHours==='number'?`${Math.floor(Math.round(finalHours*60)/60)} hours and ${Math.round(finalHours*60)%60} minutes`:null;
   return <section className="panel batchInfoPanel limsIdentityPanel" aria-label="Batch and sample identification">
-    <div className="limsCardHeader"><span><BatchIcon name="flask"/> SAMPLE IDENTIFICATION</span><span className={`limsFinalTag ${sample?.is_final?'isFinal':''}`}>{sample?.is_final?'Final sample':r.resample_sequence>0?`Resample · ${r.resample_sequence}`:'Initial sample'}</span></div>
-    <div className="limsIdentityHero"><div className="limsIdentityMain"><span className="limsOverline">{sample?'Laboratory sample ID':'Receipt ID · awaiting sample'}</span><h2>{identifier}</h2><p>{r.material?.name||r.material?.description}<span>{r.material?.code}</span></p><div className="limsStateRow"><span><i className={r.release_state==='RELEASED'?'released':''}/>{humanize(r.release_state)}</span><span>{humanize(sample?.sample_status||r.status)}</span></div></div><figure className="limsQr"><SampleIdentifierQr value={identifier}/><figcaption>Scan {sample?'sample':'receipt'} ID</figcaption></figure></div>
+    <div className="limsCardHeader"><span><BatchIcon name="flask"/> SAMPLE IDENTIFICATION</span><span className={`limsFinalTag ${sample?.is_final||finalDesignation?'isFinal':''}`}>{sample?.is_final||finalDesignation?'Final sample marked':r.resample_sequence>0?`Resample · ${r.resample_sequence}`:'Initial sample'}</span></div>
+    {finalDesignation&&<p className="limsFinalNarrative"><b>{finalDesignation.sample_no}</b> was marked as the final sample by <b>{finalDesignation.marked_by||'an unrecorded user'}</b>{finalDesignation.marked_at?` on ${new Date(finalDesignation.marked_at+'Z').toLocaleString()}`:''}. {duration?`Total quality turnaround was ${duration}, from original receipt ${finalDesignation.initial_receipt} to the latest completed quality disposition, including ${finalDesignation.resamples} resampling sequence${finalDesignation.resamples===1?'':'s'}.`:'Total quality turnaround is unavailable because the completed sampling chain or its timestamp order could not be verified.'}</p>}
+    <div className="limsIdentityHero"><div className="limsIdentityMain"><span className="limsOverline">{sample?'Laboratory sample ID':'Receipt ID · awaiting sample'}</span><h2>{identifier}</h2><p>{r.material?.name||r.material?.description}<span>{r.material?.code}</span></p><div className="limsStateRow"><span><i className={r.release_state==='RELEASED'?'released':''}/>{humanize(r.release_state)}</span><span>{humanize(sample?.sample_status||r.status)}</span>{sample?.sample_status==='RESULTS_APPROVED'&&!sample.is_final&&r.can_mark_final===true&&<span className="limsFinalPending" title="Approved sample awaiting final designation">Final sampling pending</span>}</div></div><figure className="limsQr"><SampleIdentifierQr value={identifier}/><figcaption>Scan {sample?'sample':'receipt'} ID</figcaption></figure></div>
     <dl className="limsEssentialFields">{field('Supplier',r.supplier?.name)}{field('Supplier batch',r.supplier_batch_no)}{field('Internal batch',r.internal_batch_no)}{field('Quantity',`${r.quantity??'—'} ${r.uom||''}`)}{field('Receipt',r.receipt_no)}{field('Received',date(r.receipt_datetime))}{field('Specification',r.specification?.version)}{field('Sequence',`${r.resample_sequence??0} · ${r.resample_sequence>0?'Resampling':'Initial'}`)}</dl>
     <div className="limsTraceability"><BatchIcon name="tag"/><div><span>Material identity</span><code>{r.material_identity||'—'}</code></div></div>
     <details className="limsAdditional"><summary>Logistics &amp; traceability <span>View details</span></summary><dl className="limsEssentialFields">{field('GRN',r.grn_no)}{field('Purchase order',r.po_no)}{field('Vehicle',r.vehicle_no)}{field('Supplier code',r.supplier?.code)}{field('Specification validity',`${date(r.specification?.effective_from,true)} – ${date(r.specification?.effective_to,true)}`)}{r.resample_sequence>0&&field('Source receipt',r.resample_source_receipt||'Historical match')}{field('Location',location)}{sample?.is_final&&field('Final designation',`${sample.finalized_by||'—'} · ${date(sample.finalized_at+'Z')}`)}</dl></details>
@@ -4247,6 +4294,7 @@ function SampleAuditLog({groups,currentReceipt,stageName}:{groups?:any[];current
 }
 
 function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any) {
+  const [elementAttribute,setElementAttribute]=useState<any>(null);
   const [workbenchOpen,setWorkbenchOpen]=useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false),
     [comparisonTests, setComparisonTests] = useState<any[]>([]),
@@ -4258,6 +4306,7 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
   const hasDeviation = qualitySummary.fail > 0;
   return (
     <>
+      {elementAttribute&&<ElementInsight receipt={r} attribute={elementAttribute} api={API} fetcher={apiFetch} renderRecord={record=><BatchInformation r={record}/>} close={()=>setElementAttribute(null)}/>}
       <section className="hero">
         <div>
           <span className="eyebrow">{r.receipt_no}</span>
@@ -4295,7 +4344,7 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
             {gridRows.map((a: any) => (
               <tr key={a.id}>
                 <td>
-                  {a.code} · {a.name}
+                  <button type="button" className="elementAttributeLink" aria-label={`Explore ${a.code} · ${a.name}`} onClick={()=>setElementAttribute(a)}><span className="elementAttributeInitial">{a.code}</span><span>{a.name}</span></button>
                 </td>
                 <td>{a.uom}</td>
                 <td>{a.lsl ?? "—"}</td>

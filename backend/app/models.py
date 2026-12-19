@@ -349,6 +349,7 @@ class WorkflowDefinitionVersion(Base):
 # including newer receipts outside the date range or current report page.
 _newer_receipt = Receipt.__table__.alias("newer_sampling_receipt")
 _final_receipt = Receipt.__table__.alias("final_sampling_receipt")
+_initial_receipt = Receipt.__table__.alias("initial_sampling_receipt")
 _sampling_eligible = and_(
     ~exists(select(Sample.id).join(_final_receipt,Sample.receipt_id==_final_receipt.c.id).where(_final_receipt.c.material_identity==Receipt.material_identity,Sample.is_final.is_(True)).correlate(Receipt.__table__)),
     exists(select(Sample.id).where(Sample.receipt_id == Receipt.id).correlate(Receipt.__table__)),
@@ -359,6 +360,7 @@ _sampling_eligible = and_(
 )
 Receipt.can_mark_final = column_property(_sampling_eligible)
 Receipt.can_resample = column_property(and_(
+    exists(select(Sample.id).join(_initial_receipt,Sample.receipt_id==_initial_receipt.c.id).where(_initial_receipt.c.material_identity==Receipt.material_identity,_initial_receipt.c.resample_sequence==0,Sample.sample_type=="INITIAL").correlate(Receipt.__table__)),
     ~exists(select(WorkflowDefinition.id).where(WorkflowDefinition.id=="global",WorkflowDefinition.resampling_enabled.is_(False))),
     _sampling_eligible,
     Receipt.inspection_status.in_(["ACCEPTED","ACCEPTED_WITH_DEVIATION","CONDITIONALLY_ACCEPTED","REJECTED"]),
@@ -377,3 +379,12 @@ class ReportingSession(Base):
     token_hash = Column(String, primary_key=True)
     auth_session_id = Column(String, ForeignKey('auth_sessions.id', ondelete='CASCADE'), nullable=False)
     expires_at = Column(DateTime, nullable=False)
+
+
+class DemoDataLoad(Base):
+    __tablename__ = "demo_data_loads"
+    id = Column(String, primary_key=True, default=uid)
+    loaded_at = Column(DateTime, nullable=False)
+    database_name = Column(String, nullable=False)
+    database_host = Column(String, nullable=True)
+    database_port = Column(Integer, nullable=True)

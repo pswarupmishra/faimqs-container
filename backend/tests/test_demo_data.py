@@ -5,7 +5,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
 from app.demo_data import clear_all_data, load_demo_data
-from app.models import AppUser, Material, Receipt, Sample, Supplier, TestResult, UserGroup
+from app.models import DemoDataLoad, AppUser, Material, Receipt, Sample, Supplier, TestResult, UserGroup, Disposition, ReceiptWorkflowLog
+from datetime import datetime
+from collections import defaultdict
+from sqlalchemy import func
 
 
 class DemoDataTests(unittest.TestCase):
@@ -21,10 +24,93 @@ class DemoDataTests(unittest.TestCase):
         summary = load_demo_data(self.db, sample_count=25)
         self.assertEqual(8, summary["materials"])
         self.assertEqual(12, summary["suppliers"])
-        self.assertEqual(25, self.db.query(Receipt).count())
-        self.assertEqual(25, self.db.query(Sample).count())
-        self.assertEqual(125, self.db.query(TestResult).count())
-        self.assertTrue(all(sample.sample_status == "RESULTS_APPROVED" for sample in self.db.query(Sample).all()))
+        self.assertEqual(25, self.db.query(Receipt).filter(Receipt.resample_sequence==0).count())
+        self.assertEqual(summary['receipts'],self.db.query(Receipt).count())
+        self.assertEqual(summary['samples'],self.db.query(Sample).count())
+        self.assertEqual(summary['test_results'],self.db.query(TestResult).count())
+        self.assertGreater(summary['final_samples'],0)
+        self.assertGreater(summary['resampled_mrs'],0)
+        self.assertGreater(summary['repeat_resampled_mrs'],0)
+        self.assertGreater(summary['disposition_transitions'],0)
+
+    def test_demo_has_coherent_final_flags_multiround_links_and_varied_completed_tat(self):
+        now=datetime(2026,12,19,12)
+        summary=load_demo_data(self.db,sample_count=160,anchor=now)
+        receipts=self.db.query(Receipt).all();chains=defaultdict(list)
+        samples={s.receipt_id:s for s in self.db.query(Sample).all()}
+        decisions={d.receipt_id:d for d in self.db.query(Disposition).all()}
+        for r in receipts:chains[r.material_identity].append(r)
+        hours=[];changed=0;final_outcomes=set();latest_states=set()
+        for chain in chains.values():
+            chain.sort(key=lambda r:r.resample_sequence)
+            self.assertEqual(list(range(len(chain))),[r.resample_sequence for r in chain])
+            self.assertEqual(len({r.quantity for r in chain}),1)
+            latest_states.add(chain[-1].inspection_status)
+            for i,r in enumerate(chain):
+                self.assertLessEqual(r.receipt_datetime,now)
+                if i:
+                    self.assertEqual(r.resample_of_id,chain[i-1].id)
+                    self.assertGreater(r.receipt_datetime,decisions[chain[i-1].id].decided_at)
+                    self.assertFalse(samples[chain[i-1].id].is_final)
+                    if r.id in samples:self.assertEqual(samples[r.id].parent_sample_id,samples[chain[i-1].id].id)
+                    changed+=r.inspection_status!=chain[i-1].inspection_status
+                s=samples.get(r.id)
+                if s and s.is_final:
+                    self.assertEqual(i,len(chain)-1);self.assertEqual(s.sample_status,'RESULTS_APPROVED')
+                    self.assertIsNotNone(s.finalized_by);self.assertLessEqual(s.finalized_at,now)
+                    self.assertGreaterEqual(s.finalized_at,decisions[r.id].decided_at)
+                    final_outcomes.add(r.inspection_status)
+            if all(r.id in decisions and decisions[r.id].disposition!='ON_HOLD' for r in chain):hours.append((decisions[chain[-1].id].decided_at-chain[0].receipt_datetime).total_seconds()/3600)
+        self.assertGreater(len(set(round(h,1) for h in hours)),20)
+        self.assertGreater(changed,20)
+        self.assertEqual(final_outcomes,{'ACCEPTED','ACCEPTED_WITH_DEVIATION','CONDITIONALLY_ACCEPTED','REJECTED'})
+        self.assertTrue({'DRAFT','PENDING_SAMPLING','SAMPLING_IN_PROGRESS','LAB_IN_PROGRESS','UNDER_REVIEW','ON_HOLD'}<=latest_states)
+        self.assertEqual(3,len({r.store_id for r in receipts}))
+        for r in receipts:
+            logs=self.db.query(ReceiptWorkflowLog).filter_by(receipt_id=r.id).order_by(ReceiptWorkflowLog.changed_at).all()
+            self.assertTrue(logs);self.assertTrue(all(e.username and e.display_name for e in logs))
+            self.assertTrue(all(r.receipt_datetime<=e.changed_at<=now for e in logs))
+        self.assertEqual(summary['final_samples'],self.db.query(Sample).filter(Sample.is_final==True).count())
+
+    def test_failure_rolls_back_demo_replacement(self):
+        from unittest.mock import patch
+        load_demo_data(self.db,sample_count=5)
+        ids={r.id for r in self.db.query(Receipt).all()}
+        with patch('app.demo_data._populate_demo_data',side_effect=RuntimeError('simulated failure')):
+            with self.assertRaises(RuntimeError):load_demo_data(self.db,sample_count=10)
+        self.assertEqual(ids,{r.id for r in self.db.query(Receipt).all()})
+
+    def test_reloading_demo_replaces_previous_demo_without_duplicate_records(self):
+        first=load_demo_data(self.db,sample_count=25)
+        old_receipts={r.id for r in self.db.query(Receipt).all()}
+        old_samples={s.id for s in self.db.query(Sample).all()}
+        old_events={e.id for e in self.db.query(ReceiptWorkflowLog).all()}
+        second=load_demo_data(self.db,sample_count=40)
+        self.assertEqual(self.db.query(Receipt).filter(Receipt.resample_sequence==0).count(),40)
+        self.assertEqual(self.db.query(Receipt).count(),second['receipts'])
+        self.assertEqual(self.db.query(Sample).count(),second['samples'])
+        self.assertEqual(self.db.query(TestResult).count(),second['test_results'])
+        self.assertEqual(self.db.query(ReceiptWorkflowLog).count(),second['workflow_events'])
+        self.assertFalse(old_receipts & {r.id for r in self.db.query(Receipt).all()})
+        self.assertFalse(old_samples & {r.id for r in self.db.query(Sample).all()})
+        self.assertFalse(old_events & {r.id for r in self.db.query(ReceiptWorkflowLog).all()})
+
+    def test_demo_load_status_persists_only_successful_loads(self):
+        from unittest.mock import patch
+        from app.main import demo_status
+        self.assertIsNone(demo_status(self.db)['last_loaded_at'])
+        load_demo_data(self.db, sample_count=5)
+        status = demo_status(self.db)
+        self.assertTrue(status['last_loaded_at'].endswith('Z'))
+        self.assertEqual(status['loaded_database']['database'], ':memory:')
+        self.assertNotIn('password', str(status))
+        with patch('app.demo_data._populate_demo_data', side_effect=RuntimeError('failed')):
+            with self.assertRaises(RuntimeError): load_demo_data(self.db, sample_count=5)
+        self.assertEqual(status, demo_status(self.db))
+        load_demo_data(self.db, sample_count=5)
+        self.assertEqual(self.db.query(DemoDataLoad).count(), 1)
+        clear_all_data(self.db)
+        self.assertIsNone(demo_status(self.db)['last_loaded_at'])
 
     def test_full_reset_removes_master_and_transaction_data(self):
         group = UserGroup(group_name="Administrators", page_permissions_json='["users"]', is_system=True)

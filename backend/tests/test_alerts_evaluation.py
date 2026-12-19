@@ -17,6 +17,10 @@ class AlertsEvaluationTests(unittest.TestCase):
         self.assertAlmostEqual(2/1.128,result['sigma'])
         self.assertEqual(1,next(v['severity'] for v in result['violations'] if v['rule']=='WE1'))
         self.assertEqual([100.0],next(v['values'] for v in result['violations'] if v['rule']=='WE1'))
+        self.assertEqual(len(result['evidence']),15)
+        self.assertEqual(result['evidence'][-1]['value'],100.0)
+        self.assertAlmostEqual(result['evidence'][-1]['z'],(100-75)/result['sigma'])
+        self.assertEqual(result['evidence'][-1]['receipt_no'],self.rows[-1].receipt_no)
     def test_disabled_rules_are_not_returned(self):
         self.rules['WE1']['enabled']=False
         result=evaluate_series(self.rows,self.config,self.rules)

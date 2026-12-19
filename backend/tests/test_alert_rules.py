@@ -59,3 +59,49 @@ class AlertBaselineTests(AlertRulesTests):
         save_baseline(BaselineInput(window_type='ALL',sample_selection='ALL'),self.request,self.db)
         self.db.close();self.db=self.sessions();seed_rules(self.db)
         self.assertEqual('ALL',get_baseline(self.db)['sample_selection'])
+
+class AlertConfigurationHistoryTests(AlertRulesTests):
+    def history(self,limit=10,offset=0):
+        from app.alerts import configuration_history
+        return configuration_history(self.db,limit,offset)
+
+    def test_records_only_changed_fields_and_retains_previous_values(self):
+        data=self.payload();data['rules'][0].update(severity=1,enabled=False)
+        save_rules(RuleChanges(**data),self.request,self.db)
+        self.db.close();self.db=self.sessions()
+        result=self.history()
+        self.assertEqual(1,result['total'])
+        event=result['items'][0]
+        self.assertEqual('tester',event['changed_by']);self.assertEqual('RULES',event['scope'])
+        self.assertTrue(event['changed_at'].endswith('Z'))
+        self.assertEqual([{'rule':'WE1','field':'severity','before':3,'after':1},
+                          {'rule':'WE1','field':'enabled','before':True,'after':False}],event['changes'])
+        save_rules(RuleChanges(**self.payload()),self.request,self.db)
+        self.assertEqual(1,self.history()['total'])
+
+    def test_baseline_changes_share_history_and_are_paginated_newest_first(self):
+        from app.alerts import BaselineInput,save_baseline
+        data=self.payload();data['rules'][0]['enabled']=False
+        save_rules(RuleChanges(**data),self.request,self.db)
+        save_baseline(BaselineInput(window_type='ALL',sample_selection='FINAL'),self.request,self.db)
+        result=self.history(1,0)
+        self.assertEqual(2,result['total']);self.assertEqual(1,len(result['items']))
+        self.assertEqual('BASELINE',result['items'][0]['scope'])
+        changes={x['field']:x for x in result['items'][0]['changes']}
+        self.assertEqual({'rule':'Shared baseline','field':'window_n','before':30,'after':None},changes['window_n'])
+        self.assertEqual('RULES',self.history(1,1)['items'][0]['scope'])
+
+    def test_noop_or_rejected_save_does_not_create_history(self):
+        save_rules(RuleChanges(**self.payload()),self.request,self.db)
+        data=self.payload();data['rules'][1]=data['rules'][0].copy()
+        with self.assertRaises(HTTPException):save_rules(RuleChanges(**data),self.request,self.db)
+        self.assertEqual(0,self.history()['total'])
+
+    def test_rule_update_and_audit_rollback_together(self):
+        from unittest.mock import patch
+        data=self.payload();data['rules'][0]['enabled']=False
+        with patch.object(self.db,'commit',side_effect=RuntimeError('simulated commit failure')):
+            with self.assertRaises(RuntimeError):save_rules(RuleChanges(**data),self.request,self.db)
+        self.db.rollback()
+        self.assertTrue(self.db.get(AlertRule,'WE1').enabled)
+        self.assertEqual(0,self.history()['total'])

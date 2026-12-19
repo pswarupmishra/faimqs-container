@@ -6,7 +6,7 @@ from sqlalchemy.engine import URL
 from faiqm_security import shared,FaiqmSecurityManager,configure_app
 
 SECRET_KEY=shared()['superset_secret']
-SQLALCHEMY_DATABASE_URI=os.environ.get('SUPERSET_METADATA_URL') or URL.create('postgresql+psycopg2',username='superset',password=os.environ['SUPERSET_DB_PASSWORD'],host='superset-db',database='superset').render_as_string(hide_password=False)
+SQLALCHEMY_DATABASE_URI=shared()['metadata_uri']
 CUSTOM_SECURITY_MANAGER=FaiqmSecurityManager
 FLASK_APP_MUTATOR=configure_app
 APP_NAME='FAIQM · Self Service Reporting'

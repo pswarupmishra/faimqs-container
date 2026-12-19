@@ -28,6 +28,7 @@ services:
       FAIMQS_REPORTING_GID: "10001"
       FAIMQS_REPORTING_DB_USER: "${FAIMQS_REPORTING_DB_USER:-}"
       FAIMQS_REPORTING_DB_PASSWORD: "${FAIMQS_REPORTING_DB_PASSWORD:-}"
+      FAIMQS_SUPERSET_INTERNAL_URL: "${FAIMQS_SUPERSET_INTERNAL_URL:-http://superset:8088}"
       SUPERSET_PUBLIC_URL: "${SUPERSET_PUBLIC_URL:-}"
       SUPERSET_PUBLIC_PORT: "${SUPERSET_PORT:-8088}"
     volumes:
@@ -57,25 +58,9 @@ services:
       retries: 5
     restart: unless-stopped
 
-  superset-db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: superset
-      POSTGRES_USER: superset
-      POSTGRES_PASSWORD: "${SUPERSET_DB_PASSWORD:?Run ./deploy.sh to generate the Superset metadata password}"
-    volumes:
-      - superset_metadata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U superset -d superset"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
   superset:
     build: ./superset
     environment:
-      SUPERSET_DB_PASSWORD: "${SUPERSET_DB_PASSWORD}"
       FAIMQS_INTERNAL_URL: http://backend:8000
       FAIMQS_REPORTING_SHARED_FILE: /run/faimqs/reporting/shared.json
       SUPERSET_COOKIE_SECURE: "${SUPERSET_COOKIE_SECURE:-0}"
@@ -85,8 +70,6 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:${SUPERSET_PORT:-8088}:8088"
     depends_on:
       backend:
-        condition: service_healthy
-      superset-db:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=5)"]
@@ -99,4 +82,3 @@ services:
 volumes:
   postgres_data:
   bootstrap_data:
-  superset_metadata:

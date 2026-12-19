@@ -3,7 +3,7 @@ import json
 from uuid import uuid4
 from fastapi.encoders import jsonable_encoder
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, Field, model_validator
 from typing import Literal
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, JSON
@@ -31,6 +31,20 @@ class AlertBaselineConfig(Base):
     minimum_samples = Column(Integer, nullable=False, default=25)
     updated_by = Column(String)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+class AlertConfigurationChange(Base):
+    __tablename__ = 'alerts_configuration_changes'
+    id = Column(String, primary_key=True, default=lambda: str(uuid4()))
+    changed_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    changed_by = Column(String, nullable=False)
+    scope = Column(String, nullable=False)
+    changes = Column(JSON, nullable=False)
+
+
+def record_changes(db,scope,changes,username,changed_at):
+    if changes:
+        db.add(AlertConfigurationChange(scope=scope,changes=changes,changed_by=username,changed_at=changed_at))
+
 
 class AlertEvaluationRun(Base):
     __tablename__ = 'alerts_dashboard_evaluation_runs'
@@ -88,13 +102,30 @@ def save_rules(payload:RuleChanges,request:Request,db:Session=Depends(get_db)):
         raise HTTPException(403,'Configuration permission is required to save alert rules')
     if len({r.id for r in payload.rules})!=len(RULES) or {r.id for r in payload.rules}!=set(RULES):
         raise HTTPException(400,'Provide each standard rule exactly once')
-    existing={r.id:r for r in db.query(AlertRule).all()}
+    existing={r.id:r for r in db.query(AlertRule).order_by(AlertRule.id).with_for_update().all()}
     if set(existing)!=set(RULES): raise HTTPException(409,'Rule catalog is incomplete; restart the service to initialize it')
+    changes=[];now=datetime.utcnow()
     for item in payload.rules:
-        row=existing[item.id]; row.severity=item.severity; row.enabled=item.enabled
-        row.updated_by=request.state.user.username; row.updated_at=datetime.utcnow()
+        row=existing[item.id]
+        changed=False
+        for field in ('severity','enabled'):
+            before=getattr(row,field);after=getattr(item,field)
+            if before!=after:
+                changes.append({'rule':item.id,'field':field,'before':before,'after':after})
+                setattr(row,field,after);changed=True
+        if changed:row.updated_by=request.state.user.username;row.updated_at=now
+    record_changes(db,'RULES',changes,request.state.user.username,now)
     db.commit()
     return get_rules(db)
+
+
+@router.get('/configuration-history')
+def configuration_history(db:Session=Depends(get_db),limit:int=Query(10,ge=1,le=100),offset:int=Query(0,ge=0)):
+    query=db.query(AlertConfigurationChange)
+    total=query.count()
+    rows=query.order_by(AlertConfigurationChange.changed_at.desc(),AlertConfigurationChange.id.desc()).offset(offset).limit(limit).all()
+    return {'total':total,'items':[{'id':r.id,'changed_at':r.changed_at.isoformat()+'Z',
+            'changed_by':r.changed_by,'scope':r.scope,'changes':r.changes} for r in rows]}
 
 
 class BaselineInput(BaseModel):
@@ -121,10 +152,17 @@ def get_baseline(db:Session=Depends(get_db)):
 def save_baseline(payload:BaselineInput,request:Request,db:Session=Depends(get_db)):
     if 'config' not in json.loads(request.state.user.group.page_permissions_json or '[]'):
         raise HTTPException(403,'Configuration permission is required to save baseline rules')
-    row=db.get(AlertBaselineConfig,'global')
+    row=db.query(AlertBaselineConfig).filter_by(id='global').with_for_update().first()
     if not row: raise HTTPException(409,'Baseline configuration is not initialized')
-    for key,value in payload.model_dump().items(): setattr(row,key,value)
-    row.updated_by=request.state.user.username;row.updated_at=datetime.utcnow();db.commit()
+    changes=[];now=datetime.utcnow()
+    for key,value in payload.model_dump().items():
+        before=getattr(row,key)
+        if before!=value:
+            changes.append({'rule':'Shared baseline','field':key,'before':before,'after':value})
+            setattr(row,key,value)
+    if changes:row.updated_by=request.state.user.username;row.updated_at=now
+    record_changes(db,'BASELINE',changes,request.state.user.username,now)
+    db.commit()
     return get_baseline(db)
 
 @router.get('/supplier-materials')

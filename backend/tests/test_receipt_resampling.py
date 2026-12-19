@@ -221,3 +221,20 @@ class ReceiptResamplingTests(unittest.TestCase):
         ensure_receipt_identity_schema(eng);ensure_receipt_identity_schema(eng)
         with eng.connect() as c:self.assertEqual(c.execute(text('SELECT material_identity,resample_sequence FROM receipts ORDER BY id')).all(),[(identity(self.fields),0),(identity(self.fields),1)])
         eng.dispose()
+
+    def test_no_initial_sample_blocks_resampling_even_with_completed_disposition(self):
+        r=self.create();s=self.sample(r,7)
+        # A sample of another type cannot substitute for the initial sample.
+        s.sample_type='RETEST';self.db.commit();self.db.expire_all()
+        self.assertFalse(receipt_detail(r.id,self.db)['can_resample'])
+        self.assertFalse(receipt_identity_check(self.fields,self.db)['can_resample'])
+        with self.assertRaises(HTTPException) as error:resample_form(r.id,self.db)
+        self.assertEqual(error.exception.status_code,409)
+        with self.assertRaises(HTTPException) as error:self.create(resample_of_id=r.id)
+        self.assertEqual(error.exception.status_code,409)
+
+    def test_no_samples_blocks_resampling_actions(self):
+        r=self.create()
+        self.assertFalse(receipt_detail(r.id,self.db)['can_resample'])
+        with self.assertRaises(HTTPException):resample_form(r.id,self.db)
+        with self.assertRaises(HTTPException):self.create(resample_of_id=r.id)

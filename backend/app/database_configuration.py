@@ -72,4 +72,4 @@ def save(payload:Connection,user=Depends(administrator)):
     check_connection(settings)
     settings.update(saved_by=user.username,saved_at=datetime.now(timezone.utc).isoformat())
     save_settings(settings)
-    return {'ok':True,'message':'Database selection saved. Restart the backend to apply it. Existing records are not copied. Sign in to the selected database after restart.'}
+    return {'ok':True,'message':'Database selection saved. Restart the backend to apply it; Superset automatically initializes its schema and reconnects when reporting is enabled. Existing records are not copied. Sign in to the selected database after restart.'}

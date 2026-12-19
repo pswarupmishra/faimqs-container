@@ -30,7 +30,7 @@ Stop with `docker compose down`; data remains in the named PostgreSQL volume. Do
 
 ### Deployment configuration
 
-- Five services: Nginx + React, FastAPI, application PostgreSQL 16, native Superset, and a separate PostgreSQL metadata database. The UI (8080) and Superset workbook (8088) bind to localhost; database ports are not published. App API calls are proxied on the same origin.
+- Four services: Nginx + React, FastAPI, application PostgreSQL 16, and native Superset. Superset metadata uses the active application database in its isolated `faiqm_superset` schema. The UI (8080) and Superset workbook (8088) bind to localhost; database ports are not published. App API calls are proxied on the same origin.
 - No Python or Node installation is needed on the host, but the first build requires access to the image and package registries.
 - Fresh local deployment creates the schema and default SQI rules; it does not import existing quality records or populate demo receipts. Load demo data only in a disposable database using the application's Configuration tools.
 - Copy `.env.example` to `.env` to override the host port, bind address, or bootstrap password. The example DB password is only for local development. Never commit credentials. Changing POSTGRES_PASSWORD after database initialization does not change an existing PostgreSQL role.
@@ -181,4 +181,4 @@ See [the WSL2/RHEL deployment guide](docs/DEPLOYMENT-WSL-RHEL.md) for platform p
 
 ### Native self-service reporting
 
-**Report → Self Service Reporting** opens Apache Superset with one read-only, complete sample-history dataset. Users create and edit owned charts/dashboards using native Superset. Dataset/database creation, uploads and SQL Lab are disabled; a dedicated PostgreSQL reader enforces source isolation. `./deploy.sh` also starts Superset on localhost:8088 with a separate persistent PostgreSQL metadata volume. See [self-service reporting setup and external PostgreSQL requirements](docs/SELF-SERVICE-REPORTING.md).
+**Report → Self Service Reporting** opens Apache Superset with one read-only, complete sample-history dataset. Users create and edit owned charts/dashboards using native Superset. Dataset/database creation, uploads and SQL Lab are disabled; a dedicated PostgreSQL reader enforces source isolation. `./deploy.sh` also starts Superset on localhost:8088 using the active application database for metadata. See [self-service reporting setup and external PostgreSQL requirements](docs/SELF-SERVICE-REPORTING.md).

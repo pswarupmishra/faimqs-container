@@ -59,3 +59,45 @@ class TatReportTests(unittest.TestCase):
         self.assertEqual(report['groups'][0]['name'],'Unattributed')
         self.assertEqual(report['groups'][0]['count'],1)
     def test_percentiles(self):self.assertAlmostEqual(metrics([2,10])['p90_hours'],9.2)
+
+    def test_location_scopes_original_and_retains_cross_location_resampling(self):
+        self.receipt('a','one',0,0,4);self.receipt('b','one',1,6,10)
+        self.receipt('c','two',0,0,20)
+        for row,store in zip(self.receipts,['store-a','store-b','store-b']):row.store_id=store
+        report=self.report(store_ids={'store-a'})
+        self.assertEqual(report['summary']['count'],1)
+        self.assertEqual(report['summary']['avg_hours'],10)
+        self.assertEqual(report['with_resampling']['count'],1)
+        self.assertEqual(report['chains'][0]['sample_count'],2)
+        self.assertEqual(report['groups'][0]['count'],1)
+        self.assertEqual(sum(day['count'] for day in report['trend']),1)
+        self.assertEqual(report['activities'][-1]['avg_hours'],2)
+        self.assertEqual(self.report(store_ids={'store-b'})['summary']['avg_hours'],20)
+
+    def test_location_none_empty_unknown_and_multiple_selection(self):
+        self.receipt('a','one',0,0,4);self.receipt('b','two',0,0,10)
+        self.receipts[0].store_id='a';self.receipts[1].store_id='b'
+        self.assertEqual(self.report(store_ids=None)['summary']['count'],2)
+        self.assertEqual(self.report(store_ids=set())['summary']['count'],0)
+        self.assertEqual(self.report(store_ids={'unknown'})['summary']['count'],0)
+        self.assertEqual(self.report(store_ids={'a','b'})['summary']['count'],2)
+
+    def test_location_excluded_counts_use_same_cohort(self):
+        self.receipt('a','one',0,0,None,'DRAFT');self.receipt('b','two',0,0,None,'DRAFT')
+        self.receipts[0].store_id='a';self.receipts[1].store_id='b'
+        self.assertEqual(self.report(store_ids={'a'})['excluded'],{'Lifecycle not completed':1})
+        self.assertEqual(self.report(store_ids=set())['excluded'],{})
+
+    def test_sample_scope_keeps_full_chain_eligibility_and_end_to_end_duration(self):
+        self.receipt('a','one',0,0,4);self.receipt('b','one',1,6,10)
+        self.samples[0].is_final=False;self.samples[1].is_final=True
+        for mode in ['latest','final']:
+            report=self.report(sample_filter=mode)
+            self.assertEqual(report['summary']['avg_hours'],10)
+            self.assertEqual(report['chains'][0]['sample_count'],1)
+        self.samples[0].sample_status='TESTING'
+        self.assertEqual(self.report(sample_filter='latest')['summary']['count'],0)
+
+    def test_final_sample_scope_excludes_unmarked_chains(self):
+        self.receipt('a','one',0,0,4)
+        self.assertEqual(self.report(sample_filter='final')['summary']['count'],0)

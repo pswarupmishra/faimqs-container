@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import Field, BaseModel, ConfigDict, field_validator, model_validator
 
 class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -192,3 +192,4 @@ class ResultIn(BaseModel):
 class DispositionIn(BaseModel):
     disposition: str
     reason_text: Optional[str] = None
+    applicable_grade: Optional[str] = Field(default=None,max_length=1000)

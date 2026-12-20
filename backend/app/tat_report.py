@@ -5,6 +5,7 @@ from statistics import mean,median
 from fastapi import APIRouter,Depends,HTTPException
 from sqlalchemy.orm import Session
 from .database import get_db
+from .report_scope import parse_scope
 from .models import Receipt,Sample,Disposition,ReceiptWorkflowLog,Material,Supplier
 TERMINAL={'ACCEPTED','ACCEPTED_WITH_DEVIATION','CONDITIONALLY_ACCEPTED','REJECTED'}
 ACTIVITIES=[('Receipt → submission',1,2),('Submission → sample creation',2,3),('Sample creation → collection',3,4),('Collection → dispatch',4,5),('Dispatch → lab receipt',5,6),('Lab receipt → testing',6,7),('Testing → result save',7,8),('Result save → submission',8,9),('Result submission → approval',9,10),('Approval → disposition',10,11)]
@@ -13,7 +14,8 @@ def metrics(values):
     if not values:return {'count':0,'avg_hours':None,'median_hours':None,'p90_hours':None,'min_hours':None,'max_hours':None}
     index=(len(values)-1)*.9;low=int(index);high=min(low+1,len(values)-1)
     return {'count':len(values),'avg_hours':mean(values),'median_hours':median(values),'p90_hours':values[low]+(values[high]-values[low])*(index-low),'min_hours':values[0],'max_hours':values[-1]}
-def summarize(receipts,samples,dispositions,logs,group_by='supplier',resampling='all',supplier_id=None,material_id=None,start=None,end=None,person=None):
+def summarize(receipts,samples,dispositions,logs,group_by='supplier',resampling='all',supplier_id=None,material_id=None,start=None,end=None,person=None,store_ids=None,sample_filter='all'):
+    parse_scope(sample_filter=sample_filter)
     chains=defaultdict(list);samplemap=defaultdict(list);dispmap=defaultdict(list);logmap=defaultdict(list)
     for row in receipts:chains[row.material_identity or row.id].append(row)
     for row in samples:samplemap[row.receipt_id].append(row)
@@ -22,6 +24,8 @@ def summarize(receipts,samples,dispositions,logs,group_by='supplier',resampling=
     completed=[];excluded=defaultdict(int);activities=defaultdict(list);activity_chains=defaultdict(set)
     for identity,chain in chains.items():
         chain.sort(key=lambda row:(row.resample_sequence,row.receipt_datetime,row.id));initial=chain[0];latest=chain[-1]
+        # Scope the original receipt while retaining every subsequent resampling sequence.
+        if store_ids is not None and getattr(initial,'store_id',None) not in store_ids:continue
         if supplier_id and initial.supplier_id!=supplier_id:continue
         if material_id and initial.material_id!=material_id:continue
         if start and initial.receipt_datetime<start:continue
@@ -42,6 +46,8 @@ def summarize(receipts,samples,dispositions,logs,group_by='supplier',resampling=
                 excluded['Invalid timestamp order']+=1;valid=False;break
             decisions.append(decision)
         if not valid:continue
+        selected={sample.id for receipt in (chain[-1:] if sample_filter=='latest' else chain) for sample in samplemap[receipt.id] if sample_filter!='final' or getattr(sample,'is_final',False)}
+        if not selected:continue
         if any(chain[i+1].receipt_datetime<decisions[i].decided_at for i in range(len(chain)-1)):
             excluded['Invalid resampling chronology']+=1;continue
         actor_events=sorted([event for event in logmap[latest.id] if event.stage==11],key=lambda event:(event.changed_at,event.id))
@@ -51,10 +57,11 @@ def summarize(receipts,samples,dispositions,logs,group_by='supplier',resampling=
         if person and person_id!=person:continue
         finished=decisions[-1].decided_at
         hours=(finished-initial.receipt_datetime).total_seconds()/3600
-        row={'person_id':person_id,'person':person_name,'material_identity':identity,'initial_receipt':initial.receipt_no,'latest_receipt':latest.receipt_no,'latest_receipt_id':latest.id,'supplier_id':initial.supplier_id,'supplier':initial.supplier_name,'material_id':initial.material_id,'material':initial.material_name,'sequences':len(chain),'sample_count':sum(len(samplemap[r.id]) for r in chain),'resamples':len(chain)-1,'start':initial.receipt_datetime,'finish':finished,'hours':hours,'disposition':latest.inspection_status}
+        row={'person_id':person_id,'person':person_name,'material_identity':identity,'initial_receipt':initial.receipt_no,'latest_receipt':latest.receipt_no,'latest_receipt_id':latest.id,'supplier_id':initial.supplier_id,'supplier':initial.supplier_name,'material_id':initial.material_id,'material':initial.material_name,'sequences':len(chain),'sample_count':len(selected),'resamples':len(chain)-1,'start':initial.receipt_datetime,'finish':finished,'hours':hours,'disposition':latest.inspection_status}
         completed.append(row)
         for index,receipt in enumerate(chain):
             for sample in samplemap[receipt.id]:
+                if sample.id not in selected:continue
                 # Receipt-level events apply to each sample; all other events must match that sample.
                 times={}
                 for event in sorted(logmap[receipt.id],key=lambda e:(e.changed_at,e.id)):
@@ -76,11 +83,12 @@ def summarize(receipts,samples,dispositions,logs,group_by='supplier',resampling=
     return {'summary':metrics([r['hours'] for r in completed]),'with_resampling':metrics([r['hours'] for r in completed if r['resamples']]),'without_resampling':metrics([r['hours'] for r in completed if not r['resamples']]),'excluded':dict(excluded),'groups':groups,'activities':activity,'trend':[{'date':day,**metrics(values)} for day,values in sorted(trend.items())],'chains':sorted(completed,key=lambda row:row['finish'],reverse=True)[:200],'detail_limit':200,'generated_at':datetime.utcnow(),'methodology':'One material identity = one lifecycle. Initial receipt timestamp to latest terminal disposition, including every resampling sequence and the wait between sequences. Every sequence must have approved samples and a terminal disposition. On-hold and unfinished latest sequences are excluded. Activity durations use actual recorded audit timestamps only; missing events are not inferred. Activity averages have their own observation counts and must not be added together.'}
 router=APIRouter(prefix='/api/v1/reports',tags=['TAT Report'])
 @router.get('/tat')
-def tat_report(group_by:str='supplier',resampling:str='all',supplier_id:str|None=None,material_id:str|None=None,date_from:date|None=None,date_to:date|None=None,person:str|None=None,db:Session=Depends(get_db)):
+def tat_report(group_by:str='supplier',resampling:str='all',supplier_id:str|None=None,material_id:str|None=None,date_from:date|None=None,date_to:date|None=None,person:str|None=None,store_ids:str|None=None,sample_filter:str='all',db:Session=Depends(get_db)):
     if group_by not in {'supplier','material','resampling','person'} or resampling not in {'all','with','without'}:raise HTTPException(400,'Invalid TAT grouping or resampling filter')
     if date_from and date_to and date_from>date_to:raise HTTPException(400,'Start date must precede end date')
-    receipts=(db.query(Receipt.id,Receipt.material_identity,Receipt.resample_sequence,Receipt.receipt_datetime,Receipt.receipt_no,Receipt.inspection_status,Receipt.supplier_id,Receipt.material_id,Supplier.supplier_name,Material.material_name).join(Supplier,Supplier.id==Receipt.supplier_id).join(Material,Material.id==Receipt.material_id).filter(Material.material_category=='FERRO_ALLOY').all())
-    samples=db.query(Sample.id,Sample.receipt_id,Sample.sample_status).all()
+    location_ids=parse_scope(store_ids,sample_filter)
+    receipts=(db.query(Receipt.store_id,Receipt.id,Receipt.material_identity,Receipt.resample_sequence,Receipt.receipt_datetime,Receipt.receipt_no,Receipt.inspection_status,Receipt.supplier_id,Receipt.material_id,Supplier.supplier_name,Material.material_name).join(Supplier,Supplier.id==Receipt.supplier_id).join(Material,Material.id==Receipt.material_id).filter(Material.material_category=='FERRO_ALLOY').all())
+    samples=db.query(Sample.id,Sample.receipt_id,Sample.sample_status,Sample.is_final).all()
     dispositions=db.query(Disposition.id,Disposition.receipt_id,Disposition.disposition,Disposition.decided_at).all()
     logs=db.query(ReceiptWorkflowLog.id,ReceiptWorkflowLog.receipt_id,ReceiptWorkflowLog.sample_id,ReceiptWorkflowLog.stage,ReceiptWorkflowLog.changed_at,ReceiptWorkflowLog.username,ReceiptWorkflowLog.display_name).all()
-    return summarize(receipts,samples,dispositions,logs,group_by,resampling,supplier_id,material_id,datetime.combine(date_from,datetime.min.time()) if date_from else None,datetime.combine(date_to+timedelta(days=1),datetime.min.time()) if date_to else None,person)
+    return summarize(receipts,samples,dispositions,logs,group_by,resampling,supplier_id,material_id,datetime.combine(date_from,datetime.min.time()) if date_from else None,datetime.combine(date_to+timedelta(days=1),datetime.min.time()) if date_to else None,person,location_ids,sample_filter)

@@ -2,16 +2,18 @@ import React, {useEffect, useState} from 'react';
 import './executive-home.css';
 import ExecutiveMrCard from './ExecutiveResampling';
 import LocationTreeFilter from './LocationTreeFilter';
+import useLocationSelection from './useLocationSelection';
 
 const CRITICALITY_EVIDENCE_VERSION=1;
 const EXECUTIVE_KPI_VERSION=3;
 
 type Location = {id:string; plant_id:string; plant_name:string; sms_id:string; sms_name:string; store_name:string};
 
-export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow}:{api:string;fetcher:typeof fetch;openBaseline:()=>void;openWorkflow?:(id:string)=>Promise<void>}) {
+export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,userId}:{userId:string;api:string;fetcher:typeof fetch;openBaseline:()=>void;openWorkflow?:(id:string)=>Promise<void>}) {
   const [locations,setLocations]=useState<Location[]>([]);
   const [busy,setBusy]=useState(true), [error,setError]=useState('');
-  const [selectedLocations,setSelectedLocations]=useState<string[]|null>(null), [search,setSearch]=useState(''), [attempt,setAttempt]=useState(0);
+  const [selectedLocations,setSelectedLocations]=useLocationSelection('home',userId,api);
+  const [search,setSearch]=useState(''), [attempt,setAttempt]=useState(0);
   const [period,setPeriod]=useState('30'), [days,setDays]=useState(30), [customDays,setCustomDays]=useState('30');
   const customValid=/^\d+$/.test(customDays)&&Number(customDays)>=1&&Number(customDays)<=3650;
   const [kpis,setKpis]=useState<Record<string,any>>({}), [kpiBusy,setKpiBusy]=useState(true), [kpiError,setKpiError]=useState(''), [kpiAttempt,setKpiAttempt]=useState(0);

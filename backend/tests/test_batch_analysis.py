@@ -38,6 +38,15 @@ class BatchAnalysisTests(unittest.TestCase):
     def tearDown(self):
         self.db.close()
 
+    def test_location_scope_filters_before_limit_grouping_and_series(self):
+        rows=self.db.query(Receipt).order_by(Receipt.receipt_no).all()
+        rows[0].store_id='location-a';rows[1].store_id='location-b';self.db.commit()
+        scoped=batch_analysis(store_ids='location-a',db=self.db)
+        self.assertEqual(scoped['total_receipts'],1)
+        self.assertEqual(scoped['batches'][0]['receipt_count'],1)
+        self.assertEqual(batch_analysis(store_ids='',db=self.db)['total_receipts'],0)
+        self.assertEqual(batch_analysis(db=self.db)['total_receipts'],2)
+
     def analyze(self, policy):
         return batch_analysis(
             reference_fields="supplier_batch_no", consolidation=policy, db=self.db,

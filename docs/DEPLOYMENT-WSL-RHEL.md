@@ -1,109 +1,189 @@
-# FAIQM setup: Windows WSL2 and enterprise RHEL
+# FAIQMS clean first installation: WSL2 and RHEL
 
-Repository: https://github.com/pswarupmishra/faimqs-container (main).
+Updated 20 December 2026. Source: https://github.com/pswarupmishra/faimqs-container, branch `main`.
 
-The stack uses Linux images: Nginx/React, Python/FastAPI and PostgreSQL 16. Run the same Docker Compose deployment on WSL2 with Docker Desktop or a RHEL server with an approved Docker Engine and Compose plugin. No Python, Node.js or separate PostgreSQL installation is required on the host. The deployment script checks the daemon, Linux container mode, Compose availability and health-check support before starting.
+This runbook installs a new, empty deployment. It does not erase an existing deployment. Use a new host/project directory; do not delete volumes to make an existing installation “clean.” Four services run under Docker Compose: PostgreSQL 16 (`db`), FastAPI (`backend`), React/Nginx (`frontend`), and native Apache Superset (`superset`). Host Python, Node and PostgreSQL installations are unnecessary.
 
-## Windows / WSL2
+## 1. Windows with WSL2
 
-1. Install WSL with Ubuntu from an administrator PowerShell using `wsl --install`, restart as requested and complete Ubuntu user setup. Use `wsl -l -v` to confirm the distribution uses version 2.
-2. Install and start your organization's approved Docker Desktop. Enable its WSL2 backend, Linux containers and integration for the Ubuntu distribution. Do not install a second Docker Engine inside that integrated distribution.
-3. In the **Ubuntu WSL terminal**, install Git if missing: `sudo apt update && sudo apt install -y git`.
-4. Keep the checkout in the Linux home directory, such as `~/faimqs-container`, and run the common deployment command below there. The repository enforces LF endings for shell scripts and configuration.
-5. Open http://localhost:8080 in the Windows browser. Docker Desktop and WSL must remain running for the application to be available.
+1. In administrator PowerShell run:
 
-Sources: [Microsoft WSL installation](https://learn.microsoft.com/en-us/windows/wsl/install), [Docker WSL2 integration](https://docs.docker.com/desktop/features/wsl/).
+   ```powershell
+   wsl --install -d Ubuntu
+   ```
 
-## Enterprise RHEL server
+2. Restart when prompted, open Ubuntu and create the Linux user/password. Back in PowerShell:
 
-1. The documented RHEL baseline is a maintained RHEL 8, 9 or 10 x86_64 host. Ask the server administrator to provision an organization-approved Docker Engine with Buildx and the Docker Compose plugin, following [Docker's RHEL installation guide](https://docs.docker.com/engine/install/rhel/). Use an OS/version/architecture supported by that guide and your enterprise policy. This guide targets Docker Compose; a Podman `docker` compatibility wrapper is not a validated substitute.
-2. Have the administrator enable/start Docker with `sudo systemctl enable --now docker` and provide authorized Docker access to the deployment account. Install Git through the approved RHEL repositories if missing.
-3. Confirm `docker version`, `docker compose version` and `docker info` work under the same account. If the site uses sudo for Docker, run the deployment consistently with sudo and keep the checkout/credential ownership consistent.
-4. Clone and deploy with the common command below. Docker-managed named volumes avoid host bind-mount SELinux labeling requirements; keep SELinux enabled.
-5. By default, use an SSH tunnel from your workstation: `ssh -L 8080:127.0.0.1:8080 user@server`, then browse http://localhost:8080. For a shared enterprise URL, have IT configure HTTPS/reverse proxy, the approved bind address, firewall and access controls. PostgreSQL port 5432 is not published to the host.
+   ```powershell
+   wsl --update
+   wsl -l -v
+   ```
 
-Builds require approved access to GitHub, the base-image registries, PyPI and npm (or enterprise mirrors/proxies). Configure enterprise certificates/proxies through IT if required.
+   Confirm Ubuntu uses version 2. If necessary use `wsl --set-version Ubuntu 2`.
+3. Install the organization-approved Docker Desktop for Windows. Start it, select Linux containers, enable **Use the WSL 2 based engine**, and enable Ubuntu under **Resources → WSL Integration**. Do not install another Docker Engine inside Ubuntu when using this integration.
+4. In Ubuntu install tools and verify Docker:
 
-## Common first deployment
+   ```sh
+   sudo apt update
+   sudo apt install -y git openssl ca-certificates
+   docker version
+   docker compose version
+   docker info --format '{{.OSType}}'
+   ```
 
-Authenticate Git with an account that can read the repository. Do not put a GitHub token in the clone URL.
+   The last command must return `linux`. Use a recent Compose plugin supporting `up --wait`.
+5. Continue with section 3 in Ubuntu. Keep the checkout under `~/`, rather than `/mnt/c/`, for Linux filesystem behavior. Docker Desktop and WSL must remain running.
+
+## 2. RHEL server
+
+Use a maintained RHEL 8/9/10 host supported by the selected Docker packages and approved by your organization. Allow network access to GitHub, base-image registries, npm and PyPI, or configure enterprise mirrors, proxies and CA certificates. Size RAM/disk for your data and Superset; monitor actual use after loading data. There is no measured production sizing guarantee in this release.
+
+1. Have IT review conflicts with existing Podman/Docker packages and approve the runtime installation. Do not remove an existing runtime with workloads without a migration plan. This application targets real Docker Engine + Compose, not a Podman `docker` compatibility wrapper.
+2. On a new approved host, an administrator installs the official Docker repository and packages:
+
+   ```sh
+   sudo dnf install -y git openssl ca-certificates dnf-plugins-core
+   sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
+   sudo dnf install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   sudo systemctl enable --now docker
+   sudo docker run --rm hello-world
+   sudo docker compose version
+   ```
+
+   Verify the signing-key fingerprint against Docker's current official instructions before accepting the key. Enterprise repositories may replace these commands.
+3. Use an authorized deployment account. Either IT grants approved Docker access, or prefix **all** Docker/deploy commands below with `sudo` consistently (for example `sudo ./deploy.sh`). Docker daemon access is effectively administrative access; group membership is an IT decision. Keep SELinux enabled. This stack uses Docker-managed named volumes.
+4. Run `docker version`, `docker compose version` and `docker info` successfully under that account, then continue below. Do not open the database port to the network.
+
+## 3. Clone main and create deployment configuration
+
+Authenticate Git using your approved Git/SSH credential if required; never embed tokens in the clone URL.
 
 ```sh
-git clone https://github.com/pswarupmishra/faimqs-container.git && cd faimqs-container && ./deploy.sh
+cd ~
+git clone --branch main https://github.com/pswarupmishra/faimqs-container.git
+cd faimqs-container
+git log -1 --oneline
+umask 077
+cp .env.example .env
+printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env
+chmod 600 .env
 ```
 
-For an existing checkout:
+This generates a new PostgreSQL password for this fresh installation. Keep it with the deployment backup. Do not reuse this step on existing volumes: editing an environment variable does not rotate an existing PostgreSQL role's password.
+
+Edit the root `.env` using an editor. For a local installation retain:
+
+```dotenv
+APP_PORT=8080
+BIND_ADDRESS=127.0.0.1
+SUPERSET_PORT=8088
+SUPERSET_COOKIE_SECURE=0
+FAIMQS_SUPERSET_INTERNAL_URL=http://superset:8088
+```
+
+Leave `DATABASE_URL` unset for the built-in `db` service. Leave `FAIMQS_ADMIN_PASSWORD` unset to generate the initial administrator password automatically; alternatively set a unique strong value **before the first start of an empty database**.
+
+The separately emailed `.env` is the latest **native-local backend reference**, with explanatory comments and local credentials. It is not a production configuration template. Do not copy its local `DATABASE_URL` or `127.0.0.1` Superset service URL into root `.env`: localhost inside a container means that container. Compose supplies the internal service addresses. Keep that attachment private; use newly generated production credentials. Native `backend/.env` is ignored by Git and is not the Compose root environment file.
+
+For production HTTPS, configure dedicated public origins for the application and Superset through your approved reverse proxy (Superset must be at its own root origin, not a subpath). Set `SUPERSET_PUBLIC_URL=https://reports.your-domain` and `SUPERSET_COOKIE_SECURE=1` only when the browser actually uses HTTPS. Keep bind address loopback if the reverse proxy runs on the host. A proxy in a separate container needs network connectivity to the services; localhost refers to that proxy container. IT must supply valid certificates, proxy forwarding headers, DNS and firewall policy. Avoid directly exposing an unauthenticated development port to the internet.
+
+## 4. Bootstrap all services
 
 ```sh
-git pull --ff-only && ./deploy.sh
+./deploy.sh
+docker compose ps
+docker compose logs --tail=100 backend superset
 ```
 
-The script builds the images, starts all three services and waits for health checks. The default URL is http://localhost:8080. Use `docker compose ps` to check status and `docker compose logs --tail=100` to diagnose startup problems.
+The script validates Docker/Compose, builds images, starts all four services, and waits up to 900 seconds for health checks. First image downloads and Superset migrations can take time. It preserves existing volumes. It only generates its own root `.env` automatically when no file and no PostgreSQL volume exist; because section 3 creates `.env`, its configured password is used.
 
-## App login and passwords
+Startup creates the application tables, first admin, default configurations and the managed Superset reporting schema/view, reader role, metadata schema/role, encryption key and SSO secret. Superset metadata uses the **same selected PostgreSQL database**, in separate schemas; no separate database server/database or manual `superset fab create-admin` is required. The bundled PostgreSQL service has the bootstrap role privileges needed for this provisioning.
 
-- App username: **admin**.
-- A fresh database generates its own initial admin password. Retrieve it on the deployment host:
+## 5. Retrieve first login and open the application
 
 ```sh
 docker compose exec backend cat /run/faimqs/bootstrap-password
 ```
 
-- If `FAIMQS_ADMIN_PASSWORD` was explicitly set before first startup, use that value instead. Existing admin accounts retain their current passwords; the bootstrap file is not a reset mechanism.
-- Change the initial admin password in **User Management** after first login. There is no universal fixed Docker admin password.
-- There is no separate interactive login for starting the application containers. Docker access and GitHub access use your own authorized host/Git credentials.
+Username: `admin`. Use the printed generated password unless you explicitly set `FAIMQS_ADMIN_PASSWORD` on first startup. Existing accounts retain their passwords; the bootstrap file does not reset them. Change the initial password in User Management and create named user accounts/groups.
 
-## PostgreSQL container credentials
-
-| Setting | Default |
-| --- | --- |
-| Compose service / internal hostname | `db` |
-| Database | `faimqs` |
-| Database user | `faimqs` |
-| Internal port | `5432` (not published) |
-| Password | Unique value generated into root `.env` by `./deploy.sh` for a fresh deployment |
-
-To view the generated database credential locally:
+On WSL2 browse http://localhost:8080 from Windows. On a loopback-bound RHEL deployment create a workstation tunnel:
 
 ```sh
-grep '^POSTGRES_PASSWORD=' .env
+ssh -L 8080:127.0.0.1:8080 -L 8088:127.0.0.1:8088 deployment-user@server
 ```
 
-Keep `.env` private and backed up; it is excluded from Git. If your deployment supplies credentials through environment overrides, use those configured values instead. Changing `.env` does not change the password of an existing PostgreSQL role. For an administrative SQL session inside the container:
+Keep it running and browse http://localhost:8080. Both ports are needed for local Superset access. Production users should use the approved HTTPS origins instead.
 
-```sh
-docker compose exec db psql -U faimqs -d faimqs
-```
+## 6. First-use checks and optional demo content
 
-If someone bypassed `./deploy.sh` and used bare Compose without an explicit database password, the Compose development fallback is `local-faimqs-dev-only`; that is not the password generated by the deployment script. Configure/rotate that role appropriately before shared use.
+1. Confirm all four services are healthy using `docker compose ps`.
+2. Sign in; verify Configuration → Database Configuration shows the intended active server.
+3. Create/verify Plant → SMS → Store, suppliers, materials, attributes, approved specification and users before operational receipts. Historical specifications remain locked to existing receipts.
+4. For reporting users, assign Report page access in FAIQMS. Open Report → Self Service Reporting and allow the popup. A linked restricted Superset account is created automatically; there is no separate Superset password login.
+5. On an **empty training deployment only**, Data Management can load demo transactions. Create Superset Demo builds 20 charts and four dashboards. The demo reset replaces Superset content; do not run it against production reports you need to keep.
+6. Documentation → PDF Working Guide displays the operator guide and downloads the PDF. These files are packaged inside the frontend image.
+7. Documentation → Data Model → Refresh model & statistics captures the connection identity, schema and row/storage counts. Configuration → Docker Deployment → Refresh topology captures the deployment map. Their saved snapshots and timestamps remain until refreshed.
+8. Verify one approved workflow through receipt, sample creation, laboratory approval, quality disposition and final marking using the working guide. Final marking and release are separate operations. Do not use demo resets to validate a live production database.
 
-## Persistence, restart and backups
+## 7. External PostgreSQL instead of bundled PostgreSQL
 
-- `faimqs_postgres_data`: database records.
-- `faimqs_bootstrap_data`: initial app credential and saved external database configuration.
-- `.env` in the checkout: deployment environment and generated default database password.
-- `docker compose stop` / `start` stops/starts the stack without removing volumes.
-- `docker compose down` removes containers but retains named volumes; redeploy with `./deploy.sh`.
-- **Do not use `docker compose down -v`** unless intentionally deleting deployment data and configuration.
+Have the DBA create the target database first. Both backend and Superset must reach its host/port. The application role needs permission to maintain application objects, CREATE on the database, and CREATEROLE / appropriate role-grant permissions for automatic reporting provisioning. Restricted managed PostgreSQL may require DBA-assisted dedicated-role provisioning. Configure verified TLS and mount the required CA/client files into both containers through an approved Compose override.
 
-Back up the database:
-
-```sh
-docker compose exec -T db pg_dump -U faimqs -d faimqs -Fc > faimqs-backup.dump
-```
-
-Protect `.env`, the dump and the configuration volume; store backups outside the container host according to enterprise policy. Application records are PostgreSQL-only. SQLite exists only in disposable tests and the optional read-only legacy importer.
-
-## External PostgreSQL
-
-Open **Configuration → Database Configuration**, select External PostgreSQL, provide host/port/database/user/password/TLS mode, test and save. The database must already exist, be reachable from the backend, and allow the application role to create/update its schema. Apply with:
+In Configuration → Database Configuration choose External PostgreSQL, enter the target and credentials, test, and save. Then:
 
 ```sh
 docker compose restart backend
+docker compose logs --tail=100 backend superset
+docker compose ps
 ```
 
-This switches connections; it does not migrate records or users. Empty targets receive a fresh application schema and initial administrator. Back up and validate migrations separately. A saved target persists in the configuration volume. See the README recovery command if an unavailable target prevents startup.
+The backend applies the saved selection and publishes reporting configuration. Superset detects the change and initializes its schema, roles and managed dataset against the same database. Reopen reporting after initialization. No application users/data/charts are copied by switching. An empty target gets a fresh schema/admin; migrate `public`, reporting and `faiqm_superset` schemas with roles, ownership and preserved secrets separately if continuity is needed. Backend `.env` is not a backup of the saved active selection.
 
-## Validation scope
+If a saved unreachable target prevents startup, the README documents removal of **only** `/run/faimqs/database.json` to fall back to deployment defaults. This does not migrate or delete either database; coordinate recovery with your DBA.
 
-The GitHub Actions pipeline builds the Linux Docker stack, waits for healthy services, recreates the containers, and checks that PostgreSQL records and saved configuration persist. Backend tests and the frontend build also run. WSL2 and RHEL host prerequisites above follow vendor documentation; no direct WSL2/RHEL host acceptance run has been performed in this chat. Validate on the intended enterprise host before production use.
+## 8. Persistence, backups and routine upgrades
+
+- `faimqs_postgres_data`: bundled PostgreSQL records, including Superset metadata.
+- `faimqs_bootstrap_data`: database selection, bootstrap password, reporting/encryption/SSO secrets, topology and data-model snapshots. Preserve it across upgrades.
+- Root `.env`: deployment credentials and public URL settings, excluded from Git.
+- PDF and reader page images: included in the frontend image; no runtime volume required. Do not overlay `/usr/share/nginx/html` with an empty bind mount.
+
+Stop/start without deletion:
+
+```sh
+docker compose stop
+docker compose start
+```
+
+Before an upgrade, back up the active database and configuration/secrets. For the bundled database:
+
+```sh
+umask 077
+docker compose exec -T db pg_dump -U faimqs -d faimqs -Fc > faimqs-backup.dump
+```
+
+For an external database use its DBA-approved backup/restore process. Back up root `.env` and the bootstrap volume securely together with the database; test restoration in an isolated environment. The Superset encryption secret is needed to read its stored credentials. Database-only backups are insufficient for complete recovery.
+
+Upgrade an existing checkout after reviewing changes:
+
+```sh
+git pull --ff-only
+./deploy.sh
+docker compose ps
+```
+
+`docker compose down` preserves named volumes; **do not run `docker compose down -v`** for an upgrade or routine restart. A production reset is not part of this guide.
+
+## 9. Troubleshooting and validation limits
+
+- Cannot reach Docker: start Desktop/daemon and verify account permissions and WSL integration.
+- Address already in use: choose free `APP_PORT`/`SUPERSET_PORT` values and recreate with `./deploy.sh`.
+- Health check fails: inspect `docker compose logs --tail=150 db backend superset frontend`; check database reachability/privileges and reporting readiness. Avoid sharing logs that contain credentials.
+- Superset opens incorrectly: check both browser-accessible origins, tunnel ports, popup permission, HTTPS cookie setting and live Report permission. Reopen from FAIQMS.
+- Empty data model: press Refresh; opening the page intentionally loads only its saved snapshot.
+- Startup password mismatch after copying `.env`: restore the deployment's original credential or perform a DBA-controlled role rotation; do not delete volumes.
+
+Local backend regression tests and frontend compilation passed before this publication. Docker is unavailable on the development Mac, so this release was not accepted on a live WSL2 or RHEL host in this session. Run the above smoke checks on the target before production traffic.
+
+Official prerequisites verified on 20 December 2026: [Microsoft WSL installation](https://learn.microsoft.com/en-us/windows/wsl/install), [Docker Desktop WSL integration](https://docs.docker.com/desktop/features/wsl/), [Docker Engine RHEL installation](https://docs.docker.com/engine/install/rhel/).

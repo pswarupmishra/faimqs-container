@@ -28,6 +28,8 @@ from .sqi.api import router as sqi_router, seed_defaults as seed_sqi_defaults
 from .receipt_identity import identity, IDENTITY_FIELDS, ensure_receipt_identity_schema
 from .workflow_log import record as log_workflow, change as workflow_change, receipt_changes, history as workflow_history
 
+from .report_scope import receipt_scope, selected_samples
+from .summary import router as summary_router
 from .reporting.demo import router as superset_demo_router
 from .reporting.api import router as reporting_router
 from .reporting.provision import provision as provision_reporting
@@ -47,6 +49,8 @@ async def lifespan(app):
     from .receipt_identity import ensure_final_sample_schema
     ensure_final_sample_schema(get_engine())
     ensure_receipt_identity_schema(get_engine())
+    from .disposition_schema import ensure_disposition_schema
+    ensure_disposition_schema(get_engine())
     ensure_master_user()
     seed_sqi_defaults()
     seed_alert_defaults()
@@ -63,6 +67,7 @@ app.include_router(executive_resampling_router)
 app.include_router(database_configuration_router)
 app.include_router(deployment_topology_router)
 app.include_router(reporting_router)
+app.include_router(summary_router)
 app.include_router(superset_demo_router)
 app.include_router(workflow_configuration_router)
 app.include_router(sqi_router)
@@ -294,8 +299,25 @@ def next_spec_version(version: str):
 @app.get("/api/v1/health")
 def health(): return {"status":"ok"}
 
+from . import data_model_snapshot
+
 @app.get("/api/v1/documentation/data-model")
-def documentation_data_model(db:Session=Depends(get_db)):
+def documentation_data_model():
+    try:return {"snapshot":data_model_snapshot.load()}
+    except (ValueError,OSError):raise HTTPException(503,"Saved data model is unavailable. Refresh to recreate it.")
+
+@app.post("/api/v1/documentation/data-model/refresh")
+def refresh_documentation_data_model(db:Session=Depends(get_db)):
+    if not data_model_snapshot.LOCK.acquire(blocking=False):raise HTTPException(409,"A data model refresh is already running")
+    try:
+        snapshot=build_documentation_data_model(db)
+        data_model_snapshot.save(snapshot)
+        return {"snapshot":snapshot}
+    except Exception:
+        raise HTTPException(503,"Data model refresh failed. The last saved snapshot is preserved.")
+    finally:data_model_snapshot.LOCK.release()
+
+def build_documentation_data_model(db):
     connection = db.connection()
     schema = inspect(connection)
     schema_name = schema.default_schema_name
@@ -329,7 +351,9 @@ def documentation_data_model(db:Session=Depends(get_db)):
         tables.append({"name":table_name,"columns":columns,"foreign_keys":foreign_keys,"indexes":indexes,
             "row_count":row_count,"table_bytes":table_bytes,"index_bytes":index_bytes})
     database_bytes=int(db.execute(text("SELECT pg_database_size(current_database())")).scalar() or 0)
-    return {"generated_at":datetime.utcnow(),"database":"PostgreSQL","table_count":len(tables),"total_rows":total_rows,
+    connection_info=db.execute(text("SELECT current_database(), current_schema(), inet_server_addr()::text, inet_server_port(), version()")).one()
+    url=connection.engine.url
+    return {"generated_at":datetime.utcnow().isoformat()+"Z","connection":{"database":connection_info[0],"schema":connection_info[1],"host":url.host or connection_info[2] or "local socket","port":url.port or connection_info[3],"server_address":connection_info[2],"version":connection_info[4]},"database":"PostgreSQL","table_count":len(tables),"total_rows":total_rows,
         "database_bytes":database_bytes,"table_bytes":total_table_bytes,"index_bytes":total_index_bytes,"tables":tables}
 
 @app.get("/api/v1/materials", response_model=list[MaterialOut])
@@ -655,8 +679,10 @@ def receipts(limit: int = Query(500, ge=1, le=5000), release_state: Optional[str
     return query.order_by(Receipt.receipt_datetime.desc()).limit(limit).all()
 
 @app.get("/api/v1/reports/material-quality-register")
-def material_quality_register(material_id:Optional[str]=None,supplier_id:Optional[str]=None,status:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,search:Optional[str]=None,limit:int=Query(1000,ge=1,le=5000),db: Session=Depends(get_db)):
+def material_quality_register(material_id:Optional[str]=None,supplier_id:Optional[str]=None,status:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,search:Optional[str]=None,limit:int=Query(1000,ge=1,le=5000),store_ids:Optional[str]=None,sample_filter:str='all',db: Session=Depends(get_db)):
     query=db.query(Receipt).options(joinedload(Receipt.material),joinedload(Receipt.supplier),joinedload(Receipt.specification),joinedload(Receipt.plant),joinedload(Receipt.sms),joinedload(Receipt.store),joinedload(Receipt.samples).joinedload(Sample.results).joinedload(TestResult.specification_attribute).joinedload(SpecificationAttribute.attribute))
+    query=query.filter(*receipt_scope(store_ids,sample_filter))
+    matching_samples=None if sample_filter=='all' else set(db.execute(selected_samples(sample_filter)).scalars())
     if material_id: query=query.filter(Receipt.material_id==material_id)
     if supplier_id: query=query.filter(Receipt.supplier_id==supplier_id)
     if status: query=query.filter(Receipt.inspection_status==status)
@@ -670,6 +696,7 @@ def material_quality_register(material_id:Optional[str]=None,supplier_id:Optiona
     for x in rows:
         exceptions=[]
         for sample in x.samples:
+            if matching_samples is not None and sample.id not in matching_samples:continue
             for test in sample.results:
                 if test.evaluation_status != "FAIL": continue
                 specification_attribute=test.specification_attribute; attribute=specification_attribute.attribute
@@ -691,8 +718,8 @@ def material_quality_register(material_id:Optional[str]=None,supplier_id:Optiona
     return result
 
 @app.get("/api/v1/reports/supplier-performance")
-def supplier_performance_report(material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,db:Session=Depends(get_db)):
-    filters=[]
+def supplier_performance_report(material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db)):
+    filters=receipt_scope(store_ids,sample_filter)
     if material_id: filters.append(Receipt.material_id==material_id)
     if supplier_id: filters.append(Receipt.supplier_id==supplier_id)
     try:
@@ -720,7 +747,7 @@ def supplier_performance_report(material_id:Optional[str]=None,supplier_id:Optio
         .join(SpecificationAttribute,SpecificationAttribute.attribute_id==QualityAttribute.id)
         .join(TestResult,TestResult.specification_attribute_id==SpecificationAttribute.id)
         .join(Sample,Sample.id==TestResult.sample_id).join(Receipt,Receipt.id==Sample.receipt_id)
-        .filter(*filters,TestResult.evaluation_status=="FAIL",Receipt.inspection_status.in_(["REJECTED","ACCEPTED_WITH_DEVIATION"]))
+        .filter(*filters,Sample.id.in_(selected_samples(sample_filter)),TestResult.evaluation_status=="FAIL",Receipt.inspection_status.in_(["REJECTED","ACCEPTED_WITH_DEVIATION"]))
         .group_by(QualityAttribute.id,QualityAttribute.attribute_code,QualityAttribute.attribute_name,Receipt.inspection_status).all())
     contributors=[{"attribute_id":attribute_id,"attribute_code":code,"attribute_name":name,"quality_state":status,
         "receipt_count":receipt_count,"failed_result_count":failed_count}
@@ -730,7 +757,7 @@ def supplier_performance_report(material_id:Optional[str]=None,supplier_id:Optio
         "by_material":sorted(materials_grouped.values(),key=lambda row:(-row["total"],row["code"])),"attribute_contributors":contributors}
 
 @app.get("/api/v1/reports/supplier-performance/sampling-matrix")
-def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,db:Session=Depends(get_db)):
+def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db)):
     """Compare receipt-level decisions for sequence 0 and the highest sequence.
 
     Dates filter the initial receipt cohort. Latest is global by sequence, not
@@ -738,7 +765,7 @@ def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional
     """
     initial=aliased(Receipt)
     latest=aliased(Receipt)
-    filters=[initial.resample_sequence==0]
+    filters=[initial.resample_sequence==0,*receipt_scope(store_ids,'all',initial)]
     if material_id: filters.append(initial.material_id==material_id)
     if supplier_id: filters.append(initial.supplier_id==supplier_id)
     try:
@@ -760,6 +787,7 @@ def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional
         latest.inspection_status,func.count(),func.sum(case((latest.resample_sequence>0,1),else_=0)))
         .select_from(cohort).join(latest_seq,latest_seq.c.identity==cohort.c.identity)
         .join(latest,and_(latest.material_identity==latest_seq.c.identity,latest.resample_sequence==latest_seq.c.sequence))
+        .filter(*receipt_scope(None,sample_filter,latest))
         .join(Supplier,Supplier.id==cohort.c.supplier_id).join(Material,Material.id==cohort.c.material_id)
         .group_by(cohort.c.supplier_id,Supplier.supplier_code,Supplier.supplier_name,cohort.c.material_id,
             Material.material_code,Material.material_name,cohort.c.initial_status,latest.inspection_status).all())
@@ -788,9 +816,9 @@ def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional
             "date_basis":"INITIAL_RECEIPT","latest_basis":"HIGHEST_SEQUENCE_ALL_DATES"}
 
 @app.get("/api/v1/reports/supplier-performance/attribute-trend")
-def supplier_performance_attribute_trend(attribute_id:str,material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,limit:int=Query(5000,ge=1,le=10000),db:Session=Depends(get_db)):
+def supplier_performance_attribute_trend(attribute_id:str,material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,limit:int=Query(5000,ge=1,le=10000),store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db)):
     limit_value=limit if isinstance(limit,int) else 5000
-    filters=[SpecificationAttribute.attribute_id==attribute_id,TestResult.numeric_result.isnot(None)]
+    filters=[SpecificationAttribute.attribute_id==attribute_id,TestResult.numeric_result.isnot(None),*receipt_scope(store_ids,sample_filter)]
     if material_id: filters.append(Receipt.material_id==material_id)
     if supplier_id: filters.append(Receipt.supplier_id==supplier_id)
     try:
@@ -803,7 +831,7 @@ def supplier_performance_attribute_trend(attribute_id:str,material_id:Optional[s
         .join(SpecificationAttribute,SpecificationAttribute.id==TestResult.specification_attribute_id)
         .options(joinedload(TestResult.sample),joinedload(TestResult.specification_attribute).joinedload(SpecificationAttribute.attribute),
             joinedload(Receipt.supplier),joinedload(Receipt.material),joinedload(Receipt.specification))
-        .filter(*filters).order_by(func.coalesce(TestResult.entered_at,Receipt.receipt_datetime).desc()).limit(limit_value).all())
+        .filter(*filters,Sample.id.in_(selected_samples(sample_filter))).order_by(func.coalesce(TestResult.entered_at,Receipt.receipt_datetime).desc()).limit(limit_value).all())
     rows.reverse()
     if not rows: return {"attribute_id":attribute_id,"code":"","name":"","uom":None,"points":[],"stats":{"count":0,"mean":None,"sigma":None,"lcl":None,"ucl":None,"cpk":None}}
     attribute=rows[0][0].specification_attribute.attribute; points=[]
@@ -838,6 +866,7 @@ ANALYSIS_REFERENCE_FIELDS = {
 def batch_analysis(
     reference_fields: str = "supplier_batch_no",
     consolidation: str = "ALL",
+    store_ids: Optional[str] = None,
     supplier_id: Optional[str] = None,
     material_id: Optional[str] = None,
     search: Optional[str] = None,
@@ -854,6 +883,7 @@ def batch_analysis(
         raise HTTPException(400, "Consolidation must be ALL, LATEST, or MEAN")
 
     query = db.query(Receipt).options(joinedload(Receipt.material), joinedload(Receipt.supplier), joinedload(Receipt.specification), joinedload(Receipt.samples))
+    query = query.filter(*receipt_scope(store_ids))
     if supplier_id: query = query.filter(Receipt.supplier_id == supplier_id)
     if material_id: query = query.filter(Receipt.material_id == material_id)
     if search:
@@ -1075,6 +1105,7 @@ def receipt_detail(rid: str, db: Session=Depends(get_db)):
         dimensions=summarize_dimensions(chain,[s for item in chain for s in item.samples],chain_decisions,[],datetime.min,datetime.max)
         timing=dimensions.get(chain[0].store_id,{}).get('tat',{})
         final_designation={'sample_no':final_sample.sample_no,'marked_by':final_sample.finalized_by,'marked_at':final_sample.finalized_at,'tat_hours':timing.get('avg_hours'),'resamples':len(chain)-1,'initial_receipt':chain[0].receipt_no}
+    latest_disposition=db.query(Disposition).filter_by(receipt_id=rid).order_by(Disposition.decided_at.desc(),Disposition.id.desc()).first()
     quality_summary={
       "total":len(approved_results),
       "pass":sum(x.evaluation_status=="PASS" for x in approved_results),
@@ -1091,6 +1122,7 @@ def receipt_detail(rid: str, db: Session=Depends(get_db)):
       "attributes":[{"id":x.id,"code":x.attribute.attribute_code,"name":x.attribute.attribute_name,"data_type":x.attribute.data_type,"uom":x.attribute.uom,"lsl":float(x.lsl) if x.lsl is not None else None,"aim_value":float(x.aim_value) if x.aim_value is not None else None,"usl":float(x.usl) if x.usl is not None else None,"target_value":x.target_value} for x in sorted(r.specification.attributes,key=lambda z:z.display_sequence)]},
       "samples":[{"id":s.id,"sample_no":s.sample_no,"sample_type":s.sample_type,"sample_status":s.sample_status,"is_final":s.is_final,"finalized_at":s.finalized_at,"finalized_by":s.finalized_by} for s in sorted(r.samples,key=lambda x:(x.sample_datetime,x.id),reverse=True)],
       "material_identity":r.material_identity,"resample_sequence":r.resample_sequence,"resample_of_id":r.resample_of_id,"resample_source_receipt":db.query(Receipt.receipt_no).filter(Receipt.id==r.resample_of_id).scalar() if r.resample_of_id else None,"has_sample":bool(r.samples),"can_resample":bool(r.can_resample),
+      "quality_disposition":{"disposition":latest_disposition.disposition,"reason_text":latest_disposition.reason_text,"applicable_grade":latest_disposition.applicable_grade,"decided_at":latest_disposition.decided_at} if latest_disposition else None,
       "quality_summary":quality_summary,
       "final_designation":final_designation,
       "can_mark_final":bool(r.can_mark_final),
@@ -1256,24 +1288,33 @@ def disposition(rid:str,data:DispositionIn,db:Session=Depends(get_db), request: 
     if data.disposition not in allowed: raise HTTPException(400,"Unsupported disposition")
     if r.inspection_status != "UNDER_REVIEW": raise HTTPException(409,"Only batches under quality review can be dispositioned")
     results=db.query(TestResult).join(Sample,TestResult.sample_id==Sample.id).filter(Sample.receipt_id==rid,TestResult.result_status=="APPROVED").all()
-    required_count=db.query(SpecificationAttribute).filter_by(specification_id=r.specification_id,mandatory=True).count()
+    required_ids={row[0] for row in db.query(SpecificationAttribute.id).filter_by(specification_id=r.specification_id,mandatory=True).all()}
     completed_ids={x.specification_attribute_id for x in results if x.evaluation_status in {"PASS","FAIL"}}
-    if required_count == 0 or len(completed_ids) < required_count:
+    if not required_ids or not required_ids.issubset(completed_ids):
         raise HTTPException(409,"All mandatory approved quality results are required before disposition")
     has_fail=any(x.evaluation_status=="FAIL" for x in results)
-    if data.disposition=="ACCEPTED" and has_fail: raise HTTPException(409,"Failed mandatory results prevent normal acceptance")
-    if data.disposition in {"ACCEPTED_WITH_DEVIATION","REJECTED"} and not has_fail:
+    grade=(data.applicable_grade or '').strip() or None
+    reason=(data.reason_text or '').strip() or None
+    decision=data.disposition
+    if grade and decision not in {'ACCEPTED_WITH_DEVIATION','CONDITIONALLY_ACCEPTED'}:
+        raise HTTPException(400,'Grade restrictions are only allowed for deviation or conditional acceptance')
+    if decision=='CONDITIONALLY_ACCEPTED' and not grade:
+        raise HTTPException(400,'Applicable only for grade is required for conditional acceptance')
+    if decision=="ACCEPTED" and has_fail: raise HTTPException(409,"Failed mandatory results prevent normal acceptance")
+    if decision in {"ACCEPTED_WITH_DEVIATION","REJECTED"} and not has_fail:
         raise HTTPException(409,"This disposition is available only when one or more quality results are outside specification")
-    if data.disposition in {"ACCEPTED_WITH_DEVIATION","CONDITIONALLY_ACCEPTED","ON_HOLD","REJECTED"} and not data.reason_text:
+    if decision in {"ACCEPTED_WITH_DEVIATION","CONDITIONALLY_ACCEPTED","ON_HOLD","REJECTED"} and not reason:
         raise HTTPException(400,"Reason is required")
-    db.add(Disposition(receipt_id=rid,disposition=data.disposition,reason_text=data.reason_text))
+    if decision=='ACCEPTED_WITH_DEVIATION' and grade:decision='CONDITIONALLY_ACCEPTED'
+    db.add(Disposition(receipt_id=rid,disposition=decision,reason_text=reason,applicable_grade=grade))
     before_status,before_release=r.inspection_status,r.release_state
-    r.inspection_status=data.disposition
-    r.release_state="RELEASED" if data.disposition in {"ACCEPTED","ACCEPTED_WITH_DEVIATION","CONDITIONALLY_ACCEPTED"} else ("REJECTED" if data.disposition=="REJECTED" else "BLOCKED")
-    log_workflow(db,r.id,11,[workflow_change("Inspection status",before_status,r.inspection_status),workflow_change("Release state",before_release,r.release_state)]+([workflow_change("Reason",None,data.reason_text)] if data.reason_text else []),request)
+    r.inspection_status=decision
+    r.release_state="RELEASED" if decision in {"ACCEPTED","ACCEPTED_WITH_DEVIATION","CONDITIONALLY_ACCEPTED"} else ("REJECTED" if decision=="REJECTED" else "BLOCKED")
+    log_workflow(db,r.id,11,[workflow_change("Inspection status",before_status,r.inspection_status),workflow_change("Release state",before_release,r.release_state)]+([workflow_change("Reason",None,reason)] if reason else [])+([workflow_change("Applicable only for grade",None,grade)] if grade else []),request)
     db.commit()
     return {"inspection_status":r.inspection_status,"release_state":r.release_state}
 
+@app.get("/api/v1/reports/tat/locations")
 @app.get("/api/v1/dashboard/locations")
 def executive_locations(db: Session=Depends(get_db)):
     plants={x.id:x for x in current_master_query(db,Plant,"plant").filter(Plant.active==True).all()}

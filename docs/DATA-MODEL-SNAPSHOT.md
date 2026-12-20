@@ -1,0 +1,7 @@
+# Data model snapshot
+
+Documentation → Data Model shows a saved diagram, active connection identity, exact table row counts, columns, keys, indexes and storage statistics. Refresh model & statistics reads the currently connected application database and atomically replaces the snapshot only after successful collection. Opening the page does not query table counts or regenerate the model. The displayed connection is the connection at the last refresh; refresh again after changing the database. Passwords and connection URLs are never included.
+
+The snapshot is stored beside database.json as data-model.json. Docker Compose's existing bootstrap_data volume at /run/faimqs preserves it across backend container recreation. Keep that volume during production upgrades. Removing the volume removes the snapshot. FAIMQS_DATA_MODEL_FILE can override the path; mount persistent storage at the override location. A failed refresh leaves the previous snapshot intact. Concurrent refreshes in the same API process return a conflict.
+
+The diagram covers tables in the active application's default schema. Database size includes all schemas and system objects; table and index totals cover the displayed tables. Counts are exact sequential queries, not a transactional historical snapshot; busy databases may change during collection. Refresh may take longer on large databases. Superset schemas are not part of the default-schema entity diagram.

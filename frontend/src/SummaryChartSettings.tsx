@@ -1,0 +1,9 @@
+import PopupBrand from './PopupBrand';
+import React,{useEffect,useRef} from 'react';
+import {chartNames,chartExplanation,SummaryChartType} from './SummaryPareto';
+
+export default function SummaryChartSettings({value,change,close,hidden,onHiddenChange}:{hidden:boolean;onHiddenChange:(hidden:boolean)=>void;value:SummaryChartType;change:(value:SummaryChartType)=>void;close:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const previous=document.activeElement as HTMLElement|null;dialog.current?.showModal();return()=>{dialog.current?.close();previous?.focus();};},[]);
+ return <dialog ref={dialog} className="summaryChartSettings" aria-labelledby="summary-chart-settings-title" onCancel={e=>{e.preventDefault();close();}}><header><div><PopupBrand/><span className="eyebrow">SUMMARY PREFERENCES</span><h2 id="summary-chart-settings-title">Quality chart</h2><p>Choose the chart shown in Supplier and Material views.</p></div><button type="button" aria-label="Close chart settings" onClick={close}>Close ×</button></header><fieldset><legend>Graph type</legend>{(Object.keys(chartNames) as SummaryChartType[]).map(type=><label className={value===type?'selected':''} key={type}><input type="radio" name="summary-chart-type" value={type} checked={value===type} onChange={()=>change(type)}/><span><strong>{chartNames[type]}</strong><small>{chartExplanation(type)}</small></span></label>)}</fieldset><label className="summaryChartVisibility"><input type="checkbox" checked={hidden} onChange={e=>onHiddenChange(e.target.checked)}/><span><strong>Hide chart</strong><small>Remove the chart column from both grids. Chart settings remain available beside Report basis.</small></span></label><footer><p>Applies immediately to both report bases. Percentage tooltips identify the row’s basis column and value: Original MRs for MR, Total samples for Sampling.</p><button type="button" className="primary" onClick={close}>Done</button></footer></dialog>;
+}

@@ -1,0 +1,15 @@
+.app>main>header{align-items:flex-start;gap:20px;flex-wrap:wrap}
+.pageHeaderIdentity{flex:1;min-width:240px}
+.pageBreadcrumb{margin-top:12px;max-width:100%;width:fit-content}
+.pageBreadcrumb ol{display:flex;align-items:center;flex-wrap:wrap;gap:2px 3px;list-style:none;margin:0;padding:4px 7px;border:1px solid #e6e9ef;border-radius:11px;background:rgba(255,255,255,.6);box-shadow:0 1px 3px #263a5010}
+.pageBreadcrumb li{display:flex;align-items:center;gap:3px;min-width:0;max-width:100%;margin:0;padding:0}
+.pageBreadcrumb button,.pageBreadcrumbItem{display:inline-flex;align-items:center;gap:6px;min-height:25px;padding:3px 7px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:#78869a;font-size:calc(11px * var(--user-font-scale,1));font-weight:450;line-height:1.4;max-width:100%;text-decoration:none}
+.pageBreadcrumb button{cursor:pointer;transition:background .15s,color .15s}
+.pageBreadcrumb button:hover{background:#e9eff8;color:#3678c8}
+.pageBreadcrumb button:focus-visible{outline:2px solid #448cde;outline-offset:1px}
+.pageBreadcrumbItem[aria-current=page]{color:#3e648f;background:#edf3fa;font-weight:550}
+.pageBreadcrumb .sidebarNavIcon{width:15px;height:15px;min-width:15px;flex-shrink:0;opacity:1}
+.pageBreadcrumbSeparator{flex-shrink:0;color:#a7b0bd}
+.pageBreadcrumbItem>span,.pageBreadcrumb button>span{overflow-wrap:anywhere}
+@media(max-width:650px){.pageHeaderIdentity{min-width:0;width:100%;flex-basis:100%}.pageBreadcrumb{margin-top:10px}.pageBreadcrumb ol{padding:3px 4px}.pageBreadcrumb button,.pageBreadcrumbItem{font-size:calc(10px * var(--user-font-scale,1));padding:3px 5px;gap:4px}}
+@media(prefers-reduced-motion:reduce){.pageBreadcrumb button{transition:none}}

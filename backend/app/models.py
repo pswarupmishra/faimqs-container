@@ -246,6 +246,7 @@ class Disposition(Base):
     receipt_id = Column(String, ForeignKey("receipts.id"), nullable=False)
     disposition = Column(String, nullable=False)
     reason_text = Column(Text, nullable=True)
+    applicable_grade = Column(Text, nullable=True)
     decided_at = Column(DateTime, default=datetime.utcnow)
 
 class AttentionEngineConfig(Base):

@@ -1,7 +1,14 @@
+import LocationTreeFilter,{type Location} from './LocationTreeFilter';
+import useLocationSelection from './useLocationSelection';
+import DataModelGraph from './DataModelGraph';
+import FilterableTable,{GridHeaderFilterContext,headerFilteredIndices,HeaderFilters} from './FilterableTable';
+import WorkflowStatusDocumentation,{WorkingGuideDownload,UpdatedWorkflowGuide} from "./WorkflowStatusDocumentation";
+import DeviationAcceptance from './DeviationAcceptance';
 import DeploymentTopology from './DeploymentTopology';
 import SpecificationExcel from './SpecificationExcel';
 import ElementInsight from './ElementInsight';
 import LoginJourney from './LoginJourney';
+import Summary from "./Summary";
 import ExecutiveHome from "./ExecutiveHome";
 import PopupBrand from "./PopupBrand";
 import React, { useEffect, useState } from "react";
@@ -17,14 +24,18 @@ import AlertsDashboard from "./AlertsDashboard";
 import LaboratoryWorkbench from "./LaboratoryWorkbench";
 import ReadingControls from "./ReadingControls";
 import SidebarIcon from "./SidebarIcon";
+import PageBreadcrumb,{BreadcrumbItem} from "./PageBreadcrumb";
 import SelfServiceReporting, {openSuperset} from "./SelfServiceReporting";
 import TatReport from "./TatReport";
+import {useReportScope} from "./ReportScope";
 import DatabaseConfiguration from "./DatabaseConfiguration";
 import WorkflowConfiguration from "./WorkflowConfiguration";
 import "./compact-theme.css";
 import "./analysis-workspace.css";
 import "./clean-headers.css";
 import "./apple-theme.css";
+import "./app-themes.css";
+import "./appearance";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 const API_ROOT = API.replace(/\/api\/v1\/?$/, "");
@@ -73,13 +84,17 @@ function DataGrid({
   exportName?: string;
   onSearchChange?: (query:string)=>void;
 }) {
+  const [headerFilters,setHeaderFilters]=useState<HeaderFilters>({});
   const [query, setQuery] = useState(""),
     [columnFilters, setColumnFilters] = useState<Record<string, string>>({}),
     [sortKey, setSortKey] = useState("0"),
     [direction, setDirection] = useState<string>(initialDirection),
     [pageSize, setPageSize] = useState(initialPageSize),
     [page, setPage] = useState(1);
-  const filtered = rows.filter((row) => {
+  const headerIndices=Object.values(headerFilters).some(Boolean)?headerFilteredIndices(children(rows),headerFilters):null;
+  const headerMatches=headerIndices===null?null:new Set(headerIndices);
+  const filtered = rows.filter((row,rowIndex) => {
+    if(headerMatches&&!headerMatches.has(rowIndex))return false;
     if (!searchText(row).toLowerCase().includes(query.trim().toLowerCase())) return false;
     return sortOptions.every(([, getValue], index) => {
       const filter = (columnFilters[index] || "").trim().toLowerCase();
@@ -101,7 +116,7 @@ function DataGrid({
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const pageRows = sorted.slice((safePage - 1) * pageSize, safePage * pageSize);
-  useEffect(() => setPage(1), [query, columnFilters, sortKey, direction, pageSize, rows.length]);
+  useEffect(() => setPage(1), [query, columnFilters, headerFilters, sortKey, direction, pageSize, rows.length]);
   const downloadCsv = () => {
     const csvCell = (value: any) => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const csv = [
@@ -170,7 +185,7 @@ function DataGrid({
           <button type="button" onClick={() => setColumnFilters({})}>Clear column filters</button>
         )}
       </div>
-      {children(pageRows)}
+      <GridHeaderFilterContext.Provider value={{filters:headerFilters,change:setHeaderFilters}}>{children(pageRows)}</GridHeaderFilterContext.Provider>
       <div className="dataGridPager">
         <button type="button" disabled={safePage === 1} onClick={() => setPage(1)}>First</button>
         <button type="button" disabled={safePage === 1} onClick={() => setPage(safePage - 1)}>Previous</button>
@@ -204,7 +219,7 @@ function UserManagement({ notify }: any) {
   const editGroup=(group:any)=>setGroupForm({id:group.id,group_name:group.group_name,pages:[...group.pages]});
   const deleteGroup=async(group:any)=>{if(!confirm(`Delete group ${group.group_name}?`))return;const response=await apiFetch(API+`/admin/groups/${group.id}`,{method:"DELETE"});const body=await response.json();notify(response.ok?"User group deleted.":body.detail);if(response.ok)load();};
   return <><div className="configTabs"><button className={area==="USERS"?"active":""} onClick={()=>setArea("USERS")}>Users</button><button className={area==="GROUPS"?"active":""} onClick={()=>setArea("GROUPS")}>User Groups & Page Access</button></div>
-    {area==="USERS"?<><section className="panel"><div className="panelTitle"><div><h2>Add User</h2><p className="muted">Create credentials and assign the user to an access group.</p></div></div><form className="userCreateForm" autoComplete="off" onSubmit={addUser}><label>Username<input autoComplete="off" value={userForm.username} onChange={event=>setUserForm({...userForm,username:event.target.value})} required/></label><label>Display Name<input autoComplete="off" value={userForm.display_name} onChange={event=>setUserForm({...userForm,display_name:event.target.value})} required/></label><label>Initial Password<input autoComplete="new-password" type="password" minLength={8} value={userForm.password} onChange={event=>setUserForm({...userForm,password:event.target.value})} required/></label><label>User Group<select value={userForm.group_id} onChange={event=>setUserForm({...userForm,group_id:event.target.value})} required>{groups.map(group=><option key={group.id} value={group.id}>{group.group_name}</option>)}</select></label><button className="primary">Add User</button></form></section><section className="panel"><h2>Users & Credentials</h2><div className="tablewrap"><table className="userTable"><thead><tr><th>Username</th><th>Display Name</th><th>User Group</th><th>Reset Password</th><th>Status</th><th>Actions</th></tr></thead><tbody>{users.map(user=><ManagedUserRow key={user.id} user={user} groups={groups} refresh={load} notify={notify}/>)}</tbody></table></div></section></>:<><section className="panel"><div className="panelTitle"><div><h2>{groupForm.id?"Edit User Group":"Add User Group"}</h2><p className="muted">Select every application page members of this group may access.</p></div>{groupForm.id&&<button onClick={()=>setGroupForm({id:"",group_name:"",pages:[]})}>Cancel Edit</button>}</div><form onSubmit={saveGroup}><label className="groupNameField">Group Name<input value={groupForm.group_name} onChange={event=>setGroupForm({...groupForm,group_name:event.target.value})} required/></label><div className="pagePermissionGrid">{pages.map(page=><label className="check" key={page.key}><input type="checkbox" checked={groupForm.pages.includes(page.key)} onChange={event=>setGroupForm({...groupForm,pages:event.target.checked?[...groupForm.pages,page.key]:groupForm.pages.filter((key:string)=>key!==page.key)})}/>{page.label}</label>)}</div><div className="actions"><button className="primary">{groupForm.id?"Save Group":"Add Group"}</button></div></form></section><section className="panel"><h2>Configured User Groups</h2><DataGrid rows={groups} searchText={group=>`${group.group_name} ${group.pages.join(" ")}`} sortOptions={[["Group",group=>group.group_name],["Users",group=>group.user_count]]}>{gridRows=><div className="tablewrap"><table><thead><tr><th>Group</th><th>Accessible Pages</th><th>Users</th><th>Actions</th></tr></thead><tbody>{gridRows.map(group=><tr key={group.id}><td><b>{group.group_name}</b>{group.is_system&&<><br/><small>SYSTEM GROUP</small></>}</td><td><div className="permissionBadges">{group.pages.map((key:string)=><Badge key={key}>{pages.find(page=>page.key===key)?.label||key}</Badge>)}</div></td><td>{group.user_count}</td><td><div className="rowActions"><button onClick={()=>editGroup(group)}>Edit</button><button className="danger" disabled={group.is_system||group.user_count>0} onClick={()=>deleteGroup(group)}>Delete</button></div></td></tr>)}</tbody></table></div>}</DataGrid></section></>}
+    {area==="USERS"?<><section className="panel"><div className="panelTitle"><div><h2>Add User</h2><p className="muted">Create credentials and assign the user to an access group.</p></div></div><form className="userCreateForm" autoComplete="off" onSubmit={addUser}><label>Username<input autoComplete="off" value={userForm.username} onChange={event=>setUserForm({...userForm,username:event.target.value})} required/></label><label>Display Name<input autoComplete="off" value={userForm.display_name} onChange={event=>setUserForm({...userForm,display_name:event.target.value})} required/></label><label>Initial Password<input autoComplete="new-password" type="password" minLength={8} value={userForm.password} onChange={event=>setUserForm({...userForm,password:event.target.value})} required/></label><label>User Group<select value={userForm.group_id} onChange={event=>setUserForm({...userForm,group_id:event.target.value})} required>{groups.map(group=><option key={group.id} value={group.id}>{group.group_name}</option>)}</select></label><button className="primary">Add User</button></form></section><section className="panel"><h2>Users & Credentials</h2><div className="tablewrap"><FilterableTable className="userTable"><thead><tr><th>Username</th><th>Display Name</th><th>User Group</th><th>Reset Password</th><th>Status</th><th>Actions</th></tr></thead><tbody>{users.map(user=><ManagedUserRow key={user.id} user={user} groups={groups} refresh={load} notify={notify}/>)}</tbody></FilterableTable></div></section></>:<><section className="panel"><div className="panelTitle"><div><h2>{groupForm.id?"Edit User Group":"Add User Group"}</h2><p className="muted">Select every application page members of this group may access.</p></div>{groupForm.id&&<button onClick={()=>setGroupForm({id:"",group_name:"",pages:[]})}>Cancel Edit</button>}</div><form onSubmit={saveGroup}><label className="groupNameField">Group Name<input value={groupForm.group_name} onChange={event=>setGroupForm({...groupForm,group_name:event.target.value})} required/></label><div className="pagePermissionGrid">{pages.map(page=><label className="check" key={page.key}><input type="checkbox" checked={groupForm.pages.includes(page.key)} onChange={event=>setGroupForm({...groupForm,pages:event.target.checked?[...groupForm.pages,page.key]:groupForm.pages.filter((key:string)=>key!==page.key)})}/>{page.label}</label>)}</div><div className="actions"><button className="primary">{groupForm.id?"Save Group":"Add Group"}</button></div></form></section><section className="panel"><h2>Configured User Groups</h2><DataGrid rows={groups} searchText={group=>`${group.group_name} ${group.pages.join(" ")}`} sortOptions={[["Group",group=>group.group_name],["Users",group=>group.user_count]]}>{gridRows=><div className="tablewrap"><FilterableTable><thead><tr><th>Group</th><th>Accessible Pages</th><th>Users</th><th>Actions</th></tr></thead><tbody>{gridRows.map(group=><tr key={group.id}><td><b>{group.group_name}</b>{group.is_system&&<><br/><small>SYSTEM GROUP</small></>}</td><td><div className="permissionBadges">{group.pages.map((key:string)=><Badge key={key}>{pages.find(page=>page.key===key)?.label||key}</Badge>)}</div></td><td>{group.user_count}</td><td><div className="rowActions"><button onClick={()=>editGroup(group)}>Edit</button><button className="danger" disabled={group.is_system||group.user_count>0} onClick={()=>deleteGroup(group)}>Delete</button></div></td></tr>)}</tbody></FilterableTable></div>}</DataGrid></section></>}
   </>;
 }
 
@@ -279,7 +294,7 @@ const r = await apiFetch(API + path);
   };
   useEffect(()=>{const token=localStorage.getItem("faiqm_token");if(!token){setAuthChecking(false);return;}apiFetch(API+"/auth/me").then(async response=>{if(!response.ok)throw new Error();setAuthUser(await response.json());}).catch(()=>localStorage.removeItem("faiqm_token")).finally(()=>setAuthChecking(false));},[]);
   useEffect(()=>{if(authUser)load();},[authUser?.id]);
-  useEffect(()=>{if(authUser&&!authUser.pages?.includes(tab)&&!(tab==="detail"&&authUser.pages?.includes("receipts"))&& !(["home","alerts"].includes(tab)&&authUser.pages?.includes("dashboard")))setTab(authUser.pages?.[0]||"")},[authUser,tab]);
+  useEffect(()=>{if(authUser&&!authUser.pages?.includes(tab)&&!(tab==="detail"&&authUser.pages?.includes("receipts"))&& !(["home","summary","alerts"].includes(tab)&&authUser.pages?.includes("dashboard")))setTab(authUser.pages?.[0]||"")},[authUser,tab]);
   const logout=async()=>{await apiFetch(API+"/auth/logout",{method:"POST"}).catch(()=>null);localStorage.removeItem("faiqm_token");setAuthUser(null);setTab("home")};
   const createReceipt = async (e: any) => {
     e.preventDefault();
@@ -349,7 +364,9 @@ const r = await apiFetch(API + url, {
   if(!authUser)return <LoginPage onLogin={setAuthUser}/>;
   const allowedPages:string[]=authUser.pages||[];
   const title =
-    tab === "home"
+    tab === "summary"
+      ? "Summary"
+      : tab === "home"
       ? "Executive Overview"
       : tab === "alerts"
       ? "Predictive Insights"
@@ -374,6 +391,25 @@ const r = await apiFetch(API + url, {
                 : tab === "docs"
                   ? "FA-IQM Documentation"
                   : "Incoming Receipts";
+  const navigateBreadcrumb=(page:string)=>{setTab(page);window.scrollTo({top:0,behavior:'instant'});};
+  const breadcrumbs:BreadcrumbItem[]=[];
+  const canHome=allowedPages.includes('dashboard')||allowedPages.includes('home');
+  if(canHome)breadcrumbs.push({label:'Home',icon:'home',go:()=>navigateBreadcrumb('home')});
+  if(tab==='detail'||tab==='new'){
+    if(allowedPages.includes('receipts'))breadcrumbs.push({label:'Receipts',icon:'receipts',go:()=>navigateBreadcrumb('receipts')});
+    breadcrumbs.push({label:tab==='detail'?'Batch Quality Record':'New Receipt',icon:'receipts'});
+  }else if(tab==='report'){
+    breadcrumbs.push({label:'Report',icon:'report',go:()=>{setReportSection('sample');navigateBreadcrumb('report');}});
+    const section=reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
+    breadcrumbs.push(section);
+  }else if(tab==='sqi'||tab==='attention'){
+    const section=tab==='sqi'?sqiSection:attentionSection;
+    breadcrumbs.push({label:tab==='sqi'?'Supplier Quality Intelligence':'Attention Engine',icon:tab,go:()=>{if(tab==='sqi')setSqiSection('workbook');else setAttentionSection('workbook');navigateBreadcrumb(tab);}});
+    breadcrumbs.push({label:section==='documents'?'Documents':'Workbook',icon:section==='documents'?'docs':'workbook'});
+  }else if(tab!=='home'){
+    const names:Record<string,string>={summary:'Summary',dashboard:'Overview',alerts:'Predictive Insights',receipts:'Receipts',analysis:'Analysis',config:'Configuration',docs:'Documentation',users:'User Management'};
+    breadcrumbs.push({label:names[tab]||title,icon:tab});
+  }
   return (
     <div className="app">
       <aside>
@@ -388,6 +424,7 @@ const r = await apiFetch(API + url, {
         </div>
         {[
           ["home", "Home"],
+          ["summary", "Summary"],
           ["dashboard", "Overview"],
           ["alerts", "Predictive Insights"],
           ["receipts", "Receipts"],
@@ -398,7 +435,7 @@ const r = await apiFetch(API + url, {
           ["config", "Configuration"],
           ["docs", "Documentation"],
           ["users", "User Management"],
-        ].filter(([k])=>allowedPages.includes(k) || (["home","alerts"].includes(k) && allowedPages.includes("dashboard")) || (k === "receipts" && allowedPages.includes("new"))).map(([k, l]) => (
+        ].filter(([k])=>allowedPages.includes(k) || (["home","summary","alerts"].includes(k) && allowedPages.includes("dashboard")) || (k === "receipts" && allowedPages.includes("new"))).map(([k, l]) => (
           <React.Fragment key={k}><button
             className={tab === k || (k === "receipts" && (tab === "new" || tab === "detail")) ? "active" : ""}
             onClick={() => setTab(k === "receipts" && !allowedPages.includes("receipts") ? "new" : k)}
@@ -420,9 +457,10 @@ const r = await apiFetch(API + url, {
       </aside>
       <main>
         <header>
-          <div>
+          <div className="pageHeaderIdentity">
             <h1>{title}</h1>
             <p>Ferro Alloy Store · Laboratory · Quality</p>
+            <PageBreadcrumb items={breadcrumbs}/>
           </div>
           <div className="userMenu"><div className="userIdentity"><div className="userNameRow"><ReadingControls key={authUser.id||authUser.username} userId={authUser.id||authUser.username}/><b>{authUser.display_name}</b></div><small>{authUser.group_name}</small></div><button onClick={logout}>Sign Out</button></div>
         </header>
@@ -431,7 +469,8 @@ const r = await apiFetch(API + url, {
             {msg} ×
           </div>
         )}
-        {tab === "home" && <ExecutiveHome api={API} fetcher={apiFetch} openWorkflow={allowedPages.includes("receipts")?async(id)=>{if(!authUser.pages?.includes("receipts"))return;const response=await apiFetch(API+"/receipts/"+encodeURIComponent(id));if(!response.ok)return;setSelected(await response.json());setTests([]);setTab("detail")}:undefined} openBaseline={()=>{setOpenAlertBaseline(true);setTab("alerts")}}/> }
+        {tab === "home" && <ExecutiveHome userId={authUser.id||authUser.username} api={API} fetcher={apiFetch} openWorkflow={allowedPages.includes("receipts")?async(id)=>{if(!authUser.pages?.includes("receipts"))return;const response=await apiFetch(API+"/receipts/"+encodeURIComponent(id));if(!response.ok)return;setSelected(await response.json());setTests([]);setTab("detail")}:undefined} openBaseline={()=>{setOpenAlertBaseline(true);setTab("alerts")}}/> }
+        {tab === "summary" && <Summary userId={authUser.id||authUser.username} api={API} fetcher={apiFetch} renderBatch={record=><BatchRecordPreviewContent r={record}/>}/>}
         {tab === "dashboard" && (
           <>
             <section className="panel design4Overview"><ReportHeading icon="chart">Incoming Quality Overview</ReportHeading><div className="cards design4OverviewCards">
@@ -667,10 +706,10 @@ const r = await apiFetch(API + url, {
           <div hidden={sqiSection !== "workbook"}><SupplierQualityIntelligence api={API} fetcher={apiFetch} /></div>
         </>}
         {tab === "analysis" && (
-          <AnalysisPage resample={allowedPages.includes("new")?beginResampling:undefined} materials={materials} suppliers={suppliers} notify={setMsg} />
+          <AnalysisPage userId={authUser.id||authUser.username} resample={allowedPages.includes("new")?beginResampling:undefined} materials={materials} suppliers={suppliers} notify={setMsg} />
         )}
         {tab === "report" && (
-          <ReportPage selfServiceError={selfServiceError} section={reportSection} resample={allowedPages.includes("new")?beginResampling:undefined} openReceipt={openReceipt} materials={materials} suppliers={suppliers} />
+          <ReportPage key={reportSection} userId={authUser.id||authUser.username} selfServiceError={selfServiceError} section={reportSection} resample={allowedPages.includes("new")?beginResampling:undefined} openReceipt={openReceipt} materials={materials} suppliers={suppliers} />
         )}
         {tab === "docs" && <DocumentationPage />}
         {tab === "users" && <UserManagement notify={setMsg} />}
@@ -681,25 +720,15 @@ const r = await apiFetch(API + url, {
 
 const formatBytes=(value:number)=>value>=1024*1024?`${(value/(1024*1024)).toFixed(1)} MB`:value>=1024?`${(value/1024).toFixed(1)} KB`:`${value||0} B`;
 function DataModelDocumentation(){
-  const [data,setData]=useState<any>(null),[error,setError]=useState(""),[zoom,setZoom]=useState(.72),[pan,setPan]=useState({x:30,y:30}),[drag,setDrag]=useState<any>(null);
-  useEffect(()=>{apiFetch(API+"/documentation/data-model").then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to inspect database");setData(body)}).catch(reason=>setError(reason instanceof Error?reason.message:"Unable to inspect database"))},[]);
-  if(error)return <div className="message">{error}</div>;
-  if(!data)return <div className="empty">Inspecting live database schema…</div>;
-  const cols=4,cardWidth=270,rowHeight=300,gap=45,positions=new Map<string,{x:number,y:number}>();
-  data.tables.forEach((table:any,index:number)=>positions.set(table.name,{x:(index%cols)*(cardWidth+gap)+40,y:Math.floor(index/cols)*rowHeight+40}));
-  const canvasWidth=cols*(cardWidth+gap)+40,canvasHeight=Math.ceil(data.tables.length/cols)*rowHeight+40;
-  const relationships=data.tables.flatMap((table:any)=>table.foreign_keys.map((key:any)=>({from:table.name,to:key.target_table,column:key.column})));
-  return <><WikiTitle title="Live Data Model" intro="Interactive entity-relationship view and storage statistics derived from the running PostgreSQL schema."/>
+  const [data,setData]=useState<any>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[refreshing,setRefreshing]=useState(false);
+  useEffect(()=>{apiFetch(API+"/documentation/data-model").then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load saved model");setData(body.snapshot)}).catch(reason=>setError(reason.message)).finally(()=>setLoading(false))},[]);
+  const refresh=async()=>{setRefreshing(true);setError("");try{const response=await apiFetch(API+"/documentation/data-model/refresh",{method:"POST"}),body=await response.json();if(!response.ok)throw new Error(body.detail||"Refresh failed");setData(body.snapshot)}catch(e){setError(e instanceof Error?e.message:"Refresh failed")}finally{setRefreshing(false)}};
+  const toolbar=<><div className="topologyToolbar"><div><span className="topologyOverline">DATABASE MAP</span><h2>Data Model & Statistics</h2><p>Saved schema, relationships and exact row counts from the active application database.</p></div><button className="primary" disabled={loading||refreshing} onClick={refresh}>{refreshing?'Fetching model & statistics…':'Refresh model & statistics'}</button></div><div className="topologySummary"><span>{data?'Saved snapshot':'No saved snapshot'}</span>{data&&<time dateTime={data.generated_at}>Last refreshed: {new Date(data.generated_at).toLocaleString()}</time>}</div>{error&&<p role="alert" className="message">{error} {data?'The last saved snapshot remains visible.':''}</p>}</>;
+  if(!data)return <>{toolbar}<p>{loading?'Loading last refreshed model…':'Click Refresh model & statistics to inspect the connected database and save a snapshot.'}</p></>;
+  return <>{toolbar}<div className="workflowDocCallout"><strong>Connected database at refresh: {data.connection?.database}</strong><p>PostgreSQL · {data.connection?.host}:{data.connection?.port} · Schema: {data.connection?.schema}</p><small>{data.connection?.version}</small><p>The connection and statistics describe the saved refresh, not a live monitor. Refresh after changing databases. Counts are read sequentially and may change during active transactions.</p></div>
     <div className="dbSummaryCards"><div><span>Tables</span><strong>{data.table_count}</strong></div><div><span>Total Rows</span><strong>{data.total_rows.toLocaleString()}</strong></div><div><span>Database Size</span><strong>{formatBytes(data.database_bytes)}</strong></div><div><span>Table / Index</span><strong>{formatBytes(data.table_bytes)} / {formatBytes(data.index_bytes)}</strong></div></div>
-    <WikiSection title="Interactive Entity Relationship Diagram"><div className="erdToolbar"><button onClick={()=>setZoom(value=>Math.max(.35,value-.1))}>− Zoom</button><span>{Math.round(zoom*100)}%</span><button onClick={()=>setZoom(value=>Math.min(1.6,value+.1))}>+ Zoom</button><button onClick={()=>{setZoom(.72);setPan({x:30,y:30})}}>Reset View</button><small>Drag to pan · Mouse wheel to zoom</small></div>
-      <div className="erdViewport" onWheel={event=>{event.preventDefault();setZoom(value=>Math.max(.35,Math.min(1.6,value+(event.deltaY<0?.08:-.08))))}} onPointerDown={event=>{(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);setDrag({x:event.clientX,y:event.clientY,pan})}} onPointerMove={event=>{if(drag)setPan({x:drag.pan.x+event.clientX-drag.x,y:drag.pan.y+event.clientY-drag.y})}} onPointerUp={()=>setDrag(null)} onPointerCancel={()=>setDrag(null)}>
-        <div className="erdCanvas" style={{width:canvasWidth,height:canvasHeight,transform:`translate(${pan.x}px,${pan.y}px) scale(${zoom})`}}>
-          <svg width={canvasWidth} height={canvasHeight} className="erdRelations">{relationships.map((relation:any,index:number)=>{const from=positions.get(relation.from)!,to=positions.get(relation.to)!;const x1=from.x+cardWidth/2,y1=from.y+110,x2=to.x+cardWidth/2,y2=to.y+110;return <g key={`${relation.from}-${relation.column}-${index}`}><line x1={x1} y1={y1} x2={x2} y2={y2}/><circle cx={x1} cy={y1} r="4"/><path d={`M ${x2-7} ${y2-5} L ${x2} ${y2} L ${x2-7} ${y2+5}`}/></g>})}</svg>
-          {data.tables.map((table:any)=>{const position=positions.get(table.name)!;return <article className="erdEntity" key={table.name} style={{left:position.x,top:position.y,width:cardWidth}}><h3>{table.name}<span>{table.row_count.toLocaleString()} rows</span></h3><div>{table.columns.map((column:any)=><p key={column.name} className={column.primary_key?"primaryColumn":table.foreign_keys.some((key:any)=>key.column===column.name)?"foreignColumn":""}><span>{column.primary_key?"PK":table.foreign_keys.some((key:any)=>key.column===column.name)?"FK":""}</span><b>{column.name}</b><small>{column.type}</small></p>)}</div></article>})}
-        </div>
-      </div>
-    </WikiSection>
-    <WikiSection title="Database Statistics"><p>Live row counts and PostgreSQL storage allocation. Table sizes include auxiliary storage; index sizes include all table indexes. Database size includes system objects and other schemas.</p><DataGrid rows={data.tables} searchText={(table)=>`${table.name} ${table.columns.map((column:any)=>column.name).join(" ")}`} sortOptions={[["Table",table=>table.name],["Rows",table=>table.row_count],["Table size",table=>table.table_bytes],["Index size",table=>table.index_bytes],["Indexes",table=>table.indexes.length]]} initialPageSize={25} exportName="database-statistics">{gridRows=><div className="tablewrap"><table><thead><tr><th>Table</th><th>Rows</th><th>Columns</th><th>Relationships</th><th>Indexes</th><th>Table Size</th><th>Index Size</th><th>Total Allocated</th></tr></thead><tbody>{gridRows.map((table:any)=><tr key={table.name}><td><b>{table.name}</b></td><td>{table.row_count.toLocaleString()}</td><td>{table.columns.length}</td><td>{table.foreign_keys.length}</td><td>{table.indexes.length}<br/><small>{table.indexes.map((index:any)=>index.name).join(", ")||"—"}</small></td><td>{formatBytes(table.table_bytes)}</td><td>{formatBytes(table.index_bytes)}</td><td>{formatBytes(table.table_bytes+table.index_bytes)}</td></tr>)}</tbody></table></div>}</DataGrid></WikiSection>
+    <DataModelGraph data={data}/>
+    <WikiSection title="Database Statistics"><p>Saved exact row counts and PostgreSQL storage allocation at the displayed refresh time. Table sizes include auxiliary storage; index sizes include all table indexes. Database size includes system objects and other schemas.</p><DataGrid rows={data.tables} searchText={(table)=>`${table.name} ${table.columns.map((column:any)=>column.name).join(" ")}`} sortOptions={[["Table",table=>table.name],["Rows",table=>table.row_count],["Table size",table=>table.table_bytes],["Index size",table=>table.index_bytes],["Indexes",table=>table.indexes.length]]} initialPageSize={25} exportName="database-statistics">{gridRows=><div className="tablewrap"><FilterableTable><thead><tr><th>Table</th><th>Rows</th><th>Columns</th><th>Relationships</th><th>Indexes</th><th>Table Size</th><th>Index Size</th><th>Total Allocated</th></tr></thead><tbody>{gridRows.map((table:any)=><tr key={table.name}><td><b>{table.name}</b></td><td>{table.row_count.toLocaleString()}</td><td>{table.columns.length}</td><td>{table.foreign_keys.length}</td><td>{table.indexes.length}<br/><small>{table.indexes.map((index:any)=>index.name).join(", ")||"—"}</small></td><td>{formatBytes(table.table_bytes)}</td><td>{formatBytes(table.index_bytes)}</td><td>{formatBytes(table.table_bytes+table.index_bytes)}</td></tr>)}</tbody></FilterableTable></div>}</DataGrid></WikiSection>
   </>;
 }
 
@@ -710,6 +739,8 @@ function DocumentationPage() {
     ["configuration", "Configuration Guide"],
     ["logic", "Application Logic"],
     ["user", "User Guide"],
+    ["pdf-guide", "PDF Working Guide"],
+    ["statuses", "Quality & Workflow Status"],
     ["api", "API Documentation"],
     ["data-model", "Data Model"],
   ];
@@ -728,6 +759,7 @@ function DocumentationPage() {
         ))}
       </nav>
       <article className="wikiArticle">
+        {section === "pdf-guide" && <><div className="wikiHero"><span className="eyebrow">OPERATOR WORKING GUIDE</span><h2>PDF Working Guide</h2><p>Read the complete guide here or download a copy for offline use.</p></div><WorkingGuideDownload initiallyOpen/></>}
         {section === "overview" && (
           <>
             <div className="wikiHero">
@@ -738,6 +770,7 @@ function DocumentationPage() {
                 quality managers, administrators, auditors and developers.
               </p>
             </div>
+            <WorkingGuideDownload/>
             <WikiSection title="What the application does">
               <p>
                 FA-IQM controls the incoming-quality journey for ferro-alloy
@@ -819,7 +852,7 @@ function DocumentationPage() {
               undone from the application.
             </WikiNote>
             <WikiSection title="Specification values">
-              <table>
+              <FilterableTable>
                 <thead>
                   <tr>
                     <th>Type</th>
@@ -844,7 +877,7 @@ function DocumentationPage() {
                     <td>Result is evaluated against the configured state</td>
                   </tr>
                 </tbody>
-              </table>
+              </FilterableTable>
             </WikiSection>
             <WikiNote>
               Use unique plant, material, supplier, attribute-group and
@@ -920,7 +953,7 @@ function DocumentationPage() {
               </ul>
             </WikiSection>
             <WikiSection title="Severity">
-              <table>
+              <FilterableTable>
                 <thead>
                   <tr>
                     <th>Severity</th>
@@ -950,55 +983,20 @@ function DocumentationPage() {
                     </td>
                   </tr>
                 </tbody>
-              </table>
+              </FilterableTable>
             </WikiSection>
           </>
         )}
+        {section === "statuses" && <WorkflowStatusDocumentation/>}
         {section === "user" && (
           <>
             <WikiTitle
               title="User Guide"
               intro="Day-to-day instructions for store, laboratory and quality users."
             />
-            <WikiSection title="1. Create an incoming receipt">
-              <ol><li>Choose <b>Receipts</b> from the main sidebar, then select <b>+ New Receipt</b> if you have creation access. Users with creation-only access open the form directly.</li><li>Select Plant first, then SMS, then Store. Each list is filtered by its parent selection.</li><li>Select the material and supplier.</li><li>Confirm the Receipt / Transaction Date. This determines which historical specification version is locked.</li><li>Enter Supplier Batch, Internal Batch, PO, <b>GRN No</b>, vehicle, quantity and UOM. GRN is optional but recommended when it is used as an analysis or attention reference.</li><li>Choose <b>Create Receipt</b>. If no specification existed at that time, correct the date or ask Quality to configure one.</li></ol>
-              <DocScreenshot src="/docs/user-new-receipt.png" alt="New incoming material receipt form" caption="New Receipt: complete location, material, supplier, reference and quantity information." />
-            </WikiSection>
-            <WikiSection title="2. Find and open a receipt">
-              <ol><li>Choose <b>Receipts</b> from the sidebar.</li><li>Review the specification version, current quality status and release state.</li><li>Select the receipt number or its row to open the Batch Quality Record.</li></ol>
-              <DocScreenshot src="/docs/user-receipts.png" alt="Incoming receipts register" caption="Receipts register: each transaction shows its locked specification version and workflow state." />
-            </WikiSection>
-            <WikiSection title="3. Submit, sample and send to the laboratory">
-              <ol><li>On a Draft Batch Quality Record, choose <b>Submit for Sampling</b>.</li><li>Choose <b>Create Sample</b>, then <b>Mark Sample Collected</b>.</li><li>Choose <b>Send to Laboratory</b>, then <b>Receive at Laboratory</b>.</li><li>Choose <b>Start Testing</b>. Buttons appear only when the previous workflow step is complete.</li><li>The locked specification shown below the workflow remains the validation basis for this batch.</li></ol>
-              <DocScreenshot src="/docs/user-batch-record.png" alt="Batch Quality Record and workflow actions" caption="Batch Quality Record: workflow actions and the locked applicable specification are shown together." />
-            </WikiSection>
-            <WikiSection title="4. Enter and submit laboratory results">
-              <ol><li>Choose <b>Open Laboratory Workbench</b>.</li><li>Enter each Numeric result, or select the Category/Yes-No result.</li><li>Review the immediate PASS, FAIL or PENDING evaluation.</li><li>Choose <b>Save Draft</b> to retain work without submission.</li><li>Choose <b>Submit Results</b> only after checking every value. All mandatory attributes must have a result.</li><li>After submission, the result fields are locked and cannot be edited through either the screen or API.</li></ol>
-              <DocScreenshot src="/docs/user-laboratory.png" alt="Laboratory result entry workbench" caption="Laboratory Workbench: enter values against the specification locked on the receipt." />
-            </WikiSection>
-            <WikiSection title="5. Review, approve and dispose the batch">
-              <ol><li>After result submission, choose <b>Approve Lab Results</b>.</li><li>Review failed attributes and supporting values.</li><li>Choose <b>Accept Batch</b> when mandatory results pass.</li><li>Choose <b>Accept with Deviation</b> when an authorised exception permits use; a reason is mandatory and retained with the disposition.</li><li>Choose Reject and provide a reason when the batch cannot be accepted. Failed mandatory results prevent normal acceptance.</li><li>The release state updates to RELEASED, REJECTED or remains BLOCKED.</li></ol>
-              <DocScreenshot src="/docs/user-batch-record.png" alt="Batch Quality Record disposition actions" caption="Batch Quality Record: approve submitted results, then select the appropriate controlled disposition." />
-            </WikiSection>
-            <WikiSection title="6. Find batches and analyse numerical trends">
-              <ol><li>Choose <b>Analysis</b> from the sidebar.</li><li>At header level, select one or more receipt fields that form the Reference ID. At least one field remains selected.</li><li>Choose how repeated matching references are consolidated: Consider all results, Use latest result, or Use average mean value.</li><li>Filter by supplier and material, or search by receipt, batch, GRN, PO or vehicle.</li><li>Select a batch-reference row to open numerical attribute trend charts. The selected reference is highlighted.</li><li>Right-click a batch-reference row and choose <b>Open SPC / SQC Analysis</b> for mean, sigma, LCL/UCL and Cpk.</li></ol>
-              <DocScreenshot src="/docs/user-analysis.svg" alt="Illustrated Batch and Quality Analysis workspace" caption="Illustrated guide: define the reference identity at header level, search matching batches, then click or right-click a row." />
-              <DocScreenshot src="/docs/user-spc.svg" alt="Illustrated SPC and SQC analysis modal" caption="Illustrated guide: SPC/SQC adds statistical center and control limits to each numerical attribute trend." />
-            </WikiSection>
-            <WikiSection title="7. Filter, sort and page through grids">
-              <ol><li>Use the grid <b>Filter</b> box for a quick search across the visible register.</li><li>Select a business field under <b>Sort by</b>, then choose Ascending or Descending.</li><li>Choose 10, 25, 50 or 100 rows per page.</li><li>Use First, Previous, Next and Last to move through the filtered result set.</li><li>Page automatically returns to 1 whenever the filter, sort direction, page size or dataset changes.</li></ol>
-              <DocScreenshot src="/docs/user-grid-controls.svg" alt="Illustrated shared grid controls" caption="Illustrated guide: the same filter, sort and pagination controls appear across operational and configuration grids." />
-            </WikiSection>
-            <WikiSection title="8. Use the Material Quality Register">
-              <ol><li>Choose <b>Report</b> from the sidebar.</li><li>Filter by material, supplier, quality status or receipt-date range.</li><li>Use Search for receipt number, batch number or PO.</li><li>Read the <b>Exception</b> column for failed attributes, observed value, expected aim and permitted range.</li><li>Select a row to return to its Batch Quality Record.</li></ol>
-              <DocScreenshot src="/docs/user-report.png" alt="Material Quality Register with filters" caption="Material Quality Register: filter receipt transactions and review off-spec exceptions." />
-            </WikiSection>
-            <WikiSection title="9. Use the Attention Engine">
-              <ol><li>Choose <b>Attention Engine</b> and run evaluation after results are submitted or approved.</li><li>Switch between Material and Supplier perspectives.</li><li>Use Event Register to see the exact rule, severity, reference and source evidence.</li><li>Open an event for specification, baseline and rule evidence, then acknowledge it after review.</li><li>Use Reports R01-R05 for formatted operational and audit views.</li></ol>
-              <DocScreenshot src="/docs/user-attention.png" alt="Attention Engine cockpit" caption="Attention Cockpit: prioritise explainable quality signals without replacing disposition decisions." />
-            </WikiSection>
+            <UpdatedWorkflowGuide/>
             <WikiSection title="Common messages">
-              <table>
+              <FilterableTable>
                 <thead>
                   <tr>
                     <th>Message</th>
@@ -1037,7 +1035,7 @@ function DocumentationPage() {
                     </td>
                   </tr>
                 </tbody>
-              </table>
+              </FilterableTable>
             </WikiSection>
           </>
         )}
@@ -1238,7 +1236,7 @@ function ApiGroup({ title, rows }: { title: string; rows: string[][] }) {
       <DataGrid rows={rows} searchText={(row) => row.join(" ")} sortOptions={[["Endpoint", (row) => row[1]], ["Method", (row) => row[0]], ["Purpose", (row) => row[2]]]}>
       {(gridRows) =>
       <div className="tablewrap">
-        <table>
+        <FilterableTable>
           <thead>
             <tr>
               <th>Method</th>
@@ -1259,7 +1257,7 @@ function ApiGroup({ title, rows }: { title: string; rows: string[][] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </FilterableTable>
       </div>
       }
       </DataGrid>
@@ -1426,7 +1424,7 @@ function WesternElectricPanel({ series }: any) {
     <section className="analysisChartCard">
       <div className="panelTitle"><div><ReportHeading icon="alert" level={3}>Detected Rule Violations</ReportHeading><p className="muted">Rules are evaluated chronologically for each numerical attribute using the displayed population mean and sigma.</p></div></div><ReportTiles><BatchInfoTile label="Signals" value={rows.length} icon="chart"/></ReportTiles>
       <DataGrid rows={rows} searchText={(row) => `${row.rule} ${row.code} ${row.name} ${row.reference_id} ${row.value} ${row.z_score} ${row.window}`} sortOptions={[["Rule", (row) => row.rule], ["Attribute", (row) => `${row.code} · ${row.name}`], ["Reference", (row) => row.reference_id], ["Value", (row) => Number(row.value)], ["Z-score", (row) => row.z_score], ["Evaluation Window", (row) => row.window]]} exportName="western-electric-violations">
-      {(gridRows) => <div className="tablewrap"><table><thead><tr><th>Rule</th><th>Attribute</th><th>Reference</th><th>Value</th><th>Z-score</th><th>Evaluation Window</th></tr></thead><tbody>{gridRows.map((row: any, index: number) => <tr key={`${row.code}-${row.rule}-${row.index}-${index}`}><td><Badge>{row.rule}</Badge></td><td><b>{row.code}</b><br/><small>{row.name}</small></td><td>{row.reference_id}</td><td>{Number(row.value).toFixed(3)} {row.uom}</td><td>{row.z_score.toFixed(2)}σ</td><td><small>{row.window}</small></td></tr>)}</tbody></table>{!gridRows.length && <div className="empty">No Western Electric rule violations were detected in the selected population.</div>}</div>}
+      {(gridRows) => <div className="tablewrap"><FilterableTable><thead><tr><th>Rule</th><th>Attribute</th><th>Reference</th><th>Value</th><th>Z-score</th><th>Evaluation Window</th></tr></thead><tbody>{gridRows.map((row: any, index: number) => <tr key={`${row.code}-${row.rule}-${row.index}-${index}`}><td><Badge>{row.rule}</Badge></td><td><b>{row.code}</b><br/><small>{row.name}</small></td><td>{row.reference_id}</td><td>{Number(row.value).toFixed(3)} {row.uom}</td><td>{row.z_score.toFixed(2)}σ</td><td><small>{row.window}</small></td></tr>)}</tbody></FilterableTable>{!gridRows.length && <div className="empty">No Western Electric rule violations were detected in the selected population.</div>}</div>}
       </DataGrid>
     </section>
   </>;
@@ -1438,7 +1436,7 @@ function AnalysisObservationTable({ series, selectedReference }: any) {
     searchText={(point) => `${point.reference_id} ${point.supplier_batch_no} ${point.internal_batch_no} ${point.specification_version} ${point.status} ${point.value}`}
     sortOptions={[["Result date", (point) => point.date], ["Reference", (point) => point.reference_id], ["Actual value", (point) => Number(point.value)], ["Status", (point) => point.status]]}
     exportName={`attribute-observations-${series.code}`}>
-    {(rows) => <div className="tablewrap analysisObservationTable"><table>
+    {(rows) => <div className="tablewrap analysisObservationTable"><FilterableTable>
       <caption>{series.code} · {series.name} observations ({series.uom || "No UOM"})</caption>
       <thead><tr><th>Reference</th><th>Result date</th><th>Sampling sequence</th><th>Supplier batch</th><th>Internal batch</th><th>Specification</th><th>LSL</th><th>Aim</th><th>USL</th><th>Actual</th><th>Status</th><th>Source results</th></tr></thead>
       <tbody>{rows.map((point: any, index: number) => <tr key={index} className={point.reference_id === selectedReference ? "selectedObservation" : ""}>
@@ -1449,7 +1447,7 @@ function AnalysisObservationTable({ series, selectedReference }: any) {
         <td>{point.lsl ?? "—"}</td><td>{point.aim ?? "—"}</td><td>{point.usl ?? "—"}</td><td><b>{point.value ?? "—"}</b></td>
         <td><Badge>{point.status || "PENDING"}</Badge></td><td>{point.source_count ?? 1}</td>
       </tr>)}</tbody>
-    </table>{!rows.length && <div className="empty">No observations match the selected grid filter.</div>}</div>}
+    </FilterableTable>{!rows.length && <div className="empty">No observations match the selected grid filter.</div>}</div>}
   </DataGrid>;
 }
 
@@ -1470,13 +1468,16 @@ function BatchAnalysisWorkspace({batch,series,loading,consolidation,referenceFie
     <div className="bawToolbar"><label>Numerical attribute<select value={current.attribute_id} onChange={e=>setAttribute(e.target.value)}>{series.map((row:any)=><option key={row.attribute_id} value={row.attribute_id}>{row.code} · {row.name}</option>)}</select></label><span>{current.stats.count} consolidated observations · {current.uom||"No unit"}</span>{tab==="overview"&&<div className="bawViewSwitch"><button aria-pressed={control} onClick={()=>setControl(true)}>SPC / SQC</button><button aria-pressed={!control} onClick={()=>setControl(false)}>Trend</button></div>}</div>
     {tab==="overview"&&<><div className="bawMetrics">{[["Mean",fmt(current.stats.mean)],["Population sigma",fmt(current.stats.sigma)],["LCL / UCL",`${fmt(current.stats.lcl)} / ${fmt(current.stats.ucl)}`],["Cpk",fmt(current.stats.cpk)]].map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div><section className="bawChart"><div className="bawSectionTitle"><h3>{current.name}</h3><span>Chronological observations · selected reference highlighted</span></div><AnalysisTrendChart series={current} selectedReference={batch.reference_id} spc={control}/></section><p className="bawNote">Control limits describe the displayed population. Specification limits describe material requirements. These charts support investigation and do not change material disposition.</p></>}
     {tab==="technical"&&<><section className="bawTechnicalContext"><h3>Population & traceability</h3><dl><div><dt>Reference identity</dt><dd>{referenceFields.map((field:string)=>ANALYSIS_REFERENCE_OPTIONS.find((row)=>row[0]===field)?.[1]).join(" + ")}</dd></div><div><dt>Consolidation policy</dt><dd>{consolidation=== "MEAN"?"Mean result per reference":consolidation==="LATEST"?"Latest result per reference":"All results per reference"}</dd></div><div><dt>Scope</dt><dd>Matching supplier and material population returned by the current analysis filters.</dd></div></dl></section><div className="bawSectionTitle"><h3>Observation evidence</h3><div className="bawViewSwitch"><button aria-pressed={view==="CHART"} onClick={()=>setView("CHART")}>Chart</button><button aria-pressed={view==="TABLE"} onClick={()=>setView("TABLE")}>Table</button></div></div>{view==="TABLE"?<AnalysisObservationTable series={current} selectedReference={batch.reference_id}/>:<AnalysisTrendChart series={current} selectedReference={batch.reference_id} spc={false}/>}</>}
-    {tab==="statistics"&&<><section className="bawStatSummary"><h3>Statistical summary</h3><div className="tablewrap"><table><thead><tr><th>Attribute</th><th>n</th><th>Mean</th><th>Sigma</th><th>Minimum</th><th>Maximum</th><th>LCL</th><th>UCL</th><th>Cpk</th></tr></thead><tbody>{series.map((row:any)=><tr key={row.attribute_id}><td>{row.code} · {row.name}</td>{[row.stats.count,row.stats.mean,row.stats.sigma,row.stats.minimum,row.stats.maximum,row.stats.lcl,row.stats.ucl,row.stats.cpk].map((n:any,i:number)=><td key={i}>{fmt(n)}</td>)}</tr>)}</tbody></table></div></section><details className="bawCalculation"><summary>Calculation method & interpretation</summary><p>Mean μ = Σx / n. Population sigma σ = √[Σ(x − μ)² / n]. Control limits = μ ± 3σ. Cpk is the minimum available specification distance divided by 3σ, using the latest observation’s specification limits. Cpk is unavailable when sigma is zero or specification limits are absent.</p><p>Statistics use the displayed consolidated population; these are descriptive estimates rather than an approved independent historical baseline. Rule counts include every detected window and can overlap.</p></details><WesternElectricPanel series={[current]}/></>}
+    {tab==="statistics"&&<><section className="bawStatSummary"><h3>Statistical summary</h3><div className="tablewrap"><FilterableTable><thead><tr><th>Attribute</th><th>n</th><th>Mean</th><th>Sigma</th><th>Minimum</th><th>Maximum</th><th>LCL</th><th>UCL</th><th>Cpk</th></tr></thead><tbody>{series.map((row:any)=><tr key={row.attribute_id}><td>{row.code} · {row.name}</td>{[row.stats.count,row.stats.mean,row.stats.sigma,row.stats.minimum,row.stats.maximum,row.stats.lcl,row.stats.ucl,row.stats.cpk].map((n:any,i:number)=><td key={i}>{fmt(n)}</td>)}</tr>)}</tbody></FilterableTable></div></section><details className="bawCalculation"><summary>Calculation method & interpretation</summary><p>Mean μ = Σx / n. Population sigma σ = √[Σ(x − μ)² / n]. Control limits = μ ± 3σ. Cpk is the minimum available specification distance divided by 3σ, using the latest observation’s specification limits. Cpk is unavailable when sigma is zero or specification limits are absent.</p><p>Statistics use the displayed consolidated population; these are descriptive estimates rather than an approved independent historical baseline. Rule counts include every detected window and can overlap.</p></details><WesternElectricPanel series={[current]}/></>}
     </>}
     </div><footer className="bawFooter"><span>Read-only analysis · original test results preserved</span><button type="button" onClick={close}>Close workspace</button></footer>
   </dialog>;
 }
 
-function AnalysisPage({ materials, suppliers, notify, resample }: any) {
+function AnalysisPage({ materials, suppliers, notify, resample, userId }: any) {
+  const [selectedLocations,setSelectedLocations]=useLocationSelection('analysis',userId,API);
+  const [locations,setLocations]=useState<Location[]>([]),[locationsBusy,setLocationsBusy]=useState(true),[locationsError,setLocationsError]=useState(''),[locationAttempt,setLocationAttempt]=useState(0);
+  useEffect(()=>{let active=true;setLocationsBusy(true);setLocationsError('');apiFetch(API+'/dashboard/locations').then(async r=>{if(!r.ok)throw Error('Unable to load locations');return r.json()}).then(rows=>{if(active)setLocations(rows)}).catch(e=>{if(active)setLocationsError(e.message)}).finally(()=>{if(active)setLocationsBusy(false)});return()=>{active=false}},[locationAttempt]);
   const [referenceFields, setReferenceFields] = useState(["supplier_batch_no"]),
     [consolidation, setConsolidation] = useState("ALL"),
     [filters, setFilters] = useState({ supplier_id: "", material_id: "", search: "" }),
@@ -1494,6 +1495,7 @@ function AnalysisPage({ materials, suppliers, notify, resample }: any) {
       consolidation,
       include_series: "false",
     });
+    if(selectedLocations!==null)params.set("store_ids",selectedLocations.join(","));
     if (filters.supplier_id) params.set("supplier_id", filters.supplier_id);
     if (filters.material_id) params.set("material_id", filters.material_id);
     if (filters.search.trim()) params.set("search", filters.search.trim());
@@ -1513,7 +1515,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
   };
   useEffect(() => {
     loadAnalysis();
-  }, [referenceFields.join("|"), consolidation]);
+  }, [referenceFields.join("|"), consolidation, selectedLocations?.join(",")??"*"]);
   const openAnalysis = async (batch: any, mode: string, refresh = false) => {
     setSelectedBatch(batch);
     setAnalysisMode(mode);
@@ -1524,6 +1526,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
       reference_fields: referenceFields.join(","), consolidation,
       selected_reference: batch.reference_id, include_series: "true",
     });
+    if(selectedLocations!==null)params.set("store_ids",selectedLocations.join(","));
     if (filters.supplier_id) params.set("supplier_id", filters.supplier_id);
     if (filters.material_id) params.set("material_id", filters.material_id);
     if (filters.search.trim()) params.set("search", filters.search.trim());
@@ -1587,6 +1590,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
           </div>
           <button type="button" onClick={() => setFilters({ supplier_id: "", material_id: "", search: "" })}>Clear</button>
         </div>
+        <div className="analysisLocationFilter"><LocationTreeFilter locations={locations} selected={selectedLocations} disabled={locationsBusy||!!locationsError} onChange={ids=>{setSelectedBatch(null);setData({batches:[],series:[]});setSelectedLocations(ids)}}/>{locationsError&&<p role="alert">{locationsError} <button onClick={()=>setLocationAttempt(n=>n+1)}>Retry locations</button></p>}</div>
         <div className="analysisFilters">
           <label>Supplier<select value={filters.supplier_id} onChange={(event) => setFilters({ ...filters, supplier_id: event.target.value })}><option value="">All suppliers</option>{suppliers.map((supplier: any) => <option key={supplier.id} value={supplier.id}>{supplier.supplier_code} · {supplier.supplier_name}</option>)}</select></label>
           <label>Material<select value={filters.material_id} onChange={(event) => setFilters({ ...filters, material_id: event.target.value })}><option value="">All materials</option>{materials.map((material: any) => <option key={material.id} value={material.id}>{material.material_code} · {material.material_name}</option>)}</select></label>
@@ -1600,14 +1604,14 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
         <DataGrid rows={data.batches} searchText={(batch) => `${batch.reference_id} ${batch.latest_receipt_no} ${batch.supplier_code} ${batch.supplier_name} ${batch.material_code} ${batch.material_name} ${batch.status}`} sortOptions={[["Receipt date", (batch) => batch.receipt_datetime], ["Reference ID", (batch) => batch.reference_id], ["Supplier", (batch) => batch.supplier_name], ["Material", (batch) => batch.material_name], ["Receipt matches", (batch) => batch.receipt_count]]} initialPageSize={25}>
         {(gridRows) =>
         <div className="tablewrap">
-          <table className="analysisTable">
+          <FilterableTable className="analysisTable">
             <thead><tr><th>Reference ID</th><th>Latest Receipt</th><th>Supplier</th><th>Material</th><th>Receipt Matches</th><th>Numeric Attributes</th><th>Status</th><th>Sampling / Material ID</th></tr></thead>
             <tbody>{gridRows.map((batch: any) => (
               <tr key={batch.reference_id} onClick={() => openAnalysis(batch, "TREND")} onContextMenu={(event) => { event.preventDefault(); setContextMenu({ x: event.clientX, y: event.clientY, batch }); }}>
                 <td className="link">{batch.reference_id}</td><td>{batch.latest_receipt_no}<br/><small>{new Date(batch.receipt_datetime).toLocaleString()}</small></td><td><b>{batch.supplier_code}</b><br/><small>{batch.supplier_name}</small></td><td><b>{batch.material_code}</b><br/><small>{batch.material_name}</small></td><td>{batch.receipt_count}</td><td>{batch.numeric_attributes}</td><td><Badge>{batch.status}</Badge></td><td><ResamplingCell row={{...batch,id:batch.latest_receipt_id}} resample={resample}/></td>
               </tr>
             ))}</tbody>
-          </table>
+          </FilterableTable>
           {!gridRows.length && <div className="empty">{loading ? "Loading batch references…" : "No batches match the selected grid filter."}</div>}
         </div>
         }
@@ -1645,7 +1649,7 @@ function SamplingOutcomeMatrix({group}: {group:SamplingMatrixGroup}) {
   const rowTotal=(i:string)=>states.reduce((sum,j)=>sum+(group.counts[i]?.[j]||0),0);
   const colTotal=(j:string)=>states.reduce((sum,i)=>sum+(group.counts[i]?.[j]||0),0);
   const tone=(i:string,j:string,n:number)=>!n?"zero":j==="OTHER"||i==="OTHER"?"pending":j==="ACCEPTED"?"good":j==="REJECTED"?"bad":"watch";
-  return <><div className="samplingMatrixMeta"><span><b>{group.total.toLocaleString()}</b> distinct Material IDs</span><span><b>{percent(group.resampled)}</b> resampled</span></div><div className="samplingMatrixScroll"><table className="samplingMatrixTable"><thead><tr><th rowSpan={2}>Initial sample outcome</th><th colSpan={states.length}>Latest sample outcome</th><th rowSpan={2}>Initial total</th></tr><tr>{PERFORMANCE_STATES.map(([key,label])=><th key={key}>{label}</th>)}</tr></thead><tbody>{PERFORMANCE_STATES.map(([i,label])=><tr key={i}><th scope="row">{label}</th>{states.map(j=>{const n=group.counts[i]?.[j]||0;return <td key={j} className={tone(i,j,n)} title={`${n.toLocaleString()} of ${group.total.toLocaleString()} Material IDs`} >{percent(n)}</td>})}<td className="samplingMatrixTotal">{percent(rowTotal(i))}</td></tr>)}<tr className="samplingMatrixTotal"><th scope="row">Latest total</th>{states.map(j=><td key={j}>{percent(colTotal(j))}</td>)}<td>{percent(group.total)}</td></tr></tbody></table></div></>;
+  return <><div className="samplingMatrixMeta"><span><b>{group.total.toLocaleString()}</b> distinct Material IDs</span><span><b>{percent(group.resampled)}</b> resampled</span></div><div className="samplingMatrixScroll"><FilterableTable className="samplingMatrixTable"><thead><tr><th rowSpan={2}>Initial sample outcome</th><th colSpan={states.length}>Latest sample outcome</th><th rowSpan={2}>Initial total</th></tr><tr>{PERFORMANCE_STATES.map(([key,label])=><th key={key}>{label}</th>)}</tr></thead><tbody>{PERFORMANCE_STATES.map(([i,label])=><tr key={i}><th scope="row">{label}</th>{states.map(j=>{const n=group.counts[i]?.[j]||0;return <td key={j} className={tone(i,j,n)} title={`${n.toLocaleString()} of ${group.total.toLocaleString()} Material IDs`} >{percent(n)}</td>})}<td className="samplingMatrixTotal">{percent(rowTotal(i))}</td></tr>)}<tr className="samplingMatrixTotal"><th scope="row">Latest total</th>{states.map(j=><td key={j}>{percent(colTotal(j))}</td>)}<td>{percent(group.total)}</td></tr></tbody></FilterableTable></div></>;
 }
 function SupplierSamplingMatrixDialog({rows,initialSupplier,loading,error,close}: {rows:SamplingMatrixGroup[];initialSupplier:string;loading:boolean;error:string;close:()=>void}) {
   const [expanded,setExpanded]=useState<string[]>([]);
@@ -1653,20 +1657,20 @@ function SupplierSamplingMatrixDialog({rows,initialSupplier,loading,error,close}
   return <div className="modalBackdrop" onClick={close}><section role="dialog" aria-modal="true" aria-label="Supplier sampling comparison" className="analysisModal samplingMatrixModal" onClick={event=>event.stopPropagation()}><div className="panelTitle"><div><PopupBrand/><ReportHeading icon="factory">Supplier Sampling Comparison</ReportHeading><p className="muted">Initial sampling (sequence 0) vs latest sampling (highest sequence)</p></div><button type="button" onClick={close} aria-label="Close sampling comparison">×</button></div><p className="muted samplingMatrixNote">Each cell is a percentage of distinct Material IDs in its card. Date filters select initial receipts; latest sequence is taken across all dates. No resampling = initial and latest are identical. In-process records remain in the denominator. Outcomes are receipt-level decisions, not individual laboratory results.</p>{loading?<div className="empty">Loading sampling comparison…</div>:error?<div className="message">{error}</div>:!rows.length?<div className="empty">No initial receipts match these filters.</div>:rows.filter(r=>!initialSupplier||r.id===initialSupplier).map(row=><section key={row.id} className="samplingSupplierCard"><button type="button" className="samplingSupplierHeader" aria-expanded={expanded.includes(row.id)} onClick={()=>setExpanded(old=>old.includes(row.id)?old.filter(id=>id!==row.id):[...old,row.id])}><BatchIcon name="factory"/><span><b>{row.code} · {row.name}</b><small>{expanded.includes(row.id)?"Hide":"Show"} material-level matrices</small></span><span aria-hidden="true">{expanded.includes(row.id)?"−":"+"}</span></button><SamplingOutcomeMatrix group={row}/>{expanded.includes(row.id)&&<div className="samplingMaterialCards">{(row.materials||[]).map(material=><section className="samplingMaterialCard" key={material.id}><ReportHeading icon="layers">{material.code} · {material.name}</ReportHeading><SamplingOutcomeMatrix group={material}/></section>)}</div>}</section>)}</section></div>;
 }
 
-function SupplierPerformanceReport({ materials, suppliers }: any) {
+function SupplierPerformanceReport({ materials, suppliers, scopeQuery }: any) {
   const [filters,setFilters]=useState({supplier:"",material:"",from:"",to:""}),
     [display,setDisplay]=useState("ABSOLUTE"),
     [data,setData]=useState<any>({summary:{total:0,ACCEPTED:0,ACCEPTED_WITH_DEVIATION:0,REJECTED:0,OTHER:0},by_supplier:[],by_material:[],attribute_contributors:[]}),
     [loading,setLoading]=useState(false),[error,setError]=useState(""),[drillState,setDrillState]=useState("REJECTED"),
     [trendAttribute,setTrendAttribute]=useState<any>(null),[trendSeries,setTrendSeries]=useState<any>(null),[trendLoading,setTrendLoading]=useState(false),[trendTab,setTrendTab]=useState("CHART");
-  useEffect(()=>{const params=new URLSearchParams();if(filters.supplier)params.set("supplier_id",filters.supplier);if(filters.material)params.set("material_id",filters.material);if(filters.from)params.set("date_from",filters.from);if(filters.to)params.set("date_to",filters.to);setLoading(true);setError("");apiFetch(API+`/reports/supplier-performance?${params}`).then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load supplier performance");return body}).then(setData).catch(reason=>setError(reason instanceof Error?reason.message:"Unable to load supplier performance")).finally(()=>setLoading(false));},[filters.supplier,filters.material,filters.from,filters.to]);
+  useEffect(()=>{let active=true;const controller=new AbortController();const params=new URLSearchParams(scopeQuery);if(filters.supplier)params.set("supplier_id",filters.supplier);if(filters.material)params.set("material_id",filters.material);if(filters.from)params.set("date_from",filters.from);if(filters.to)params.set("date_to",filters.to);setLoading(true);setError("");apiFetch(API+`/reports/supplier-performance?${params}`,{signal:controller.signal}).then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load supplier performance");return body}).then(body=>{if(active)setData(body)}).catch(reason=>{if(active)setError(reason instanceof Error?reason.message:"Unable to load supplier performance")}).finally(()=>{if(active)setLoading(false)});return()=>{active=false;controller.abort()}},[filters.supplier,filters.material,filters.from,filters.to,scopeQuery]);
   const [samplingOpen,setSamplingOpen]=useState(false),[samplingSupplier,setSamplingSupplier]=useState(""),[samplingRows,setSamplingRows]=useState<SamplingMatrixGroup[]>([]),[samplingLoading,setSamplingLoading]=useState(false),[samplingError,setSamplingError]=useState("");
   const openSampling=(row?:any)=>{setSamplingSupplier(row?.id||"");setSamplingOpen(true);setSamplingLoading(true);setSamplingRows([]);setSamplingError("");};
-  useEffect(()=>{if(!samplingOpen)return;let active=true;const controller=new AbortController();const params=new URLSearchParams();if(samplingSupplier||filters.supplier)params.set("supplier_id",samplingSupplier||filters.supplier);if(filters.material)params.set("material_id",filters.material);if(filters.from)params.set("date_from",filters.from);if(filters.to)params.set("date_to",filters.to);setSamplingLoading(true);setSamplingError("");apiFetch(API+`/reports/supplier-performance/sampling-matrix?${params}`,{signal:controller.signal}).then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load sampling matrix");return body}).then(body=>{if(active)setSamplingRows(body.suppliers||[])}).catch(reason=>{if(active)setSamplingError(reason instanceof Error?reason.message:"Unable to load sampling matrix")}).finally(()=>{if(active)setSamplingLoading(false)});return()=>{active=false;controller.abort()}},[samplingOpen,samplingSupplier,filters.supplier,filters.material,filters.from,filters.to]);
+  useEffect(()=>{if(!samplingOpen)return;let active=true;const controller=new AbortController();const params=new URLSearchParams(scopeQuery);if(samplingSupplier||filters.supplier)params.set("supplier_id",samplingSupplier||filters.supplier);if(filters.material)params.set("material_id",filters.material);if(filters.from)params.set("date_from",filters.from);if(filters.to)params.set("date_to",filters.to);setSamplingLoading(true);setSamplingError("");apiFetch(API+`/reports/supplier-performance/sampling-matrix?${params}`,{signal:controller.signal}).then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load sampling matrix");return body}).then(body=>{if(active)setSamplingRows(body.suppliers||[])}).catch(reason=>{if(active)setSamplingError(reason instanceof Error?reason.message:"Unable to load sampling matrix")}).finally(()=>{if(active)setSamplingLoading(false)});return()=>{active=false;controller.abort()}},[samplingOpen,samplingSupplier,filters.supplier,filters.material,filters.from,filters.to,scopeQuery]);
   const summary=data.summary,total=summary.total||0;
   const value=(count:number)=>display==="PERCENT"?`${total?((count/total)*100).toFixed(1):"0.0"}%`:count.toLocaleString();
   const contributors=data.attribute_contributors.filter((row:any)=>row.quality_state===drillState);
-  const openAttributeTrend=async(row:any)=>{setTrendAttribute(row);setTrendSeries(null);setTrendTab("CHART");setTrendLoading(true);const params=new URLSearchParams({attribute_id:row.attribute_id});if(filters.supplier)params.set("supplier_id",filters.supplier);if(filters.material)params.set("material_id",filters.material);if(filters.from)params.set("date_from",filters.from);if(filters.to)params.set("date_to",filters.to);try{const response=await apiFetch(API+`/reports/supplier-performance/attribute-trend?${params}`);const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load attribute trend");setTrendSeries(body);}catch(reason){setError(reason instanceof Error?reason.message:"Unable to load attribute trend");setTrendAttribute(null);}finally{setTrendLoading(false)}};
+  const openAttributeTrend=async(row:any)=>{setTrendAttribute(row);setTrendSeries(null);setTrendTab("CHART");setTrendLoading(true);const params=new URLSearchParams(scopeQuery);params.set("attribute_id",row.attribute_id);if(filters.supplier)params.set("supplier_id",filters.supplier);if(filters.material)params.set("material_id",filters.material);if(filters.from)params.set("date_from",filters.from);if(filters.to)params.set("date_to",filters.to);try{const response=await apiFetch(API+`/reports/supplier-performance/attribute-trend?${params}`);const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load attribute trend");setTrendSeries(body);}catch(reason){setError(reason instanceof Error?reason.message:"Unable to load attribute trend");setTrendAttribute(null);}finally{setTrendLoading(false)}};
   return <>
     <section className="panel supplierPerformanceHero"><div className="panelTitle"><div><span className="eyebrow">EXECUTIVE QUALITY INSIGHT</span><ReportHeading icon="chart">Supplier Performance</ReportHeading><p className="muted">Receipt quality outcomes by supplier, material and contributing exception attribute.</p></div><div className="metricSwitch" role="group" aria-label="Metric display"><button aria-pressed={display==="ABSOLUTE"} className={display==="ABSOLUTE"?"active":""} onClick={()=>setDisplay("ABSOLUTE")}>Absolute</button><button aria-pressed={display==="PERCENT"} className={display==="PERCENT"?"active":""} onClick={()=>setDisplay("PERCENT")}>Percentage</button></div></div>
       <div className="performanceFilters"><label>Supplier<select value={filters.supplier} onChange={event=>setFilters({...filters,supplier:event.target.value})}><option value="">All suppliers</option>{suppliers.map((row:any)=><option key={row.id} value={row.id}>{row.supplier_code} · {row.supplier_name}</option>)}</select></label><label>Material<select value={filters.material} onChange={event=>setFilters({...filters,material:event.target.value})}><option value="">All materials</option>{materials.map((row:any)=><option key={row.id} value={row.id}>{row.material_code} · {row.material_name}</option>)}</select></label><label>Receipt From<input type="date" value={filters.from} onChange={event=>setFilters({...filters,from:event.target.value})}/></label><label>Receipt To<input type="date" min={filters.from} value={filters.to} onChange={event=>setFilters({...filters,to:event.target.value})}/></label><button onClick={()=>setFilters({supplier:"",material:"",from:"",to:""})}>Clear</button></div>
@@ -1678,7 +1682,7 @@ function SupplierPerformanceReport({ materials, suppliers }: any) {
     <section className="panel contributorPanel"><div className="panelTitle"><div><ReportHeading icon="alert">Exception Attribute Drill-down</ReportHeading><p className="muted">Failed attributes contributing to rejected or deviation-accepted receipts.</p></div><div className="metricSwitch" role="group" aria-label="Exception outcome"><button aria-pressed={drillState==="REJECTED"} className={drillState==="REJECTED"?"active":""} onClick={()=>setDrillState("REJECTED")}>Rejected</button><button aria-pressed={drillState==="ACCEPTED_WITH_DEVIATION"} className={drillState==="ACCEPTED_WITH_DEVIATION"?"active":""} onClick={()=>setDrillState("ACCEPTED_WITH_DEVIATION")}>Accepted with Deviation</button></div></div>
       <div className="contributorChart">{contributors.slice(0,12).map((row:any)=>{const max=Math.max(...contributors.map((item:any)=>item.receipt_count),1);return <div className="contributorRow" key={`${row.attribute_id}-${row.quality_state}`} onContextMenu={event=>{event.preventDefault();openAttributeTrend(row)}} title="Right-click for SPC / SQC trend"><span><b>{row.attribute_code}</b> · {row.attribute_name}</span><div><i style={{width:`${(row.receipt_count/max)*100}%`}}/><strong>{row.receipt_count}</strong></div></div>})}</div>
       <DataGrid rows={contributors} searchText={(row)=>`${row.attribute_code} ${row.attribute_name} ${row.quality_state}`} sortOptions={[["Attribute",(row)=>row.attribute_name],["Affected receipts",(row)=>row.receipt_count],["Failed results",(row)=>row.failed_result_count]]} exportName={`supplier-performance-${drillState.toLowerCase()}`}>
-      {(gridRows)=><div className="tablewrap"><table><thead><tr><th>Attribute</th><th>Quality State</th><th>Affected Receipts</th><th>Failed Results</th><th>Share of Outcome</th></tr></thead><tbody>{gridRows.map((row:any)=><tr key={`${row.attribute_id}-${row.quality_state}`} onContextMenu={event=>{event.preventDefault();openAttributeTrend(row)}} title="Right-click for SPC / SQC trend"><td><b>{row.attribute_code}</b><br/><small>{row.attribute_name}</small></td><td><Badge>{row.quality_state}</Badge></td><td>{row.receipt_count}</td><td>{row.failed_result_count}</td><td>{(summary[drillState]||0)?((row.receipt_count/summary[drillState])*100).toFixed(1):"0.0"}%</td></tr>)}</tbody></table>{!gridRows.length&&<div className="empty">No failed attributes contributed to this outcome in the selected period.</div>}</div>}
+      {(gridRows)=><div className="tablewrap"><FilterableTable><thead><tr><th>Attribute</th><th>Quality State</th><th>Affected Receipts</th><th>Failed Results</th><th>Share of Outcome</th></tr></thead><tbody>{gridRows.map((row:any)=><tr key={`${row.attribute_id}-${row.quality_state}`} onContextMenu={event=>{event.preventDefault();openAttributeTrend(row)}} title="Right-click for SPC / SQC trend"><td><b>{row.attribute_code}</b><br/><small>{row.attribute_name}</small></td><td><Badge>{row.quality_state}</Badge></td><td>{row.receipt_count}</td><td>{row.failed_result_count}</td><td>{(summary[drillState]||0)?((row.receipt_count/summary[drillState])*100).toFixed(1):"0.0"}%</td></tr>)}</tbody></FilterableTable>{!gridRows.length&&<div className="empty">No failed attributes contributed to this outcome in the selected period.</div>}</div>}
       </DataGrid>
     </section>
     {trendAttribute&&<div className="modalBackdrop" onClick={()=>setTrendAttribute(null)}><div className="analysisModal performanceTrendModal" onClick={event=>event.stopPropagation()}><div className="panelTitle"><div><PopupBrand/><span className="eyebrow">SUPPLIER PERFORMANCE · SPC / SQC</span><ReportHeading icon="chart">{trendAttribute.attribute_code} · {trendAttribute.attribute_name}</ReportHeading><p className="muted">Filtered supplier, material and receipt-date population</p></div><button onClick={()=>setTrendAttribute(null)}>×</button></div>{trendLoading?<div className="empty">Loading SPC / SQC trend…</div>:trendSeries?.points?.length?<><div className="configTabs performanceTrendTabs"><button className={trendTab==="CHART"?"active":""} onClick={()=>setTrendTab("CHART")}>SPC / SQC Chart</button><button className={trendTab==="WESTERN"?"active":""} onClick={()=>setTrendTab("WESTERN")}>Western Electric Rules</button></div>{trendTab==="WESTERN"?<WesternElectricPanel series={[trendSeries]}/>:<section className="analysisChartCard"><div className="analysisChartTitle"><div><ReportHeading icon="chart" level={3}>{trendSeries.code} · {trendSeries.name}</ReportHeading><small>{trendSeries.stats.count} observations · {trendSeries.uom||"No UOM"}</small></div><SpcMetricTiles stats={trendSeries.stats}/></div><AnalysisTrendChart series={trendSeries} selectedReference="" spc={true}/></section>}</>:<div className="empty">No numerical results are available for this attribute.</div>}</div></div>}
@@ -1686,10 +1690,15 @@ function SupplierPerformanceReport({ materials, suppliers }: any) {
 }
 
 function ReportPage({section,...props}:any){
- return section==='self-service'?<SelfServiceReporting api={API} fetcher={apiFetch} error={props.selfServiceError}/>:section==='sample'?<MaterialQualityReport {...props}/>:section==='supplier'?<SupplierPerformanceReport materials={props.materials} suppliers={props.suppliers}/>:<TatReport api={API} fetcher={apiFetch} materials={props.materials} suppliers={props.suppliers} openReceipt={props.openReceipt}/>;
+ if(section==='self-service')return <SelfServiceReporting api={API} fetcher={apiFetch} error={props.selfServiceError}/>;
+ return <AppReportPage key={section} section={section} {...props}/>;
+}
+function AppReportPage({section,...props}:any){
+ const scope=useReportScope('report-'+section,props.userId,API,apiFetch);
+ return <>{scope.controls}{section==='sample'?<MaterialQualityReport {...props} scopeQuery={scope.query}/>:section==='supplier'?<SupplierPerformanceReport scopeQuery={scope.query} materials={props.materials} suppliers={props.suppliers}/>:<TatReport scopeQuery={scope.query} userId={props.userId} api={API} fetcher={apiFetch} materials={props.materials} suppliers={props.suppliers} openReceipt={props.openReceipt}/>}</>;
 }
 
-function MaterialQualityReport({ openReceipt, materials, suppliers, resample }: any) {
+function MaterialQualityReport({ openReceipt, materials, suppliers, resample, scopeQuery }: any) {
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [filters, setFilters] = useState({
@@ -1701,7 +1710,8 @@ function MaterialQualityReport({ openReceipt, materials, suppliers, resample }: 
     search: "",
   });
   useEffect(() => {
-    const params = new URLSearchParams({ limit: "1000" });
+    let active=true;const controller=new AbortController();
+    const params = new URLSearchParams(scopeQuery);params.set("limit","1000");
     if (filters.material) params.set("material_id", filters.material);
     if (filters.supplier) params.set("supplier_id", filters.supplier);
     if (filters.status) params.set("status", filters.status);
@@ -1709,11 +1719,13 @@ function MaterialQualityReport({ openReceipt, materials, suppliers, resample }: 
     if (filters.to) params.set("date_to", filters.to);
     if (filters.search.trim()) params.set("search", filters.search.trim());
     setLoading(true);
-    apiFetch(API + `/reports/material-quality-register?${params}`)
+    apiFetch(API + `/reports/material-quality-register?${params}`,{signal:controller.signal})
       .then((r) => r.json())
-      .then(setRows)
-      .finally(() => setLoading(false));
-  }, [filters.material, filters.supplier, filters.status, filters.from, filters.to, filters.search]);
+      .then(body=>{if(active)setRows(Array.isArray(body)?body:[])})
+      .catch(()=>{if(active)setRows([])})
+      .finally(() => {if(active)setLoading(false)});
+    return()=>{active=false;controller.abort()};
+  }, [filters.material, filters.supplier, filters.status, filters.from, filters.to, filters.search, scopeQuery]);
   return (
     <>
       <section className="panel reportFilters">
@@ -1826,7 +1838,7 @@ function MaterialQualityReport({ openReceipt, materials, suppliers, resample }: 
         <DataGrid rows={rows} searchText={(row) => `${row.receipt_no} ${row.material_code} ${row.material_name} ${row.supplier_code} ${row.supplier_name} ${row.supplier_batch_no} ${row.internal_batch_no} ${row.po_no} ${row.grn_no || ""} ${row.inspection_status} ${row.release_state} ${row.material_identity||""} ${row.resample_sequence??0}`} sortOptions={[["Receipt date", (row) => row.receipt_datetime], ["Material", (row) => row.material_name], ["Supplier", (row) => row.supplier_name], ["Quantity", (row) => Number(row.quantity)], ["Quality status", (row) => row.inspection_status]]} initialPageSize={25}>
         {(gridRows) =>
         <div className="tablewrap">
-          <table>
+          <FilterableTable>
             <thead>
               <tr>
                 <th>Receipt / Date</th>
@@ -1921,7 +1933,7 @@ function MaterialQualityReport({ openReceipt, materials, suppliers, resample }: 
                 </tr>
               ))}
             </tbody>
-          </table>
+          </FilterableTable>
           {!gridRows.length && (
             <div className="empty">
               No receipt transactions match the selected filters.
@@ -1961,7 +1973,7 @@ function FormattedAttentionReport({ data, resample }: any) {
       <DataGrid rows={rows} searchText={(row) => `${row.material_code || ""} ${row.material_name || ""} ${row.supplier_code || ""} ${row.supplier_name || ""} ${row.attribute_code || ""} ${row.attribute_name || ""} ${row.reference_id || ""} ${row.rule_code || ""} ${row.severity || ""} ${row.status || ""}`} sortOptions={[["Event time", (row) => row.event_time || ""], ["Severity", (row) => row.severity || ""], ["Material", (row) => row.material_name || ""], ["Supplier", (row) => row.supplier_name || ""], ["Attribute", (row) => row.attribute_name || ""]]} initialPageSize={25}>
       {(gridRows) =>
       <div className="tablewrap">
-        <table>
+        <FilterableTable>
           <thead>
             <tr>
               {data.report_code === "R01" && (
@@ -2139,7 +2151,7 @@ function FormattedAttentionReport({ data, resample }: any) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </FilterableTable>
         {!gridRows.length && (
           <div className="empty">
             No attention events are available for this report.
@@ -2290,7 +2302,7 @@ function AttentionPage({ notify, resample }: any) {
             <DataGrid rows={summary} searchText={(row) => `${row.code} ${row.name} ${row.severity} ${row.reason}`} sortOptions={[[view === "material" ? "Material" : "Supplier", (row) => row.name], ["Severity", (row) => row.severity], ["Open events", (row) => row.open_events], ["Latest event", (row) => row.latest_event]]}>
             {(gridRows) =>
             <div className="tablewrap">
-              <table>
+              <FilterableTable>
                 <thead>
                   <tr>
                     <th>{view === "material" ? "Material" : "Supplier"}</th>
@@ -2321,7 +2333,7 @@ function AttentionPage({ notify, resample }: any) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </FilterableTable>
               {!gridRows.length && (
                 <div className="empty">
                   No attention events. Run the engine after approved or
@@ -2344,7 +2356,7 @@ function AttentionPage({ notify, resample }: any) {
           <DataGrid rows={events} searchText={(event) => `${event.material_code} ${event.attribute_code} ${event.attribute_name} ${event.supplier_name} ${event.reference_id} ${event.rule_code} ${event.severity} ${event.status}`} sortOptions={[["Time", (event) => event.event_time], ["Material", (event) => event.material_code], ["Supplier", (event) => event.supplier_name], ["Severity", (event) => event.severity], ["Status", (event) => event.status]]} initialPageSize={25}>
           {(gridRows) =>
           <div className="tablewrap">
-            <table>
+            <FilterableTable>
               <thead>
                 <tr>
                   <th>Time</th>
@@ -2375,7 +2387,7 @@ function AttentionPage({ notify, resample }: any) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </FilterableTable>
           </div>
           }
           </DataGrid>
@@ -2572,7 +2584,7 @@ function AttentionPage({ notify, resample }: any) {
             </p>
             <DataGrid rows={profiler} searchText={(row) => `${row.field} ${row.examples.join(" ")}`} sortOptions={[["Field", (row) => row.field], ["Populated", (row) => row.populated_percent], ["Distinct", (row) => row.distinct], ["Duplicates", (row) => row.duplicate_records]]}>
             {(gridRows) => <div className="tablewrap">
-            <table>
+            <FilterableTable>
               <thead>
                 <tr>
                   <th>Eligible Field</th>
@@ -2613,7 +2625,7 @@ function AttentionPage({ notify, resample }: any) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </FilterableTable>
             </div>}
             </DataGrid>
           </section>
@@ -2657,7 +2669,7 @@ function ReceiptTable({
       ]}
     >
       {(gridRows) => <div className="tablewrap">
-      <table>
+      <FilterableTable>
         <thead>
           <tr>
             <th>Receipt</th>
@@ -2698,7 +2710,7 @@ function ReceiptTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </FilterableTable>
       {!gridRows.length && <div className="empty">{searchBusy?'Searching receipt register…':searchError||emptyText}</div>}
     </div>}
     </DataGrid>
@@ -3066,7 +3078,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                 <DataGrid rows={latestSpec.attributes} searchText={(a) => `${a.code} ${a.name} ${a.data_type} ${a.uom || ""}`} sortOptions={[["Attribute", (a) => a.name], ["Code", (a) => a.code], ["Type", (a) => a.data_type]]}>
                 {(gridRows) =>
                 <div className="tablewrap">
-                  <table>
+                  <FilterableTable>
                     <thead>
                       <tr>
                         <th>Attribute</th>
@@ -3091,7 +3103,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </FilterableTable>
                 </div>
                 }
                 </DataGrid>
@@ -3202,7 +3214,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                 </form>
                 <DataGrid rows={locPlants} searchText={(x) => `${x.plant_code} ${x.plant_name} ${x.active ? "active" : "inactive"}`} sortOptions={[["Plant code", (x) => x.plant_code], ["Plant name", (x) => x.plant_name], ["Status", (x) => x.active ? 0 : 1]]}>
                 {(gridRows) => <div className="tablewrap">
-                <table>
+                <FilterableTable>
                   <thead>
                     <tr>
                       <th>Plant Code</th>
@@ -3223,7 +3235,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </FilterableTable>
                 </div>}
                 </DataGrid>
               </section>
@@ -3288,7 +3300,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                 </form>
                 <DataGrid rows={smsRows} searchText={(x) => `${x.plant_code} ${x.plant_name} ${x.sms_code} ${x.sms_name}`} sortOptions={[["SMS code", (x) => x.sms_code], ["SMS name", (x) => x.sms_name], ["Plant", (x) => x.plant_name]]}>
                 {(gridRows) => <div className="tablewrap">
-                <table>
+                <FilterableTable>
                   <thead>
                     <tr>
                       <th>Plant</th>
@@ -3313,7 +3325,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </FilterableTable>
                 </div>}
                 </DataGrid>
               </section>
@@ -3378,7 +3390,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                 </form>
                 <DataGrid rows={storeRows} searchText={(x) => `${x.plant_code} ${x.sms_code} ${x.sms_name} ${x.store_code} ${x.store_name}`} sortOptions={[["Store code", (x) => x.store_code], ["Store name", (x) => x.store_name], ["SMS", (x) => x.sms_name], ["Plant", (x) => x.plant_code]]}>
                 {(gridRows) => <div className="tablewrap">
-                <table>
+                <FilterableTable>
                   <thead>
                     <tr>
                       <th>Plant</th>
@@ -3405,7 +3417,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </FilterableTable>
                 </div>}
                 </DataGrid>
               </section>
@@ -3478,7 +3490,7 @@ function ConfigPage({ notify, refreshApp }: any) {
               <DataGrid rows={mats} searchText={(m) => `${m.material_code} ${m.material_name} ${m.material_description} ${m.base_uom}`} sortOptions={[["Material code", (m) => m.material_code], ["Material name", (m) => m.material_name], ["Base UOM", (m) => m.base_uom], ["Status", (m) => m.active ? 0 : 1]]}>
               {(gridRows) =>
               <div className="tablewrap">
-                <table>
+                <FilterableTable>
                   <thead>
                     <tr>
                       <th>Material Code</th>
@@ -3503,7 +3515,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </FilterableTable>
               </div>
               }
               </DataGrid>
@@ -3733,7 +3745,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                 <DataGrid rows={specs} searchText={(s) => `${s.material_code} ${s.material_name} ${s.version} ${s.status} ${s.attributes.map((a: any) => a.code).join(" ")}`} sortOptions={[["Created at", (s) => s.created_at], ["Material", (s) => s.material_name], ["Version", (s) => s.version], ["Status", (s) => s.is_current ? 0 : 1]]}>
                 {(gridRows) =>
                 <div className="tablewrap">
-                  <table>
+                  <FilterableTable>
                     <thead>
                       <tr>
                         <th>Material</th>
@@ -3766,7 +3778,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </FilterableTable>
                 </div>
                 }
                 </DataGrid>
@@ -3780,7 +3792,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                 <DataGrid rows={specLogs} searchText={(x) => `${x.material_code} ${x.material_name} ${x.previous_version || ""} ${x.new_version} ${x.changed_by}`} sortOptions={[["Changed at", (x) => x.changed_at], ["Material", (x) => x.material_name], ["New version", (x) => x.new_version], ["Changed by", (x) => x.changed_by]]}>
                 {(gridRows) =>
                 <div className="tablewrap">
-                  <table>
+                  <FilterableTable>
                     <thead>
                       <tr>
                         <th>Changed At</th>
@@ -3811,7 +3823,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </FilterableTable>
                   {!gridRows.length && (
                     <div className="empty smallEmpty">
                       Version changes will appear here after the next
@@ -3868,7 +3880,7 @@ function ConfigPage({ notify, refreshApp }: any) {
               </form>
               <DataGrid rows={sups} searchText={(s) => `${s.supplier_code} ${s.supplier_name} ${s.active ? "active" : "inactive"}`} sortOptions={[["Supplier code", (s) => s.supplier_code], ["Supplier name", (s) => s.supplier_name], ["Status", (s) => s.active ? 0 : 1]]}>
               {(gridRows) => <div className="tablewrap">
-              <table>
+              <FilterableTable>
                 <thead>
                   <tr>
                     <th>Code</th>
@@ -3926,7 +3938,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </FilterableTable>
               </div>}
               </DataGrid>
             </section>
@@ -3985,7 +3997,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                 </form>
                 <DataGrid rows={groups} searchText={(g) => `${g.group_code} ${g.group_name} ${g.description || ""}`} sortOptions={[["Group code", (g) => g.group_code], ["Group name", (g) => g.group_name], ["Status", (g) => g.active ? 0 : 1]]}>
                 {(gridRows) => <div className="tablewrap">
-                <table>
+                <FilterableTable>
                   <thead>
                     <tr>
                       <th>Code</th>
@@ -4008,7 +4020,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </FilterableTable>
                 </div>}
                 </DataGrid>
               </section>
@@ -4144,7 +4156,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                 <DataGrid rows={visibleAttrs} searchText={(a) => `${a.group_name} ${a.attribute_code} ${a.attribute_name} ${a.data_type} ${a.uom || ""}`} sortOptions={[["Attribute code", (a) => a.attribute_code], ["Attribute name", (a) => a.attribute_name], ["Type", (a) => a.data_type], ["Status", (a) => a.active ? 0 : 1]]}>
                 {(gridRows) =>
                 <div className="tablewrap">
-                  <table>
+                  <FilterableTable>
                     <thead>
                       <tr>
                         <th>Group</th>
@@ -4177,7 +4189,7 @@ function ConfigPage({ notify, refreshApp }: any) {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </FilterableTable>
                   {!attr.group_id && (
                     <div className="empty smallEmpty">
                       Select an attribute group to view its attributes.
@@ -4266,10 +4278,16 @@ function BatchInformation({ r }: { r: any }) {
     <div className="limsCardHeader"><span><BatchIcon name="flask"/> SAMPLE IDENTIFICATION</span><span className={`limsFinalTag ${sample?.is_final||finalDesignation?'isFinal':''}`}>{sample?.is_final||finalDesignation?'Final sample marked':r.resample_sequence>0?`Resample · ${r.resample_sequence}`:'Initial sample'}</span></div>
     {finalDesignation&&<p className="limsFinalNarrative"><b>{finalDesignation.sample_no}</b> was marked as the final sample by <b>{finalDesignation.marked_by||'an unrecorded user'}</b>{finalDesignation.marked_at?` on ${new Date(finalDesignation.marked_at+'Z').toLocaleString()}`:''}. {duration?`Total quality turnaround was ${duration}, from original receipt ${finalDesignation.initial_receipt} to the latest completed quality disposition, including ${finalDesignation.resamples} resampling sequence${finalDesignation.resamples===1?'':'s'}.`:'Total quality turnaround is unavailable because the completed sampling chain or its timestamp order could not be verified.'}</p>}
     <div className="limsIdentityHero"><div className="limsIdentityMain"><span className="limsOverline">{sample?'Laboratory sample ID':'Receipt ID · awaiting sample'}</span><h2>{identifier}</h2><p>{r.material?.name||r.material?.description}<span>{r.material?.code}</span></p><div className="limsStateRow"><span><i className={r.release_state==='RELEASED'?'released':''}/>{humanize(r.release_state)}</span><span>{humanize(sample?.sample_status||r.status)}</span>{sample?.sample_status==='RESULTS_APPROVED'&&!sample.is_final&&r.can_mark_final===true&&<span className="limsFinalPending" title="Approved sample awaiting final designation">Final sampling pending</span>}</div></div><figure className="limsQr"><SampleIdentifierQr value={identifier}/><figcaption>Scan {sample?'sample':'receipt'} ID</figcaption></figure></div>
+    {r.quality_disposition&&<div className="limsDispositionDecision"><b>{humanize(r.quality_disposition.disposition)}</b>{r.quality_disposition.applicable_grade&&<p><strong>Applicable only for grade:</strong> {r.quality_disposition.applicable_grade}</p>}{r.quality_disposition.reason_text&&<p><strong>Disposition remarks:</strong> {r.quality_disposition.reason_text}</p>}</div>}
     <dl className="limsEssentialFields">{field('Supplier',r.supplier?.name)}{field('Supplier batch',r.supplier_batch_no)}{field('Internal batch',r.internal_batch_no)}{field('Quantity',`${r.quantity??'—'} ${r.uom||''}`)}{field('Receipt',r.receipt_no)}{field('Received',date(r.receipt_datetime))}{field('Specification',r.specification?.version)}{field('Sequence',`${r.resample_sequence??0} · ${r.resample_sequence>0?'Resampling':'Initial'}`)}</dl>
     <div className="limsTraceability"><BatchIcon name="tag"/><div><span>Material identity</span><code>{r.material_identity||'—'}</code></div></div>
     <details className="limsAdditional"><summary>Logistics &amp; traceability <span>View details</span></summary><dl className="limsEssentialFields">{field('GRN',r.grn_no)}{field('Purchase order',r.po_no)}{field('Vehicle',r.vehicle_no)}{field('Supplier code',r.supplier?.code)}{field('Specification validity',`${date(r.specification?.effective_from,true)} – ${date(r.specification?.effective_to,true)}`)}{r.resample_sequence>0&&field('Source receipt',r.resample_source_receipt||'Historical match')}{field('Location',location)}{sample?.is_final&&field('Final designation',`${sample.finalized_by||'—'} · ${date(sample.finalized_at+'Z')}`)}</dl></details>
   </section>;
+}
+
+function BatchRecordPreviewContent({r}:{r:any}) {
+ const quality=r.quality_summary||{};
+ return <><section className="batchPreviewHero"><div><span className="eyebrow">{r.receipt_no}</span><h2>{r.material?.code} · {r.material?.name}</h2><p>{r.supplier?.name} · Supplier batch {r.supplier_batch_no}</p></div><div><Badge>{r.status}</Badge> <Badge>{r.release_state}</Badge></div></section><div className="batchPreviewColumns"><BatchInformation r={r}/><section className="panel"><h2>Locked Applicable Quality Specification <small>{r.specification?.version}</small></h2><div className="tablewrap"><FilterableTable><thead><tr><th>Attribute</th><th>Unit</th><th>Minimum</th><th>Aim / target</th><th>Maximum</th></tr></thead><tbody>{r.specification?.attributes?.map((a:any)=><tr key={a.id}><td>{a.code} · {a.name}</td><td>{a.uom||'—'}</td><td>{a.lsl??'—'}</td><td>{a.aim_value??a.target_value??'—'}</td><td>{a.usl??'—'}</td></tr>)}</tbody></FilterableTable></div><h3>Approved result summary</h3><div className="batchPreviewMetrics">{[['total','Results'],['pass','Pass'],['fail','Fail'],['pending','Pending evaluation']].map(([key,label])=><div key={key}><span>{label}</span><b>{quality[key]??0}</b></div>)}</div></section></div><section className="panel"><h3>Samples on this receipt</h3><div className="tablewrap"><FilterableTable><thead><tr><th>Sample identification</th><th>Type</th><th>Status</th><th>Final designation</th></tr></thead><tbody>{r.samples?.map((sample:any)=><tr key={sample.id}><td>{sample.sample_no}</td><td>{sample.sample_type}</td><td>{sample.sample_status}</td><td>{sample.is_final?`Final · ${sample.finalized_by||'User not recorded'}`:'Not final'}</td></tr>)}</tbody></FilterableTable>{!r.samples?.length&&<p className="muted">No sample created for this receipt.</p>}</div></section><section className="panel"><WorkflowStageAudit rows={r.workflow_log} groups={r.sample_audit_log} currentReceipt={r.id}/></section></>;
 }
 
 type WorkflowChange = { field: string; before: string | null; after: string | null };
@@ -4294,6 +4312,7 @@ function SampleAuditLog({groups,currentReceipt,stageName}:{groups?:any[];current
 }
 
 function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any) {
+  const [deviationClassificationOpen,setDeviationClassificationOpen]=useState(false);
   const [elementAttribute,setElementAttribute]=useState<any>(null);
   const [workbenchOpen,setWorkbenchOpen]=useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false),
@@ -4306,6 +4325,7 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
   const hasDeviation = qualitySummary.fail > 0;
   return (
     <>
+      {deviationClassificationOpen&&<DeviationAcceptance receipt={r.receipt_no} reason={dispositionRemark.trim()} onConfirm={grade=>act(`/receipts/${r.id}/disposition`,"POST",{disposition:"ACCEPTED_WITH_DEVIATION",reason_text:dispositionRemark.trim(),applicable_grade:grade})} close={()=>setDeviationClassificationOpen(false)}/>}
       {elementAttribute&&<ElementInsight receipt={r} attribute={elementAttribute} api={API} fetcher={apiFetch} renderRecord={record=><BatchInformation r={record}/>} close={()=>setElementAttribute(null)}/>}
       <section className="hero">
         <div>
@@ -4330,7 +4350,7 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
         </h2>
         <DataGrid rows={r.specification.attributes} searchText={(a) => `${a.code} ${a.name} ${a.data_type || ""} ${a.uom || ""}`} sortOptions={[["Attribute", (a) => a.name], ["Code", (a) => a.code], ["Type", (a) => a.data_type || ""]]}>
         {(gridRows) => <div className="tablewrap">
-        <table>
+        <FilterableTable>
           <thead>
             <tr>
               <th>Attribute</th>
@@ -4353,7 +4373,7 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
               </tr>
             ))}
           </tbody>
-        </table>
+        </FilterableTable>
         </div>}
         </DataGrid>
       </section>
@@ -4459,11 +4479,7 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
                   className="deviationAction"
                   disabled={!hasDeviation || !dispositionRemark.trim()}
                   title={!hasDeviation ? "Available only when one or more results are outside specification" : !dispositionRemark.trim() ? "Enter disposition remarks" : "Accept with deviation"}
-                  onClick={() =>
-                      act(`/receipts/${r.id}/disposition`, "POST", {
-                        disposition: "ACCEPTED_WITH_DEVIATION",
-                        reason_text: dispositionRemark.trim(),
-                      })}
+                  onClick={() => setDeviationClassificationOpen(true)}
                 >
                   Accept with Deviation
                 </button>
@@ -4501,7 +4517,7 @@ function Detail({ r, act, tests, setTests, openTests, saveTests, resample }: any
             <ReportTiles><BatchInfoTile label="Receipt" value={r.receipt_no} icon="clipboard"/><BatchInfoTile label="Sampling Sequence" value={r.resample_sequence??0} icon="tag"/><BatchInfoTile label="Sample" value={sample.sample_no} icon="flask"/><BatchInfoTile label="Specification" value={r.specification.version} icon="layers"/></ReportTiles>
             <div className="comparisonLegend"><span><i className="comparisonDot pass"/>Within specification</span><span><i className="comparisonDot fail"/>Deviation</span><span><i className="comparisonDot pending"/>Result pending</span></div>
             <DataGrid rows={comparisonTests} searchText={(test) => `${test.code} ${test.name} ${test.uom || ""} ${test.lsl ?? ""} ${test.aim_value ?? test.target_value ?? ""} ${test.usl ?? ""} ${test.result ?? "Pending"} ${test.evaluation}`} sortOptions={[["Attribute", (test) => `${test.code} · ${test.name}`], ["Unit", (test) => test.uom || ""], ["Minimum", (test) => test.lsl], ["Aim / Required", (test) => test.aim_value ?? test.target_value], ["Maximum", (test) => test.usl], ["Actual", (test) => test.result ?? "Pending"], ["Evaluation", (test) => test.evaluation]]} exportName="quality-specification-vs-actual">
-            {(gridRows) => <div className="tablewrap"><table className="comparisonTable"><thead><tr><th>Attribute</th><th>Unit</th><th>Minimum</th><th>Aim / Required</th><th>Maximum</th><th>Actual</th><th>Evaluation</th></tr></thead><tbody>{gridRows.map((test: any) => <tr className={test.evaluation === "FAIL" ? "comparisonFail" : test.evaluation === "PASS" ? "comparisonPass" : "comparisonPending"} key={test.specification_attribute_id}><td><b>{test.code}</b><br/><small>{test.name}</small></td><td>{test.uom || "—"}</td><td>{test.lsl ?? "—"}</td><td>{test.aim_value ?? test.target_value ?? "—"}</td><td>{test.usl ?? "—"}</td><td className="actualValue">{test.result ?? "Pending"}</td><td><Badge>{test.evaluation}</Badge></td></tr>)}</tbody></table>{!gridRows.length && <div className="empty">No quality attributes are available for comparison.</div>}</div>}
+            {(gridRows) => <div className="tablewrap"><FilterableTable className="comparisonTable"><thead><tr><th>Attribute</th><th>Unit</th><th>Minimum</th><th>Aim / Required</th><th>Maximum</th><th>Actual</th><th>Evaluation</th></tr></thead><tbody>{gridRows.map((test: any) => <tr className={test.evaluation === "FAIL" ? "comparisonFail" : test.evaluation === "PASS" ? "comparisonPass" : "comparisonPending"} key={test.specification_attribute_id}><td><b>{test.code}</b><br/><small>{test.name}</small></td><td>{test.uom || "—"}</td><td>{test.lsl ?? "—"}</td><td>{test.aim_value ?? test.target_value ?? "—"}</td><td>{test.usl ?? "—"}</td><td className="actualValue">{test.result ?? "Pending"}</td><td><Badge>{test.evaluation}</Badge></td></tr>)}</tbody></FilterableTable>{!gridRows.length && <div className="empty">No quality attributes are available for comparison.</div>}</div>}
             </DataGrid>
             <div className="actions"><button type="button" onClick={() => setComparisonOpen(false)}>Close</button></div>
           </div>

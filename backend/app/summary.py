@@ -1,0 +1,174 @@
+"""Shared supplier/material summary over original-MR cohorts and latest workflow state."""
+from datetime import date,datetime,time,timedelta
+from typing import Literal
+from fastapi import APIRouter,Depends,HTTPException,Query
+from sqlalchemy import func,case,and_,or_
+from sqlalchemy.orm import Session,aliased
+from .database import get_db
+from .models import Receipt,Supplier,Material,Sample
+from .summary_export import ExportRequest,export_workbook
+
+router=APIRouter(prefix='/api/v1/dashboard',tags=['Summary'])
+FIELDS=('total','accepted','deviation','conditional','rejected','pending','resampled','released','samples','final_marked','accepted_first_pass','accepted_multipass','deviation_first_pass','conditional_first_pass','rejected_first_pass')
+OUTCOMES={'ACCEPTED':'accepted','ACCEPTED_WITH_DEVIATION':'deviation','CONDITIONALLY_ACCEPTED':'conditional','REJECTED':'rejected'}
+
+
+def summarize(rows):
+    totals={k:0 for k in FIELDS};suppliers={};materials={}
+    for row in rows:
+        supplier=suppliers.setdefault(row.supplier_id,{'id':row.supplier_id,'code':row.supplier_code,'name':row.supplier_name,**{k:0 for k in FIELDS}})
+        material=materials.setdefault(row.material_id,{'id':row.material_id,'code':row.material_code,'name':row.material_name,**{k:0 for k in FIELDS}})
+        for target in (totals,supplier,material):
+            target['total']+=row.count
+            target[OUTCOMES.get(row.inspection_status,'pending')]+=row.count
+            target['resampled']+=row.resampled
+            target['released']+=row.released
+            target['samples']+=row.samples
+            target['final_marked']+=row.final_marked
+            target['accepted_first_pass']+=row.accepted_first_pass
+            target['accepted_multipass']+=row.accepted_multipass
+            for key in ('deviation','conditional','rejected'):target[key+'_first_pass']+=getattr(row,key+'_first_pass')
+    sort=lambda items:sorted(items.values(),key=lambda r:(-r['total'],r['code']))
+    return {'totals':totals,'suppliers':sort(suppliers),'materials':sort(materials)}
+
+
+def cohort(db,date_from,date_to,store_ids=None):
+    if date_from>date_to:raise HTTPException(400,'From date must be on or before To date.')
+    if (date_to-date_from).days>=3650:raise HTTPException(400,'Select a period of no more than 3,650 days.')
+    initial=aliased(Receipt)
+    identity=func.coalesce(func.nullif(Receipt.material_identity,''),Receipt.id)
+    ranked=db.query(Receipt.id.label('id'),identity.label('identity'),
+        func.row_number().over(partition_by=identity,order_by=(Receipt.resample_sequence.desc(),Receipt.receipt_datetime.desc(),Receipt.id.desc())).label('rank')).subquery()
+    latest=aliased(Receipt)
+    initial_identity=func.coalesce(func.nullif(initial.material_identity,''),initial.id)
+    query=(db.query(initial).select_from(initial)
+        .join(ranked,and_(ranked.c.identity==initial_identity,ranked.c.rank==1)).join(latest,latest.id==ranked.c.id)
+        .join(Supplier,Supplier.id==initial.supplier_id).join(Material,Material.id==initial.material_id)
+        .filter(initial.resample_sequence==0,initial.receipt_datetime>=datetime.combine(date_from,time.min),
+                initial.receipt_datetime<datetime.combine(date_to+timedelta(days=1),time.min)))
+    if store_ids is not None:
+        ids=list(dict.fromkeys(value.strip() for value in store_ids.split(',') if value.strip()))
+        if len(ids)>500:raise HTTPException(400,'Select no more than 500 store locations.')
+        query=query.filter(initial.store_id.in_(ids))
+    return initial,latest,query
+
+
+@router.get('/summary')
+def summary(date_from:date,date_to:date,db:Session=Depends(get_db),basis:Literal['mr','sampling']='mr',store_ids:str|None=None):
+    initial,latest,query=cohort(db,date_from,date_to,store_ids)
+    identity=func.coalesce(func.nullif(Receipt.material_identity,''),Receipt.id)
+    sample_counts=(db.query(identity.label('identity'),func.count(Sample.id).label('samples'))
+        .join(Sample,Sample.receipt_id==Receipt.id).group_by(identity).subquery())
+    initial_identity=func.coalesce(func.nullif(initial.material_identity,''),initial.id)
+    query=query.outerjoin(sample_counts,sample_counts.c.identity==initial_identity)
+    final_samples=db.query(Sample.receipt_id.label('receipt_id')).filter(Sample.is_final==True).distinct().subquery()
+    query=query.outerjoin(final_samples,final_samples.c.receipt_id==latest.id)
+    rows=(query.with_entities(initial.supplier_id.label('supplier_id'),Supplier.supplier_code,Supplier.supplier_name,
+        initial.material_id.label('material_id'),Material.material_code,Material.material_name,
+        latest.inspection_status,func.count(initial.id).label('count'),
+        func.sum(case((and_(latest.inspection_status=='ACCEPTED',latest.resample_sequence==0),1),else_=0)).label('accepted_first_pass'),
+        func.sum(case((and_(latest.inspection_status=='ACCEPTED_WITH_DEVIATION',latest.resample_sequence==0),1),else_=0)).label('deviation_first_pass'),
+        func.sum(case((and_(latest.inspection_status=='CONDITIONALLY_ACCEPTED',latest.resample_sequence==0),1),else_=0)).label('conditional_first_pass'),
+        func.sum(case((and_(latest.inspection_status=='REJECTED',latest.resample_sequence==0),1),else_=0)).label('rejected_first_pass'),
+        func.sum(case((and_(latest.inspection_status=='ACCEPTED',latest.resample_sequence>0),1),else_=0)).label('accepted_multipass'),
+        func.sum(func.coalesce(sample_counts.c.samples,0)).label('samples'),
+        func.sum(case((latest.resample_sequence>0,1),else_=0)).label('resampled'),
+        func.sum(case((latest.release_state=='RELEASED',1),else_=0)).label('released'),
+        func.sum(case((and_(latest.release_state=='RELEASED',final_samples.c.receipt_id.isnot(None)),1),else_=0)).label('final_marked'))
+        .group_by(initial.supplier_id,Supplier.supplier_code,Supplier.supplier_name,initial.material_id,
+                  Material.material_code,Material.material_name,latest.inspection_status).all())
+    result=summarize(rows)
+    if basis=='sampling':
+        # Aggregate samples separately so one-to-many joins never inflate MR context.
+        original,current,sample_query=cohort(db,date_from,date_to,store_ids)
+        member=aliased(Receipt)
+        original_identity=func.coalesce(func.nullif(original.material_identity,''),original.id)
+        member_identity=func.coalesce(func.nullif(member.material_identity,''),member.id)
+        sample_query=sample_query.join(member,member_identity==original_identity).join(Sample,Sample.receipt_id==member.id)
+        sample_rows=sample_query.with_entities(
+            original.supplier_id.label('supplier_id'),original.material_id.label('material_id'),
+            member.inspection_status.label('status'),member.release_state.label('release'),
+            member.resample_sequence.label('sequence'),Sample.is_final.label('final'),
+            func.count(Sample.id).label('count')).group_by(
+                original.supplier_id,original.material_id,member.inspection_status,member.release_state,
+                member.resample_sequence,Sample.is_final).all()
+        keys=['accepted','deviation','conditional','rejected','released','final_marked','sample_pending','resampling_samples','accepted_multipass',
+              *[key+'_first_pass' for key in OUTCOMES.values()]]
+        for target in [result['totals'],*result['suppliers'],*result['materials']]:
+            target.update({key:0 for key in keys})
+        suppliers={r['id']:r for r in result['suppliers']};materials={r['id']:r for r in result['materials']}
+        for row in sample_rows:
+            outcome=OUTCOMES.get(row.status,'sample_pending')
+            for target in (result['totals'],suppliers[row.supplier_id],materials[row.material_id]):
+                target[outcome]+=row.count
+                if outcome!='sample_pending' and row.sequence==0:target[outcome+'_first_pass']+=row.count
+                if row.sequence>0:target['resampling_samples']+=row.count
+                if outcome=='accepted' and row.sequence>0:target['accepted_multipass']+=row.count
+                if row.release=='RELEASED':
+                    target['released']+=row.count
+                    if row.final:target['final_marked']+=row.count
+    return {'date_from':date_from.isoformat(),'date_to':date_to.isoformat(),'basis':basis,**result}
+
+
+@router.get('/summary/supplier-details')
+def supplier_details(supplier_id:str,date_from:date,date_to:date,bucket:str,search:str=Query('',max_length=200),
+                     offset:int=Query(0,ge=0),limit:int=Query(25,ge=1,le=100),db:Session=Depends(get_db),basis:Literal['mr','sampling']='mr',store_ids:str|None=None):
+    if bucket not in {'total',*OUTCOMES.values(),'pending'}:raise HTTPException(400,'Unknown summary outcome.')
+    if not db.get(Supplier,supplier_id):raise HTTPException(404,'Supplier not found.')
+    if basis=='sampling':return sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit,store_ids)
+    initial,latest,query=cohort(db,date_from,date_to,store_ids)
+    query=query.filter(initial.supplier_id==supplier_id)
+    if bucket=='pending':query=query.filter(or_(latest.inspection_status.is_(None),~latest.inspection_status.in_(OUTCOMES)))
+    elif bucket!='total':query=query.filter(latest.inspection_status==next(status for status,key in OUTCOMES.items() if key==bucket))
+    bucket_total=query.count()
+    term=search.strip()
+    if term:
+        query=query.filter(or_(*[column.icontains(term,autoescape=True) for column in
+            (initial.receipt_no,latest.receipt_no,Material.material_code,Material.material_name,
+             initial.supplier_batch_no,initial.internal_batch_no,initial.material_identity,latest.inspection_status)]))
+    total=query.count()
+    page=query.with_entities(initial,latest,Material).order_by(initial.receipt_datetime.desc(),initial.id.desc()).offset(offset).limit(limit).all()
+    ids=[current.id for _,current,_ in page];samplemap={}
+    for sample in db.query(Sample).filter(Sample.receipt_id.in_(ids)).order_by(Sample.sample_datetime,Sample.id).all():
+        samplemap.setdefault(sample.receipt_id,[]).append({'sample_no':sample.sample_no,'type':sample.sample_type,'status':sample.sample_status,'is_final':sample.is_final})
+    rows=[{'original_mr':original.receipt_no,'received_at':original.receipt_datetime.isoformat()+'Z',
+           'original_receipt_id':original.id,'latest_mr':current.receipt_no,'latest_receipt_id':current.id,
+           'supplier_batch':original.supplier_batch_no,'internal_batch':original.internal_batch_no,
+           'material_code':material.material_code,'material_name':material.material_name,
+           'material_identity':original.material_identity,'sequence':current.resample_sequence,
+           'status':current.inspection_status,'release_state':current.release_state,'samples':samplemap.get(current.id,[])}
+          for original,current,material in page]
+    return {'bucket':bucket,'bucket_total':bucket_total,'total':total,'offset':offset,'limit':limit,'rows':rows}
+
+
+def sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit,store_ids):
+    original,latest,query=cohort(db,date_from,date_to,store_ids)
+    member=aliased(Receipt)
+    original_identity=func.coalesce(func.nullif(original.material_identity,''),original.id)
+    member_identity=func.coalesce(func.nullif(member.material_identity,''),member.id)
+    query=query.join(member,member_identity==original_identity).join(Sample,Sample.receipt_id==member.id).filter(original.supplier_id==supplier_id)
+    if bucket=='pending':query=query.filter(or_(member.inspection_status.is_(None),~member.inspection_status.in_(OUTCOMES)))
+    elif bucket!='total':query=query.filter(member.inspection_status==next(status for status,key in OUTCOMES.items() if key==bucket))
+    bucket_total=query.count()
+    term=search.strip()
+    if term:
+        query=query.filter(or_(*[column.icontains(term,autoescape=True) for column in
+            (original.receipt_no,member.receipt_no,Sample.sample_no,Material.material_code,Material.material_name,
+             member.supplier_batch_no,member.internal_batch_no,original.material_identity,member.inspection_status)]))
+    total=query.count()
+    page=query.with_entities(original,member,Material,Sample).order_by(Sample.sample_datetime.desc(),Sample.id.desc()).offset(offset).limit(limit).all()
+    rows=[{'sample_id':sample.id,'sample_no':sample.sample_no,'sampled_at':sample.sample_datetime.isoformat()+'Z' if sample.sample_datetime else None,
+           'original_mr':initial.receipt_no,'received_at':initial.receipt_datetime.isoformat()+'Z',
+           'original_receipt_id':initial.id,'latest_mr':receipt.receipt_no,'latest_receipt_id':receipt.id,
+           'supplier_batch':receipt.supplier_batch_no,'internal_batch':receipt.internal_batch_no,
+           'material_code':material.material_code,'material_name':material.material_name,
+           'material_identity':initial.material_identity,'sequence':receipt.resample_sequence,
+           'status':receipt.inspection_status,'release_state':receipt.release_state,
+           'samples':[{'sample_no':sample.sample_no,'type':sample.sample_type,'status':sample.sample_status,'is_final':sample.is_final}]}
+          for initial,receipt,material,sample in page]
+    return {'basis':'sampling','bucket':bucket,'bucket_total':bucket_total,'total':total,'offset':offset,'limit':limit,'rows':rows}
+
+
+@router.post('/summary/excel')
+def summary_excel(data:ExportRequest):
+    return export_workbook(data)

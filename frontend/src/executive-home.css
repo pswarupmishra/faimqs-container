@@ -64,3 +64,9 @@
 .waterfallDetailsTable .waterfallBatchLink{display:block;text-align:left;border:0;background:transparent;padding:0;color:#3478cf;font:inherit;border-radius:4px}.waterfallDetailsTable .waterfallBatchLink:hover{color:#0065cf;text-decoration:underline}.waterfallBatchLink:focus-visible{outline:2px solid #8eb4ec;outline-offset:4px}
 
 .executiveDispositionActions{display:flex;align-items:center;gap:10px}.executiveDispositionSwitch{display:flex;padding:3px;border-radius:10px;background:#eeeef1;gap:2px}.executiveDispositionSwitch button{border:0;background:transparent;border-radius:8px;padding:5px 10px;font-size:10px;font-weight:500;color:#7b8290}.executiveDispositionSwitch button[aria-pressed=true]{background:#fff;color:#3478cf;box-shadow:0 1px 4px #00000012}@media(max-width:650px){.executiveFinalTitle{flex-wrap:wrap;gap:12px}}
+
+.executiveLocationTrigger>svg{flex-shrink:0;color:#8090a6}.executiveLocationTrigger>.executiveLocationName{flex:1;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.executiveLocationPickerLabel{white-space:nowrap}
+
+.executiveLocationPopover{display:flex;flex-direction:column}.executiveLocationPopover>header,.executiveLocationPopover>footer,.executiveTreeAll{flex-shrink:0}.executiveTreeBranches{min-height:0;overflow:auto;flex:1}
+
+.executiveCompactHeadline{grid-template-columns:repeat(5,minmax(0,1fr))}.executiveCompactCompleted>b{color:var(--success-color,#4d8069)}@media(max-width:1100px){.executiveCompactHeadline{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){.executiveCompactHeadline{grid-template-columns:repeat(2,minmax(0,1fr))}}

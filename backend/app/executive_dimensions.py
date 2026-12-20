@@ -20,7 +20,7 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
     for d in sorted(dispositions,key=lambda d:(d.decided_at,d.id)):decisions[d.receipt_id]=d
     for chain in chains.values():
         chain.sort(key=lambda r:(r.resample_sequence,r.receipt_datetime,r.id));initial=chain[0];latest=chain[-1]
-        if initial.resample_sequence!=0 or not start<=initial.receipt_datetime<end or not all((initial.plant_id,initial.sms_id,initial.store_id)):continue
+        if initial.resample_sequence!=0 or (start is not None and not start<=initial.receipt_datetime<end) or not all((initial.plant_id,initial.sms_id,initial.store_id)):continue
         loc=locations.setdefault(initial.store_id,{'workflow':defaultdict(int),'release':defaultdict(int),'quality':defaultdict(int),'samples':defaultdict(int),'tests':defaultdict(int),'_materials':set(),'_suppliers':set(),'_specs':set(),'_attrs':set(),'_tat':[],'location_mismatches':0,'lifecycle':{'total':0,'no_initial':0,'finalized':0,'ready_to_mark':0,'incomplete':defaultdict(int)},'final_dispositions':{'pending_marking':0,'flagged':0,'eligible':0,'pending':0,'superseded':0,'counts':{'ACCEPTED':0,'ACCEPTED_WITH_DEVIATION':0,'CONDITIONALLY_ACCEPTED':0,'REJECTED':0}}})
         if any((r.plant_id,r.sms_id,r.store_id)!=(initial.plant_id,initial.sms_id,initial.store_id) for r in chain):
             loc['location_mismatches']+=1;continue

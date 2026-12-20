@@ -1,3 +1,4 @@
+import {DateUser} from './DateBasis';
 import LocationTreeFilter,{type Location} from './LocationTreeFilter';
 import useLocationSelection from './useLocationSelection';
 import DataModelGraph from './DataModelGraph';
@@ -26,6 +27,7 @@ import ReadingControls from "./ReadingControls";
 import SidebarIcon from "./SidebarIcon";
 import PageBreadcrumb,{BreadcrumbItem} from "./PageBreadcrumb";
 import SelfServiceReporting, {openSuperset} from "./SelfServiceReporting";
+import ILog from "./ILog";
 import TatReport from "./TatReport";
 import {useReportScope} from "./ReportScope";
 import DatabaseConfiguration from "./DatabaseConfiguration";
@@ -385,7 +387,7 @@ const r = await apiFetch(API + url, {
               : tab === "analysis"
                 ? "Batch & Quality Analysis"
               : tab === "report"
-                ? (reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
+                ? (reportSection==="ilog"?"iLog":reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
                 : tab === "users"
                   ? "User Management"
                 : tab === "docs"
@@ -400,7 +402,7 @@ const r = await apiFetch(API + url, {
     breadcrumbs.push({label:tab==='detail'?'Batch Quality Record':'New Receipt',icon:'receipts'});
   }else if(tab==='report'){
     breadcrumbs.push({label:'Report',icon:'report',go:()=>{setReportSection('sample');navigateBreadcrumb('report');}});
-    const section=reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
+    const section=reportSection==='ilog'?{label:'iLog',icon:'report'}:reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
     breadcrumbs.push(section);
   }else if(tab==='sqi'||tab==='attention'){
     const section=tab==='sqi'?sqiSection:attentionSection;
@@ -447,7 +449,7 @@ const r = await apiFetch(API + url, {
           </nav>}{k === "attention" && tab === "attention" && <nav className="sqiSidebarSubmenu" aria-label="Attention Engine submenu">
             <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}><SidebarIcon name="docs"/><span>Documents</span></button>
             <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}><SidebarIcon name="workbook"/><span>Workbook</span></button>
-          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["tat","TAT Report"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"?"tat":key==="supplier"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
+          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["ilog","iLog"],["tat","TAT Report"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"?"tat":key==="supplier"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
         ))}
         <div className="asideFoot">
           FERRO ALLOY STORE
@@ -455,7 +457,7 @@ const r = await apiFetch(API + url, {
           <span>Integrated Steel Plant</span>
         </div>
       </aside>
-      <main>
+      <DateUser.Provider value={authUser.id||authUser.username}><main>
         <header>
           <div className="pageHeaderIdentity">
             <h1>{title}</h1>
@@ -713,7 +715,7 @@ const r = await apiFetch(API + url, {
         )}
         {tab === "docs" && <DocumentationPage />}
         {tab === "users" && <UserManagement notify={setMsg} />}
-      </main>
+      </main></DateUser.Provider>
     </div>
   );
 }
@@ -1673,7 +1675,7 @@ function SupplierPerformanceReport({ materials, suppliers, scopeQuery }: any) {
   const openAttributeTrend=async(row:any)=>{setTrendAttribute(row);setTrendSeries(null);setTrendTab("CHART");setTrendLoading(true);const params=new URLSearchParams(scopeQuery);params.set("attribute_id",row.attribute_id);if(filters.supplier)params.set("supplier_id",filters.supplier);if(filters.material)params.set("material_id",filters.material);if(filters.from)params.set("date_from",filters.from);if(filters.to)params.set("date_to",filters.to);try{const response=await apiFetch(API+`/reports/supplier-performance/attribute-trend?${params}`);const body=await response.json();if(!response.ok)throw new Error(body.detail||"Unable to load attribute trend");setTrendSeries(body);}catch(reason){setError(reason instanceof Error?reason.message:"Unable to load attribute trend");setTrendAttribute(null);}finally{setTrendLoading(false)}};
   return <>
     <section className="panel supplierPerformanceHero"><div className="panelTitle"><div><span className="eyebrow">EXECUTIVE QUALITY INSIGHT</span><ReportHeading icon="chart">Supplier Performance</ReportHeading><p className="muted">Receipt quality outcomes by supplier, material and contributing exception attribute.</p></div><div className="metricSwitch" role="group" aria-label="Metric display"><button aria-pressed={display==="ABSOLUTE"} className={display==="ABSOLUTE"?"active":""} onClick={()=>setDisplay("ABSOLUTE")}>Absolute</button><button aria-pressed={display==="PERCENT"} className={display==="PERCENT"?"active":""} onClick={()=>setDisplay("PERCENT")}>Percentage</button></div></div>
-      <div className="performanceFilters"><label>Supplier<select value={filters.supplier} onChange={event=>setFilters({...filters,supplier:event.target.value})}><option value="">All suppliers</option>{suppliers.map((row:any)=><option key={row.id} value={row.id}>{row.supplier_code} · {row.supplier_name}</option>)}</select></label><label>Material<select value={filters.material} onChange={event=>setFilters({...filters,material:event.target.value})}><option value="">All materials</option>{materials.map((row:any)=><option key={row.id} value={row.id}>{row.material_code} · {row.material_name}</option>)}</select></label><label>Receipt From<input type="date" value={filters.from} onChange={event=>setFilters({...filters,from:event.target.value})}/></label><label>Receipt To<input type="date" min={filters.from} value={filters.to} onChange={event=>setFilters({...filters,to:event.target.value})}/></label><button onClick={()=>setFilters({supplier:"",material:"",from:"",to:""})}>Clear</button></div>
+      <div className="performanceFilters"><label>Supplier<select value={filters.supplier} onChange={event=>setFilters({...filters,supplier:event.target.value})}><option value="">All suppliers</option>{suppliers.map((row:any)=><option key={row.id} value={row.id}>{row.supplier_code} · {row.supplier_name}</option>)}</select></label><label>Material<select value={filters.material} onChange={event=>setFilters({...filters,material:event.target.value})}><option value="">All materials</option>{materials.map((row:any)=><option key={row.id} value={row.id}>{row.material_code} · {row.material_name}</option>)}</select></label><label>From<input type="date" value={filters.from} onChange={event=>setFilters({...filters,from:event.target.value})}/></label><label>To<input type="date" min={filters.from} value={filters.to} onChange={event=>setFilters({...filters,to:event.target.value})}/></label><button onClick={()=>setFilters({supplier:"",material:"",from:"",to:""})}>Clear</button></div>
     </section>
     {error&&<div className="message">{error}. Check that the backend service is running with the latest code.</div>}
     <div className="performanceKpis">{PERFORMANCE_STATES.map(([state,label])=><button key={state} className={`performanceKpi ${state.toLowerCase()} ${drillState===state?"selected":""}`} onClick={()=>state!=="OTHER"&&setDrillState(state)}><div className="design4MetricText"><span className="design4CardHeading"><BatchIcon name={performanceIcons[state] || "chart"}/><span>{label}</span></span><strong>{loading?"…":value(summary[state]||0)}</strong><small>{(summary[state]||0).toLocaleString()} of {total.toLocaleString()} receipts</small></div></button>)}</div>
@@ -1690,6 +1692,7 @@ function SupplierPerformanceReport({ materials, suppliers, scopeQuery }: any) {
 }
 
 function ReportPage({section,...props}:any){
+ if(section==='ilog')return <ILog userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='self-service')return <SelfServiceReporting api={API} fetcher={apiFetch} error={props.selfServiceError}/>;
  return <AppReportPage key={section} section={section} {...props}/>;
 }

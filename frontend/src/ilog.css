@@ -1,0 +1,102 @@
+.ilogToolbar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px 16px;
+  padding:9px 12px;
+  margin:16px 0 9px;
+  background:rgba(128,134,150,.085);
+  border:1px solid rgba(128,134,150,.14);
+  border-radius:16px;
+  font-size:calc(12px * var(--user-font-scale,1));
+  font-variant-numeric:tabular-nums;
+}
+.ilogToolbar .ilogCreate, .ilogToolbar .ilogScope {
+  display:inline-flex;
+  flex-direction:row;
+  align-items:center;
+  gap:8px;
+  font-weight:600;
+}
+.ilogToolbar button.ilogCreate {
+  background:#0066cf;
+  color:white;
+  padding:9px 14px;
+  border:0;
+  border-radius:20px;
+}
+.ilogToolbar button.ilogCreate:hover {background:#0057b8}
+.ilogScope input {width:17px;height:17px;accent-color:#0071e3}
+.ilogPageCount {margin-right:auto;opacity:.8}
+.ilogPager {
+  display:inline-flex;
+  align-items:center;
+  padding:3px;
+  border-radius:24px;
+  background:rgba(128,134,150,.12);
+  margin-left:auto;
+  font-weight:600;
+}
+.ilogPager span {min-width:72px;text-align:center}
+.ilogToolbar .ilogPager button {
+  display:grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:var(--ap-card);
+  color:var(--ap-blue);
+  box-shadow:0 1px 4px #0002;
+}
+.ilogToolbar .ilogPager button:hover:not(:disabled) {background:var(--ap-blue-tint)}
+.ilogToolbar .ilogPager button:disabled {background:transparent;box-shadow:none;color:inherit;opacity:.35}
+.ilogPager svg {fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tatTop.ilogHeading {flex-wrap:wrap;align-items:flex-end}
+.ilogFilters {display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;max-width:100%}
+.ilogFilters > label {display:grid;gap:6px;font-size:calc(11px * var(--user-font-scale,1))}
+.ilogFilters > label :is(input,select), .ilogFilters > button {min-height:38px;font-size:calc(13px * var(--user-font-scale,1))}
+.ilogFilters .executiveLocationPicker {width:220px;max-width:100%}
+
+.ilogBorderSwitch {
+  display:inline-flex;
+  margin-left:auto;
+  gap:2px;
+  padding:3px;
+  border-radius:12px;
+  background:rgba(128,134,150,.14);
+}
+.ilogBorderSwitch + .ilogPager {margin-left:0}
+.ilogToolbar .ilogBorderSwitch button {
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:32px;
+  padding:0;
+  border:0;
+  border-radius:9px;
+  color:var(--ap-secondary);
+  background:transparent;
+  box-shadow:none;
+}
+.ilogToolbar .ilogBorderSwitch button:hover {background:rgba(128,134,150,.16)}
+.ilogToolbar .ilogBorderSwitch button[aria-pressed=true] {
+  background:var(--ap-card);
+  box-shadow:0 1px 4px #0002;
+}
+.ilogToolbar .ilogBorderSwitch button:not(:first-child)[aria-pressed=true] {color:var(--ap-blue)}
+.tablewrap table.ilogBordered {border-collapse:collapse}
+.tablewrap table.ilogBordered :is(th,td) {border:1px solid rgba(130,143,163,.35) !important}
+.tablewrap table.ilogDividersOnly,
+.tablewrap table.ilogDividersOnly :is(thead,tbody,tr,th,td) {
+  border:0 !important;
+  box-shadow:none !important;
+}
+.tablewrap table:is(.ilogBordered,.ilogDividersOnly) tbody tr.ilogMrDivider > td {
+  padding:0 !important;
+  border:0 !important;
+  height:auto !important;
+}
+.ilogMrDivider > td > div {height:5px;background:#375b88}
+:root[data-app-theme=dark] .ilogMrDivider > td > div {background:#90bfff}

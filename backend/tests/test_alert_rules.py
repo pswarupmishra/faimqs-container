@@ -38,9 +38,10 @@ class AlertRulesTests(unittest.TestCase):
 class AlertBaselineTests(AlertRulesTests):
     def test_shared_baseline_persistence_and_normalization(self):
         from app.alerts import BaselineInput, save_baseline, get_baseline
-        save_baseline(BaselineInput(window_type='LAST_DAYS',window_n=90,sample_selection='FINAL',minimum_samples=25),self.request,self.db)
+        save_baseline(BaselineInput(date_basis='sample',window_type='LAST_DAYS',window_n=90,sample_selection='FINAL',minimum_samples=25),self.request,self.db)
         self.db.close();self.db=self.sessions();seed_rules(self.db)
         config=get_baseline(self.db)
+        self.assertEqual(config['date_basis'],'sample')
         self.assertEqual(('LAST_DAYS',90,'FINAL'),(config['window_type'],config['window_n'],config['sample_selection']))
         save_baseline(BaselineInput(window_type='ALL',window_n=30,sample_selection='FIRST'),self.request,self.db)
         self.assertIsNone(get_baseline(self.db)['window_n'])

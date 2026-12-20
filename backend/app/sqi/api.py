@@ -1,4 +1,5 @@
 """On-demand SQI API. Snapshot lifetime is bounded; no sample-approval hooks."""
+from ..date_scope import DateBasis, IST_OFFSET
 from collections import defaultdict, OrderedDict, Counter
 from datetime import date, datetime, timedelta
 from threading import Lock, BoundedSemaphore
@@ -8,7 +9,7 @@ import json
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, text
+from sqlalchemy import select, text, inspect
 from sqlalchemy.orm import Session
 from ..database import get_db, SessionLocal
 from ..models import Material, Supplier, QualityAttribute, AttributeGroup, Specification, SpecificationAttribute, MasterResetArchive
@@ -31,12 +32,13 @@ def manager(request):
 
 def stamp(x): return x.isoformat() if x else None
 
-def dates(start,end):
+def dates(start,end,basis="mr"):
     if end<start: raise HTTPException(400,'End date must not precede start date')
-    return datetime.combine(start,datetime.min.time()),datetime.combine(end+timedelta(days=1),datetime.min.time())
+    offset=timedelta() if basis=="mr" else IST_OFFSET
+    return datetime.combine(start,datetime.min.time())-offset,datetime.combine(end+timedelta(days=1),datetime.min.time())-offset
 
 def baseline_payload(b):
-    return dict(id=b.id,supplier_id=b.supplier_id,material_id=b.material_id,attribute_id=b.attribute_id,population=b.population,
+    return dict(id=b.id,date_basis=json.loads(b.evidence_json).get('date_basis','legacy'),supplier_id=b.supplier_id,material_id=b.material_id,attribute_id=b.attribute_id,population=b.population,
         start_at=stamp(b.start_at),end_at=stamp(b.end_at),count=b.count,mean=b.mean,sigma=b.sigma,mr_mean=b.mr_mean,lcl=b.mean-3*b.sigma,ucl=b.mean+3*b.sigma,mr_ucl=3.267*b.mr_mean,
         reason=b.reason,status=b.status,created_by=b.created_by,created_at=stamp(b.created_at),approved_by=b.approved_by,approved_at=stamp(b.approved_at),approval_note=b.approval_note,rule_counts=json.loads(b.evidence_json)['rule_counts'])
 
@@ -44,6 +46,9 @@ def seed_defaults():
     # Persist default rule definitions once; never overwrite user configuration.
     db=SessionLocal()
     try:
+        if not any(col['name']=='date_basis' for col in inspect(db.connection()).get_columns(SQCConfig.__tablename__)):
+            clause='IF NOT EXISTS ' if db.get_bind().dialect.name=='postgresql' else ''
+            db.execute(text(f"ALTER TABLE sqc_analysis_config ADD COLUMN {clause}date_basis VARCHAR NOT NULL DEFAULT 'mr'"))
         if db.get_bind().dialect.name=='postgresql':
             from sqlalchemy.dialects.postgresql import insert
             db.execute(insert(SQCRule).values([{'id':k,'description':v[2],'severity':v[1],'updated_at':datetime.utcnow()} for k,v in RULES.items()]).on_conflict_do_nothing(index_elements=['id']))
@@ -68,9 +73,10 @@ def catalog(db):
 
 @router.get('/metadata')
 def metadata(request:Request,db:Session=Depends(get_db)):
-    c=db.get(SQCConfig,'global'); return {**catalog(db),'defaults':{'days':c.days if c else 90,'population':c.population if c else 'FIRST'},'can_manage':'config' in json.loads(request.state.user.group.page_permissions_json or '[]')}
+    c=db.get(SQCConfig,'global'); return {**catalog(db),'defaults':{'date_basis':c.date_basis if c else 'mr','days':c.days if c else 90,'population':c.population if c else 'FIRST'},'can_manage':'config' in json.loads(request.state.user.group.page_permissions_json or '[]')}
 
 class Filters(BaseModel):
+    date_basis:DateBasis="mr"
     supplier_ids:list[str]=Field(min_length=1,max_length=100)
     start:date
     end:date
@@ -79,12 +85,14 @@ class Filters(BaseModel):
     version:str|None=None
 
 class BaselineInput(BaseModel):
+    date_basis:DateBasis="mr"
     supplier_id:str;material_id:str;attribute_id:str
     start:date;end:date
     population:str='FIRST'
     reason:str=Field(min_length=10,max_length=2000)
 
 class AutoBaselineInput(BaseModel):
+    date_basis:DateBasis="mr"
     supplier_ids:list[str]=Field(min_length=1,max_length=100)
     material_id:str|None=None
     attribute_id:str|None=None
@@ -101,13 +109,14 @@ class Approval(BaseModel):
 
 class RuleInput(BaseModel):
     severities:dict[str,int]
+    date_basis:DateBasis="mr"
     days:int=90
     population:str='FIRST'
 
 @router.get('/rules')
 def rules(db:Session=Depends(get_db)):
     sev=severity_map(db);c=db.get(SQCConfig,'global')
-    return {'rules':[dict(id=k,description=v[2],window=v[0],severity=sev[k]) for k,v in RULES.items()],'days':c.days if c else 90,'population':c.population if c else 'FIRST'}
+    return {'rules':[dict(id=k,description=v[2],window=v[0],severity=sev[k]) for k,v in RULES.items()],'date_basis':c.date_basis if c else 'mr','days':c.days if c else 90,'population':c.population if c else 'FIRST'}
 
 @router.put('/rules')
 def save_rules(data:RuleInput,request:Request,db:Session=Depends(get_db)):
@@ -116,7 +125,7 @@ def save_rules(data:RuleInput,request:Request,db:Session=Depends(get_db)):
         raise HTTPException(400,'Invalid severity or analysis defaults')
     for k,v in data.severities.items():
         r=db.get(SQCRule,k) or SQCRule(id=k,description=RULES[k][2]);r.severity=v;r.updated_by=actor(request);r.updated_at=datetime.utcnow();db.add(r)
-    c=db.get(SQCConfig,'global') or SQCConfig(id='global');c.days=data.days;c.population=data.population;c.updated_by=actor(request);db.add(c);db.commit()
+    c=db.get(SQCConfig,'global') or SQCConfig(id='global');c.date_basis=data.date_basis;c.days=data.days;c.population=data.population;c.updated_by=actor(request);db.add(c);db.commit()
     return {'message':'Saved. Run a new analysis to use the revised configuration.'}
 
 @router.get('/baselines')
@@ -125,23 +134,23 @@ def baselines(db:Session=Depends(get_db)):
 
 @router.post('/baselines')
 def create_baseline(data:BaselineInput,request:Request,db:Session=Depends(get_db)):
-    manager(request);start,end=dates(data.start,data.end)
+    manager(request);start,end=dates(data.start,data.end,data.date_basis)
     if data.population not in POPULATIONS: raise HTTPException(400,'Invalid population')
     if data.end>=date.today(): raise HTTPException(400,'Baseline must use a completed historical date range')
     try:
-        rows=extract(db,[data.supplier_id],start,end,data.population,material=data.material_id,attribute=data.attribute_id,context=False)
+        rows=extract(db,[data.supplier_id],start,end,data.population,material=data.material_id,attribute=data.attribute_id,context=False,date_basis=data.date_basis)
         if len(rows)>50000: raise ValueError('Baseline review is limited to 50,000 observations; narrow the fitting period')
         if len({r.material_identity for r in rows})!=len(rows): raise ValueError('Multiple results per receipt: I-MR independence is not established')
         stats=baseline_stats([float(r.value) for r in rows])
     except ValueError as exc: raise HTTPException(400,str(exc)) from exc
-    b=SQCBaseline(supplier_id=data.supplier_id,material_id=data.material_id,attribute_id=data.attribute_id,population=data.population,start_at=start,end_at=end,count=stats['count'],mean=stats['mean'],sigma=stats['sigma'],mr_mean=stats['mr_mean'],evidence_json=json.dumps({'rule_counts':stats['rule_counts'],'result_ids':[r.result_id for r in rows],'values':[str(r.value) for r in rows]}),reason=data.reason.strip(),created_by=actor(request))
+    b=SQCBaseline(supplier_id=data.supplier_id,material_id=data.material_id,attribute_id=data.attribute_id,population=data.population,start_at=start,end_at=end,count=stats['count'],mean=stats['mean'],sigma=stats['sigma'],mr_mean=stats['mr_mean'],evidence_json=json.dumps({'date_basis':data.date_basis,'rule_counts':stats['rule_counts'],'result_ids':[r.result_id for r in rows],'values':[str(r.value) for r in rows]}),reason=data.reason.strip(),created_by=actor(request))
     db.add(b);db.commit();db.refresh(b);return baseline_payload(b)
 
 @router.post('/baselines/automatic')
 def automatic_baselines(data:AutoBaselineInput,request:Request,db:Session=Depends(get_db)):
     """Generate candidates in bulk; never refit an already approved scope."""
     manager(request)
-    start,end=dates(data.start,data.end)
+    start,end=dates(data.start,data.end,data.date_basis)
     if data.end>=date.today(): raise HTTPException(400,'Baseline must use a completed historical date range')
     if data.population not in POPULATIONS: raise HTTPException(400,'Invalid population')
     reason=data.reason.strip()
@@ -160,7 +169,7 @@ def automatic_baselines(data:AutoBaselineInput,request:Request,db:Session=Depend
         if not supplier_ids.issubset({v['id'] for v in meta['suppliers']}) or (data.material_id and data.material_id not in materials) or (data.attribute_id and data.attribute_id not in attrs):
             raise HTTPException(400,'Select valid active suppliers, grades and chemical elements')
         try:
-            rows=extract(db,sorted(supplier_ids),start,end,data.population,material=data.material_id,attribute=data.attribute_id,context=False)
+            rows=extract(db,sorted(supplier_ids),start,end,data.population,material=data.material_id,attribute=data.attribute_id,context=False,date_basis=data.date_basis)
         except ValueError as exc: raise HTTPException(400,str(exc)) from exc
         grouped=defaultdict(list)
         for r in rows:
@@ -186,7 +195,7 @@ def automatic_baselines(data:AutoBaselineInput,request:Request,db:Session=Depend
                 stats=baseline_stats(values)
             except ValueError as exc:
                 record('SKIPPED',str(exc));continue
-            evidence={'rule_counts':stats['rule_counts'],'result_ids':[r.result_id for r in group],'values':[str(r.value) for r in group]}
+            evidence={'date_basis':data.date_basis,'rule_counts':stats['rule_counts'],'result_ids':[r.result_id for r in group],'values':[str(r.value) for r in group]}
             signals=sum(stats['rule_counts'].values())
             mr_signals=int(np.count_nonzero(np.abs(np.diff(values))>stats['mr_ucl']))
             same=next((b for b in prior if b.status=='DRAFT' and b.start_at==start and b.end_at==end and json.loads(b.evidence_json)==evidence),None)
@@ -217,7 +226,7 @@ def approve_baseline(bid:str,data:Approval,request:Request,db:Session=Depends(ge
     if not b: raise HTTPException(404,'Baseline not found')
     if b.status!='DRAFT' or not data.reviewed: raise HTTPException(409,'Only reviewed draft baselines may be approved')
     # Recheck input population; never approve stale estimates after data changes.
-    rows=extract(db,[b.supplier_id],b.start_at,b.end_at,b.population,material=b.material_id,attribute=b.attribute_id,context=False)
+    rows=extract(db,[b.supplier_id],b.start_at,b.end_at,b.population,material=b.material_id,attribute=b.attribute_id,context=False,date_basis=json.loads(b.evidence_json).get('date_basis','legacy'))
     ev=json.loads(b.evidence_json)
     if ev['result_ids']!=[r.result_id for r in rows] or ev['values']!=[str(r.value) for r in rows]: raise HTTPException(409,'Baseline observations changed; create a new draft')
     b.status='APPROVED';b.approved_by=actor(request);b.approved_at=datetime.utcnow();b.approval_note=data.note.strip();db.commit();return baseline_payload(b)
@@ -248,7 +257,7 @@ def compute_cell(rows,baseline,start,severities):
 
 @router.post('/run')
 def run(data:Filters,request:Request,db:Session=Depends(get_db)):
-    start,end=dates(data.start,data.end)
+    start,end=dates(data.start,data.end,data.date_basis)
     if data.population not in POPULATIONS or data.mode not in ('CROSS','CURRENT','HISTORICAL') or (data.mode=='HISTORICAL' and not data.version): raise HTTPException(400,'Invalid analysis filters')
     if not _slots.acquire(blocking=False): raise HTTPException(429,'Another SQI analysis is running. Retry shortly.')
     try:
@@ -263,7 +272,7 @@ def run(data:Filters,request:Request,db:Session=Depends(get_db)):
         applicable=set(db.query(Specification.material_id,SpecificationAttribute.attribute_id).join(SpecificationAttribute,SpecificationAttribute.specification_id==Specification.id).join(QualityAttribute,QualityAttribute.id==SpecificationAttribute.attribute_id).join(AttributeGroup,AttributeGroup.id==QualityAttribute.group_id).filter(Specification.status.in_(['APPROVED','APPROVED_HISTORY']),chemistry(),*spec_conditions(data.mode,data.version)).all())
         applicable={tuple(x) for x in applicable if x[0] in material_map and x[1] in attribute_map}
         if len(applicable)*len(suppliers)>20000: raise HTTPException(400,'Too many matrix cells. Select fewer suppliers.')
-        try: observations=extract(db,list(suppliers),start,end,data.population,data.mode,data.version)
+        try: observations=extract(db,list(suppliers),start,end,data.population,data.mode,data.version,date_basis=data.date_basis)
         except ValueError as exc: raise HTTPException(400,str(exc)) from exc
         grouped=defaultdict(list)
         for row in observations:

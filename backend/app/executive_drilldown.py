@@ -4,18 +4,19 @@ from datetime import date,datetime,timedelta
 from fastapi import Depends,HTTPException,Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .date_scope import DateBasis, date_scope
 from .database import get_db
 from .models import Receipt,Sample,Disposition,Material,Supplier,StoreLocation
 from .executive_dimensions import lifecycle_bucket
 from .executive_resampling import router
 
 @router.get('/lifecycle-details')
-def lifecycle_details(date_from:date,date_to:date,store_id:str,bucket:str,search:str='',offset:int=Query(0,ge=0),limit:int=Query(25,ge=1,le=100),db:Session=Depends(get_db)):
+def lifecycle_details(date_from:date,date_to:date,store_id:str,bucket:str,search:str='',offset:int=Query(0,ge=0),limit:int=Query(25,ge=1,le=100),db:Session=Depends(get_db),date_basis:DateBasis="mr"):
     if date_from>date_to or (date_to-date_from).days>=3650:raise HTTPException(400,'Select 1–3650 calendar days in order')
     if bucket not in {'total','initial_created','no_initial','finalized','ready_to_mark','DRAFT','PENDING_SAMPLING','SAMPLING_IN_PROGRESS','SAMPLE_SENT_TO_LAB','LAB_IN_PROGRESS','RESULTS_AVAILABLE','UNDER_REVIEW','ON_HOLD','ACCEPTED','REJECTED','ACCEPTED_WITH_DEVIATION','CONDITIONALLY_ACCEPTED'}:raise HTTPException(400,'Unknown lifecycle category')
     if not db.get(StoreLocation,store_id):raise HTTPException(404,'Location not found')
     start=datetime.combine(date_from,datetime.min.time());end=datetime.combine(date_to+timedelta(days=1),datetime.min.time())
-    cohort=select(Receipt.material_identity).join(Material,Material.id==Receipt.material_id).where(Receipt.resample_sequence==0,Receipt.store_id==store_id,Receipt.receipt_datetime>=start,Receipt.receipt_datetime<end,Material.material_category=='FERRO_ALLOY')
+    cohort=select(Receipt.material_identity).join(Material,Material.id==Receipt.material_id).where(Receipt.resample_sequence==0,Receipt.store_id==store_id,*date_scope(date_from,date_to,date_basis,Receipt,lifecycle=True),Material.material_category=='FERRO_ALLOY')
     receipts=db.query(Receipt).filter(Receipt.material_identity.in_(cohort)).all()
     receipt_ids=select(Receipt.id).where(Receipt.material_identity.in_(cohort))
     samples=db.query(Sample).filter(Sample.receipt_id.in_(receipt_ids)).all()

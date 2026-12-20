@@ -9,7 +9,7 @@ class TatReportTests(unittest.TestCase):
         self.receipts=[];self.samples=[];self.decisions=[];self.logs=[]
     def receipt(self,id,identity,sequence,start,finish,status='ACCEPTED'):
         self.receipts.append(Row(id=id,material_identity=identity,resample_sequence=sequence,receipt_datetime=self.t+timedelta(hours=start),receipt_no=id,inspection_status=status,supplier_id='s',material_id='m',supplier_name='Supplier',material_name='Material'))
-        self.samples.append(Row(id='sample-'+id,receipt_id=id,sample_status='RESULTS_APPROVED'))
+        self.samples.append(Row(id='sample-'+id,receipt_id=id,sample_status='RESULTS_APPROVED',sample_type='INITIAL' if sequence==0 else 'RETEST',is_final=True))
         if finish is not None:self.decisions.append(Row(id=id,receipt_id=id,disposition=status,decided_at=self.t+timedelta(hours=finish)))
     def report(self,**kw):return summarize(self.receipts,self.samples,self.decisions,self.logs,**kw)
     def test_resampling_counted_once_including_wait(self):
@@ -100,4 +100,22 @@ class TatReportTests(unittest.TestCase):
 
     def test_final_sample_scope_excludes_unmarked_chains(self):
         self.receipt('a','one',0,0,4)
+        self.samples[0].is_final=False
         self.assertEqual(self.report(sample_filter='final')['summary']['count'],0)
+        self.assertEqual(self.report()['summary']['count'],0)
+        self.assertEqual(self.report()['coverage'],dict(total=1,disposed=1,full_cycle=0))
+
+    def test_coverage_before_chain_validation(self):
+        self.receipt('a','one',0,0,4,'REJECTED')
+        self.receipt('b','one',1,6,None,'DRAFT')
+        self.receipt('c','two',0,0,4,'CONDITIONALLY_ACCEPTED')
+        self.receipt('d','three',0,0,4,'ACCEPTED_WITH_DEVIATION')
+        self.samples.append(Row(**{**vars(self.samples[-1]),'id':'extra','is_final':False}))
+        self.assertEqual(self.report()['coverage'],dict(total=5,disposed=4,full_cycle=2))
+        self.assertEqual(self.report(sample_filter='latest')['coverage'],dict(total=4,disposed=3,full_cycle=2))
+        self.assertEqual(self.report(resampling='with')['summary']['count'],0)
+
+    def test_newer_hold_supersedes_acceptance(self):
+        self.receipt('a','one',0,0,4)
+        self.decisions.append(Row(id='hold',receipt_id='a',disposition='ON_HOLD',decided_at=self.t+timedelta(hours=5)))
+        self.assertEqual(self.report()['coverage'],dict(total=1,disposed=0,full_cycle=0))

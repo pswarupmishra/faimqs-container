@@ -1,8 +1,8 @@
 import React,{useState} from 'react';
-export default function SummaryExcelExport({api,fetcher,rows,perspective,basis,graphType,from,to,locationScope,search,disabled}:{api:string;fetcher:typeof fetch;rows:any[];perspective:string;basis:string;graphType:string;from:string;to:string;locationScope:string;search:string;disabled:boolean}){
+export default function SummaryExcelExport({dateBasis,api,fetcher,rows,perspective,basis,graphType,from,to,locationScope,search,disabled}:{dateBasis:string;api:string;fetcher:typeof fetch;rows:any[];perspective:string;basis:string;graphType:string;from:string;to:string;locationScope:string;search:string;disabled:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const download=async()=>{if(busy||disabled)return;setBusy(true);setError('');try{
-  const response=await fetcher(`${api}/dashboard/summary/excel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({perspective,basis,graph_type:graphType,date_from:from,date_to:to,location_scope:locationScope,search,rows})});
+  const response=await fetcher(`${api}/dashboard/summary/excel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({perspective,basis,graph_type:graphType,date_basis:dateBasis,date_from:from,date_to:to,location_scope:locationScope,search,rows})});
   if(!response.ok){const body=await response.json().catch(()=>null);throw Error(typeof body?.detail==='string'?body.detail:'Unable to export the summary workbook.');}
   const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download=`FAIQMS-${perspective}-${basis}-${from}-${to}.xlsx`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }catch(error){setError(error instanceof Error?error.message:'Excel download failed.');}finally{setBusy(false);}};

@@ -1,3 +1,4 @@
+import DateBasis,{dateLabels,useDateBasis} from './DateBasis';
 import React, {useEffect, useState} from 'react';
 import './executive-home.css';
 import ExecutiveMrCard from './ExecutiveResampling';
@@ -10,6 +11,7 @@ const EXECUTIVE_KPI_VERSION=3;
 type Location = {id:string; plant_id:string; plant_name:string; sms_id:string; sms_name:string; store_name:string};
 
 export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,userId}:{userId:string;api:string;fetcher:typeof fetch;openBaseline:()=>void;openWorkflow?:(id:string)=>Promise<void>}) {
+  const [dateBasis,setDateBasis]=useDateBasis('home');
   const [locations,setLocations]=useState<Location[]>([]);
   const [busy,setBusy]=useState(true), [error,setError]=useState('');
   const [selectedLocations,setSelectedLocations]=useLocationSelection('home',userId,api);
@@ -38,7 +40,7 @@ export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,use
     const loadKpis=async()=>{
       for(let attempt=0;attempt<2;attempt++) {
         try {
-          const response=await fetcher(`${api}/dashboard/resampling?date_from=${date(start)}&date_to=${date(end)}`);
+          const response=await fetcher(`${api}/dashboard/resampling?date_from=${date(start)}&date_to=${date(end)}&date_basis=${dateBasis}`);
           if(response.ok){const body=await response.json();if(body.kpi_version===EXECUTIVE_KPI_VERSION)return body;}
           else if(response.status<500&&response.status!==404)throw new Error('Unable to load location KPIs.');
           if(attempt===1)throw new Error('Updated location KPIs are unavailable. Please retry.');
@@ -54,7 +56,7 @@ export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,use
       .finally(()=>{if(active)setKpiBusy(false)});
     setCriticalityBusy(true);setCriticalityError('');
     const loadCriticality = async () => {
-      const url=`${api}/dashboard/criticality?date_from=${date(start)}&date_to=${date(end)}`;
+      const url=`${api}/dashboard/criticality?date_from=${date(start)}&date_to=${date(end)}&date_basis=${dateBasis}`;
       for(let attempt=0;attempt<2;attempt++) {
         try {
           const response=await fetcher(url);
@@ -84,7 +86,7 @@ export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,use
     loadCriticality()
       .then(body=>{if(active)setCriticality(body.locations)}).catch(e=>{if(active)setCriticalityError(e.message)}).finally(()=>{if(active)setCriticalityBusy(false)});
     return()=>{active=false};
-  },[api,fetcher,days,kpiAttempt,CRITICALITY_EVIDENCE_VERSION,EXECUTIVE_KPI_VERSION]);
+  },[api,fetcher,days,dateBasis,kpiAttempt,CRITICALITY_EVIDENCE_VERSION,EXECUTIVE_KPI_VERSION]);
   const shown=locations.filter(x=>(selectedLocations===null||selectedLocations.includes(x.id))&&`${x.plant_name} ${x.sms_name} ${x.store_name}`.toLowerCase().includes(search.toLowerCase().trim()));
   return <div className="executiveHome">
     <section className="executiveIntro">
@@ -95,6 +97,7 @@ export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,use
       <div className="executiveTools">
         <div><h2 id="location-heading">Location workspaces</h2><p>{busy?'Loading locations…':error?'Location data unavailable':`${shown.length} of ${locations.length} location combinations`}</p></div>
         <div className="executiveFilters">
+          <DateBasis value={dateBasis} onChange={setDateBasis}/>
           <label><span>Period</span><select value={period} onChange={e=>{setPeriod(e.target.value);if(e.target.value!=='custom'){setDays(Number(e.target.value));setCustomDays(e.target.value)}}}>
             <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 365 days</option><option value="custom">Last X days…</option>
           </select></label>
@@ -112,11 +115,11 @@ export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,use
             <div className="executiveLocationIdentity"><span className="executiveStoreIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m3 9 9-5 9 5v11H3Z"/><path d="M8 20v-7h8v7M3 9h18"/></svg></span><div><p className="executivePlant">{x.plant_name} <span aria-hidden="true">/</span> {x.sms_name}</p><h3>{x.store_name}</h3></div></div>
             <span className="executiveConfigured">Location KPIs</span>
           </header>
-          <ExecutiveMrCard drilldown={{api,fetcher,openWorkflow,storeId:x.id,dateFrom:kpis[x.id]?.date_from,dateTo:kpis[x.id]?.date_to,scope:`${x.plant_name} / ${x.sms_name} / ${x.store_name}`,period:periodLabel}} openBaseline={openBaseline} criticality={criticality[x.id]} criticalityBusy={criticalityBusy} criticalityError={criticalityError} data={kpis[x.id]} busy={kpiBusy} error={kpiError} scope={`${x.plant_name} / ${x.sms_name} / ${x.store_name}`} period={`${periodLabel} · original receipt date · including today`} retry={()=>setKpiAttempt(n=>n+1)}/>
+          <ExecutiveMrCard drilldown={{dateBasis,api,fetcher,openWorkflow,storeId:x.id,dateFrom:kpis[x.id]?.date_from,dateTo:kpis[x.id]?.date_to,scope:`${x.plant_name} / ${x.sms_name} / ${x.store_name}`,period:periodLabel+" · "+dateLabels[dateBasis]}} openBaseline={openBaseline} criticality={criticality[x.id]} criticalityBusy={criticalityBusy} criticalityError={criticalityError} data={kpis[x.id]} busy={kpiBusy} error={kpiError} scope={`${x.plant_name} / ${x.sms_name} / ${x.store_name}`} period={`${periodLabel} · original receipt date · including today`} retry={()=>setKpiAttempt(n=>n+1)}/>
           <footer><span className="executivePeriodTag">{periodLabel}</span> All KPIs in this panel apply to <strong>{x.plant_name} / {x.sms_name} / {x.store_name}</strong>.</footer>
         </article>)}</div>
         :<div className="executiveEmpty"><h3>{locations.length?'No matching locations':'No active locations configured'}</h3><p>{locations.length?'Try another plant or search term.':'Add plants, SMS locations and stores in Configuration to populate this overview.'}</p>{(search||selectedLocations!==null)&&<button onClick={()=>{setSearch('');setSelectedLocations(null)}}>Clear filters</button>}</div>}
     </section>
-    <p className="executiveFootnote">Each panel represents one active Plant + SMS + Store combination. MR counts use original receipt dates, excluding resampling records. Open ⓘ for calculation details and examples.</p>
+    <p className="executiveFootnote">Each panel represents one active Plant + SMS + Store combination. MRs are selected by {dateLabels[dateBasis]} and counted once across all sampling sequences. Open ⓘ for calculation details and examples.</p>
   </div>;
 }

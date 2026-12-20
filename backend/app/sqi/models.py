@@ -14,6 +14,7 @@ class SQCRule(Base):
 class SQCConfig(Base):
     __tablename__='sqc_analysis_config'
     id=Column(String,primary_key=True,default='global')
+    date_basis=Column(String,nullable=False,default='mr',server_default='mr')
     days=Column(Integer,nullable=False,default=90)
     population=Column(String,nullable=False,default='FIRST')
     updated_by=Column(String,nullable=True)

@@ -2,3 +2,18 @@
 .tatDetails .tablewrap{max-height:460px;overflow:auto}.tatDetails thead{position:sticky;top:0;z-index:1;background:#eef3fa}.tatBarRow:focus-visible{outline:2px solid #4d7cb8;outline-offset:3px;border-radius:4px}
 
 .tatFilters .executiveLocationPicker{min-width:0;align-self:end}.tatFilters .executiveLocationTrigger{width:100%;min-height:36px}.tatFilters .executiveLocationPopover button{width:auto}.tatLocationScope{font-size:calc(10px * var(--user-font-scale,1));color:var(--ap-secondary);margin:-6px 0 16px;line-height:1.6}
+
+.tatCoverageHeader { flex-wrap: wrap; }
+.tatCoverage {
+  flex: 1 1 100%;
+  align-self: stretch;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ap-blue,#007aff) 7%, transparent);
+  color: var(--ap-text,#193452);
+  font-size: calc(13px * var(--user-font-scale,1));
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.tatCoverage strong { font-size: 1.32em; letter-spacing: -.03em; }
+.tatCoverage p { margin-top: 4px; color: inherit; }

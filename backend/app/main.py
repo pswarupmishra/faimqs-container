@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from .date_scope import DateBasis, date_scope, within
+from .ilog import read_ilog
 from contextlib import asynccontextmanager
 import re
 import json
@@ -679,15 +681,18 @@ def receipts(limit: int = Query(500, ge=1, le=5000), release_state: Optional[str
     return query.order_by(Receipt.receipt_datetime.desc()).limit(limit).all()
 
 @app.get("/api/v1/reports/material-quality-register")
-def material_quality_register(material_id:Optional[str]=None,supplier_id:Optional[str]=None,status:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,search:Optional[str]=None,limit:int=Query(1000,ge=1,le=5000),store_ids:Optional[str]=None,sample_filter:str='all',db: Session=Depends(get_db)):
+def material_quality_register(material_id:Optional[str]=None,supplier_id:Optional[str]=None,status:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,search:Optional[str]=None,limit:int=Query(1000,ge=1,le=5000),store_ids:Optional[str]=None,sample_filter:str='all',db: Session=Depends(get_db), date_basis: DateBasis="mr"):
     query=db.query(Receipt).options(joinedload(Receipt.material),joinedload(Receipt.supplier),joinedload(Receipt.specification),joinedload(Receipt.plant),joinedload(Receipt.sms),joinedload(Receipt.store),joinedload(Receipt.samples).joinedload(Sample.results).joinedload(TestResult.specification_attribute).joinedload(SpecificationAttribute.attribute))
     query=query.filter(*receipt_scope(store_ids,sample_filter))
     matching_samples=None if sample_filter=='all' else set(db.execute(selected_samples(sample_filter)).scalars())
     if material_id: query=query.filter(Receipt.material_id==material_id)
     if supplier_id: query=query.filter(Receipt.supplier_id==supplier_id)
     if status: query=query.filter(Receipt.inspection_status==status)
-    if date_from: query=query.filter(Receipt.receipt_datetime>=datetime.fromisoformat(date_from))
-    if date_to: query=query.filter(Receipt.receipt_datetime<datetime.fromisoformat(date_to)+timedelta(days=1))
+    query=query.filter(*date_scope(date_from,date_to,date_basis))
+    if date_basis=='sample' and (date_from or date_to):
+        matching_samples=set(db.execute(selected_samples(sample_filter).where(
+            *within(Sample.sample_datetime,date_from,date_to,date_basis))).scalars())
+        query=query.filter(Receipt.id.in_(db.query(Sample.receipt_id).filter(Sample.id.in_(matching_samples))))
     if search:
         term=f"%{search.strip()}%"
         query=query.filter(or_(Receipt.receipt_no.ilike(term),Receipt.supplier_batch_no.ilike(term),Receipt.internal_batch_no.ilike(term),Receipt.po_no.ilike(term),Receipt.grn_no.ilike(term)))
@@ -718,15 +723,11 @@ def material_quality_register(material_id:Optional[str]=None,supplier_id:Optiona
     return result
 
 @app.get("/api/v1/reports/supplier-performance")
-def supplier_performance_report(material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db)):
+def supplier_performance_report(material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db), date_basis: DateBasis="mr"):
     filters=receipt_scope(store_ids,sample_filter)
     if material_id: filters.append(Receipt.material_id==material_id)
     if supplier_id: filters.append(Receipt.supplier_id==supplier_id)
-    try:
-        if date_from: filters.append(Receipt.receipt_datetime>=datetime.fromisoformat(date_from))
-        if date_to: filters.append(Receipt.receipt_datetime<datetime.fromisoformat(date_to)+timedelta(days=1))
-    except ValueError:
-        raise HTTPException(400,"Receipt dates must use YYYY-MM-DD format")
+    filters.extend(date_scope(date_from,date_to,date_basis))
     status_rows=(db.query(Receipt.supplier_id,Supplier.supplier_code,Supplier.supplier_name,
         Receipt.material_id,Material.material_code,Material.material_name,Receipt.inspection_status,func.count(Receipt.id))
         .join(Supplier,Receipt.supplier_id==Supplier.id).join(Material,Receipt.material_id==Material.id)
@@ -742,6 +743,7 @@ def supplier_performance_report(material_id:Optional[str]=None,supplier_id:Optio
         supplier_row[bucket]+=count; material_row[bucket]+=count
     for row in [*suppliers_grouped.values(),*materials_grouped.values()]: row["total"]=sum(row[key] for key in categories)
     summary["total"]=sum(summary[key] for key in categories)
+    if date_basis=="sample": filters.extend(within(Sample.sample_datetime,date_from,date_to,date_basis))
     attribute_rows=(db.query(QualityAttribute.id,QualityAttribute.attribute_code,QualityAttribute.attribute_name,
         Receipt.inspection_status,func.count(func.distinct(Receipt.id)),func.count(TestResult.id))
         .join(SpecificationAttribute,SpecificationAttribute.attribute_id==QualityAttribute.id)
@@ -757,7 +759,7 @@ def supplier_performance_report(material_id:Optional[str]=None,supplier_id:Optio
         "by_material":sorted(materials_grouped.values(),key=lambda row:(-row["total"],row["code"])),"attribute_contributors":contributors}
 
 @app.get("/api/v1/reports/supplier-performance/sampling-matrix")
-def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db)):
+def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db), date_basis: DateBasis="mr"):
     """Compare receipt-level decisions for sequence 0 and the highest sequence.
 
     Dates filter the initial receipt cohort. Latest is global by sequence, not
@@ -768,14 +770,7 @@ def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional
     filters=[initial.resample_sequence==0,*receipt_scope(store_ids,'all',initial)]
     if material_id: filters.append(initial.material_id==material_id)
     if supplier_id: filters.append(initial.supplier_id==supplier_id)
-    try:
-        start=datetime.fromisoformat(date_from) if date_from else None
-        end=datetime.fromisoformat(date_to)+timedelta(days=1) if date_to else None
-        if start and end and start>=end: raise ValueError("Invalid range")
-        if start: filters.append(initial.receipt_datetime>=start)
-        if end: filters.append(initial.receipt_datetime<end)
-    except (ValueError,TypeError):
-        raise HTTPException(400,"Select a valid receipt date range (YYYY-MM-DD)")
+    filters.extend(date_scope(date_from,date_to,date_basis,initial,lifecycle=True))
     cohort=(db.query(initial.material_identity.label("identity"),initial.supplier_id.label("supplier_id"),
         initial.material_id.label("material_id"),initial.inspection_status.label("initial_status"))
         .filter(*filters).cte("sampling_cohort"))
@@ -813,19 +808,16 @@ def supplier_sampling_matrix(material_id:Optional[str]=None,supplier_id:Optional
         supplier["materials"]=[percentages(g) for g in sorted(supplier["materials"].values(),key=lambda g:g["code"])]
         percentages(supplier)
     return {"states":states,"suppliers":sorted(suppliers.values(),key=lambda g:g["code"]),
-            "date_basis":"INITIAL_RECEIPT","latest_basis":"HIGHEST_SEQUENCE_ALL_DATES"}
+            "date_basis":{"mr":"INITIAL_RECEIPT","sample":"SAMPLE_CREATION","event":"WORKFLOW_EVENT"}[date_basis],"latest_basis":"HIGHEST_SEQUENCE_ALL_DATES"}
 
 @app.get("/api/v1/reports/supplier-performance/attribute-trend")
-def supplier_performance_attribute_trend(attribute_id:str,material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,limit:int=Query(5000,ge=1,le=10000),store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db)):
+def supplier_performance_attribute_trend(attribute_id:str,material_id:Optional[str]=None,supplier_id:Optional[str]=None,date_from:Optional[str]=None,date_to:Optional[str]=None,limit:int=Query(5000,ge=1,le=10000),store_ids:Optional[str]=None,sample_filter:str='all',db:Session=Depends(get_db), date_basis: DateBasis="mr"):
     limit_value=limit if isinstance(limit,int) else 5000
     filters=[SpecificationAttribute.attribute_id==attribute_id,TestResult.numeric_result.isnot(None),*receipt_scope(store_ids,sample_filter)]
     if material_id: filters.append(Receipt.material_id==material_id)
     if supplier_id: filters.append(Receipt.supplier_id==supplier_id)
-    try:
-        if date_from: filters.append(Receipt.receipt_datetime>=datetime.fromisoformat(date_from))
-        if date_to: filters.append(Receipt.receipt_datetime<datetime.fromisoformat(date_to)+timedelta(days=1))
-    except ValueError:
-        raise HTTPException(400,"Receipt dates must use YYYY-MM-DD format")
+    filters.extend(date_scope(date_from,date_to,date_basis))
+    if date_basis=='sample': filters.extend(within(Sample.sample_datetime,date_from,date_to,date_basis))
     rows=(db.query(TestResult,Receipt).join(Sample,Sample.id==TestResult.sample_id)
         .join(Receipt,Receipt.id==Sample.receipt_id)
         .join(SpecificationAttribute,SpecificationAttribute.id==TestResult.specification_attribute_id)
@@ -1038,9 +1030,9 @@ def receipt_identity_check(data: dict, db: Session=Depends(get_db)):
     return {"material_identity":key,"existing":bool(matches),"sampled":any(r.has_sample for r in matches),"source_id":latest.id if eligible else None,"source_receipt":latest.receipt_no if eligible else None,"can_resample":eligible,"latest_id":latest.id if latest else None,"next_sequence":latest.resample_sequence+1 if latest else 0}
 
 @app.get("/api/v1/receipts/{rid}/elements/{attribute_spec_id}")
-def receipt_element_insight(rid:str,attribute_spec_id:str,scope:str='historical',days:int=Query(365,ge=1,le=3650),limit:int=Query(500,ge=1,le=1000),population:str='all',sample_selection:str='all',db:Session=Depends(get_db)):
+def receipt_element_insight(rid:str,attribute_spec_id:str,scope:str='historical',days:int=Query(365,ge=1,le=3650),limit:int=Query(500,ge=1,le=1000),population:str='all',sample_selection:str='all',db:Session=Depends(get_db),date_basis:DateBasis='mr'):
     from .element_insight import element_insight
-    return element_insight(rid,attribute_spec_id,scope,days,limit,db,population,sample_selection)
+    return element_insight(rid,attribute_spec_id,scope,days,limit,db,population,sample_selection,date_basis)
 
 @app.get("/api/v1/receipts/{rid}/resample-form")
 def resample_form(rid: str, db: Session=Depends(get_db)):
@@ -1313,6 +1305,21 @@ def disposition(rid:str,data:DispositionIn,db:Session=Depends(get_db), request: 
     log_workflow(db,r.id,11,[workflow_change("Inspection status",before_status,r.inspection_status),workflow_change("Release state",before_release,r.release_state)]+([workflow_change("Reason",None,reason)] if reason else [])+([workflow_change("Applicable only for grade",None,grade)] if grade else []),request)
     db.commit()
     return {"inspection_status":r.inspection_status,"release_state":r.release_state}
+
+@app.post("/api/v1/reports/ilog/filter")
+def filtered_ilog(filters: dict[str, list[str] | str], date_from: Optional[date] = None,
+                  date_to: Optional[date] = None, page: int = Query(1, ge=1),
+                  options_for: Optional[str] = None, search: str = "", pivot: bool = False, store_ids: Optional[str] = None,
+                  db: Session = Depends(get_db), date_basis: DateBasis="mr"):
+    return read_ilog(db, date_from, date_to, page, date_basis=date_basis, pivot=pivot, filters=filters, options_for=options_for, search=search, store_ids=store_ids)
+
+
+@app.get("/api/v1/reports/ilog")
+def ilog(date_from: Optional[date] = None, date_to: Optional[date] = None,
+         page: int = Query(1, ge=1), db: Session = Depends(get_db), pivot: bool = False,
+         store_ids: Optional[str] = None, date_basis: DateBasis="mr"):
+    return read_ilog(db, date_from, date_to, page, pivot, store_ids=store_ids, date_basis=date_basis)
+
 
 @app.get("/api/v1/reports/tat/locations")
 @app.get("/api/v1/dashboard/locations")

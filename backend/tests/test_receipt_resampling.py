@@ -148,7 +148,11 @@ class ReceiptResamplingTests(unittest.TestCase):
         self.assertEqual({x.id:ReceiptOut.model_validate(x).can_resample for x in receipts(limit=10,db=db)}, {rid:False,rrid:True})
         report=material_quality_register(limit=10,db=db)
         self.assertEqual({x['id']:x['can_resample'] for x in report},{rid:False,rrid:True})
-        old_only=material_quality_register(date_to='2026-01-01',limit=10,db=db)
+        # MR date includes the original and its later resample. Filtering the
+        # displayed receipts must still preserve global resampling eligibility.
+        family=material_quality_register(date_to='2026-01-01',limit=10,db=db)
+        self.assertEqual({x['id']:x['can_resample'] for x in family},{rid:False,rrid:True})
+        old_only=material_quality_register(search=db.get(Receipt,rid).receipt_no,date_to='2026-01-01',limit=10,db=db)
         self.assertEqual([(x['id'],x['can_resample']) for x in old_only],[(rid,False)])
         batches=batch_analysis(reference_fields='receipt_no',db=db)['batches']
         self.assertEqual({x['latest_receipt_id']:x['can_resample'] for x in batches},{rid:False,rrid:True})

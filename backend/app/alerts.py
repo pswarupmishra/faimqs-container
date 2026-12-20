@@ -6,6 +6,8 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, Field, model_validator
 from typing import Literal
+from sqlalchemy import inspect, text
+from .date_scope import DateBasis
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, JSON
 from sqlalchemy.orm import Session
 from .database import Base, get_db, SessionLocal
@@ -25,6 +27,7 @@ class AlertRule(Base):
 class AlertBaselineConfig(Base):
     __tablename__ = 'alerts_dashboard_baseline_config'
     id = Column(String, primary_key=True, default='global')
+    date_basis = Column(String, nullable=False, default="mr", server_default="mr")
     window_type = Column(String, nullable=False, default='LAST_SAMPLES')
     window_n = Column(Integer, nullable=True, default=30)
     sample_selection = Column(String, nullable=False, default='FIRST')
@@ -72,6 +75,12 @@ SEVERITIES = [
 ]
 
 def seed_rules(db):
+    connection = db.connection()
+    columns = inspect(connection).get_columns(AlertBaselineConfig.__tablename__)
+    if not any(c["name"]=="date_basis" for c in columns):
+        clause = "IF NOT EXISTS " if connection.dialect.name=="postgresql" else ""
+        connection.execute(text(f"ALTER TABLE alerts_dashboard_baseline_config ADD COLUMN {clause}date_basis VARCHAR NOT NULL DEFAULT 'mr'"))
+
     existing={r.id for r in db.query(AlertRule).all()}
     for code,(window,severity,description) in RULES.items():
         if code not in existing:
@@ -129,6 +138,7 @@ def configuration_history(db:Session=Depends(get_db),limit:int=Query(10,ge=1,le=
 
 
 class BaselineInput(BaseModel):
+    date_basis: DateBasis = "mr"
     window_type: Literal['LAST_DAYS','LAST_SAMPLES','ALL']
     window_n: int | None = Field(default=None,ge=1,le=100000,strict=True)
     sample_selection: Literal['FIRST','LAST','FINAL','ALL']
@@ -146,7 +156,7 @@ class BaselineInput(BaseModel):
 def get_baseline(db:Session=Depends(get_db)):
     row=db.get(AlertBaselineConfig,'global')
     if not row: raise HTTPException(409,'Baseline configuration is not initialized')
-    return {key:getattr(row,key) for key in ('window_type','window_n','sample_selection','minimum_samples','updated_by','updated_at')}
+    return {key:getattr(row,key) for key in ('date_basis','window_type','window_n','sample_selection','minimum_samples','updated_by','updated_at')}
 
 @router.put('/baseline')
 def save_baseline(payload:BaselineInput,request:Request,db:Session=Depends(get_db)):

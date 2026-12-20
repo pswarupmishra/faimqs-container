@@ -32,7 +32,9 @@ def summarize(rows):
     return {'totals':totals,'suppliers':sort(suppliers),'materials':sort(materials)}
 
 
-def cohort(db,date_from,date_to,store_ids=None):
+from .date_scope import DateBasis, date_scope
+
+def cohort(db,date_from,date_to,store_ids=None,date_basis="mr"):
     if date_from>date_to:raise HTTPException(400,'From date must be on or before To date.')
     if (date_to-date_from).days>=3650:raise HTTPException(400,'Select a period of no more than 3,650 days.')
     initial=aliased(Receipt)
@@ -44,8 +46,7 @@ def cohort(db,date_from,date_to,store_ids=None):
     query=(db.query(initial).select_from(initial)
         .join(ranked,and_(ranked.c.identity==initial_identity,ranked.c.rank==1)).join(latest,latest.id==ranked.c.id)
         .join(Supplier,Supplier.id==initial.supplier_id).join(Material,Material.id==initial.material_id)
-        .filter(initial.resample_sequence==0,initial.receipt_datetime>=datetime.combine(date_from,time.min),
-                initial.receipt_datetime<datetime.combine(date_to+timedelta(days=1),time.min)))
+        .filter(initial.resample_sequence==0,*date_scope(date_from,date_to,date_basis,initial,lifecycle=True)))
     if store_ids is not None:
         ids=list(dict.fromkeys(value.strip() for value in store_ids.split(',') if value.strip()))
         if len(ids)>500:raise HTTPException(400,'Select no more than 500 store locations.')
@@ -54,8 +55,8 @@ def cohort(db,date_from,date_to,store_ids=None):
 
 
 @router.get('/summary')
-def summary(date_from:date,date_to:date,db:Session=Depends(get_db),basis:Literal['mr','sampling']='mr',store_ids:str|None=None):
-    initial,latest,query=cohort(db,date_from,date_to,store_ids)
+def summary(date_from:date,date_to:date,db:Session=Depends(get_db),basis:Literal['mr','sampling']='mr',store_ids:str|None=None,date_basis:DateBasis="mr"):
+    initial,latest,query=cohort(db,date_from,date_to,store_ids,date_basis)
     identity=func.coalesce(func.nullif(Receipt.material_identity,''),Receipt.id)
     sample_counts=(db.query(identity.label('identity'),func.count(Sample.id).label('samples'))
         .join(Sample,Sample.receipt_id==Receipt.id).group_by(identity).subquery())
@@ -80,7 +81,7 @@ def summary(date_from:date,date_to:date,db:Session=Depends(get_db),basis:Literal
     result=summarize(rows)
     if basis=='sampling':
         # Aggregate samples separately so one-to-many joins never inflate MR context.
-        original,current,sample_query=cohort(db,date_from,date_to,store_ids)
+        original,current,sample_query=cohort(db,date_from,date_to,store_ids,date_basis)
         member=aliased(Receipt)
         original_identity=func.coalesce(func.nullif(original.material_identity,''),original.id)
         member_identity=func.coalesce(func.nullif(member.material_identity,''),member.id)
@@ -112,11 +113,11 @@ def summary(date_from:date,date_to:date,db:Session=Depends(get_db),basis:Literal
 
 @router.get('/summary/supplier-details')
 def supplier_details(supplier_id:str,date_from:date,date_to:date,bucket:str,search:str=Query('',max_length=200),
-                     offset:int=Query(0,ge=0),limit:int=Query(25,ge=1,le=100),db:Session=Depends(get_db),basis:Literal['mr','sampling']='mr',store_ids:str|None=None):
+                     offset:int=Query(0,ge=0),limit:int=Query(25,ge=1,le=100),db:Session=Depends(get_db),basis:Literal['mr','sampling']='mr',store_ids:str|None=None,date_basis:DateBasis="mr"):
     if bucket not in {'total',*OUTCOMES.values(),'pending'}:raise HTTPException(400,'Unknown summary outcome.')
     if not db.get(Supplier,supplier_id):raise HTTPException(404,'Supplier not found.')
-    if basis=='sampling':return sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit,store_ids)
-    initial,latest,query=cohort(db,date_from,date_to,store_ids)
+    if basis=='sampling':return sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit,store_ids,date_basis)
+    initial,latest,query=cohort(db,date_from,date_to,store_ids,date_basis)
     query=query.filter(initial.supplier_id==supplier_id)
     if bucket=='pending':query=query.filter(or_(latest.inspection_status.is_(None),~latest.inspection_status.in_(OUTCOMES)))
     elif bucket!='total':query=query.filter(latest.inspection_status==next(status for status,key in OUTCOMES.items() if key==bucket))
@@ -141,8 +142,8 @@ def supplier_details(supplier_id:str,date_from:date,date_to:date,bucket:str,sear
     return {'bucket':bucket,'bucket_total':bucket_total,'total':total,'offset':offset,'limit':limit,'rows':rows}
 
 
-def sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit,store_ids):
-    original,latest,query=cohort(db,date_from,date_to,store_ids)
+def sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit,store_ids,date_basis):
+    original,latest,query=cohort(db,date_from,date_to,store_ids,date_basis)
     member=aliased(Receipt)
     original_identity=func.coalesce(func.nullif(original.material_identity,''),original.id)
     member_identity=func.coalesce(func.nullif(member.material_identity,''),member.id)

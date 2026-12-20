@@ -37,6 +37,7 @@ class ExportRequest(BaseModel):
     perspective: Literal['suppliers', 'materials']
     basis: Literal['mr', 'sampling']
     graph_type: Literal['pareto', 'bar', 'stacked', 'donut']
+    date_basis: Literal["mr","sample","event"] = "mr"
     date_from: date
     date_to: date
     location_scope: str = Field(max_length=16000)
@@ -123,7 +124,7 @@ def export_workbook(data: ExportRequest):
                    ('FP badges', 'MR: latest receipt sequence 0. Sampling: individual samples on receipt sequence 0.'),
                    ('Percentage calculation', 'Category count / row percentage basis value. Percentages are numeric cells, displayed to one decimal place.'),
                    ('Cumulative share', 'Pareto only: running category count / row percentage basis value; categories ranked by descending count.'),
-                   ('Date and location scope', 'Original receipt date and location select the MR cohort. All later sampling sequences in that cohort are included.'),
+                   ('Date and location scope', {'mr':'MR receipt date', 'sample':'Sample creation date', 'event':'Event date'}[data.date_basis] + ' and original location select MRs. All sampling sequences are included.' ),
                    ('Data source', 'Values supplied from the displayed grid, including the active search. No fresh database query changes the snapshot.')]:
         _append(metadata, values)
     _format(grid, 'SummaryGrid')

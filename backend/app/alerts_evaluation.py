@@ -9,7 +9,7 @@ def evaluate_series(rows, config, rules):
     if not rows:
         return {'status':'NO_DATA','reason':'No eligible approved numerical results','violations':[]}
     current=rows[-1]
-    # Receipt timestamps define the configured time window. Never fit the tested observation.
+    # The selected timestamps define the configured time window. Never fit the tested observation.
     baseline=[r for r in rows[:-1] if r.date<=current.date]
     if config['window_type']=='LAST_DAYS':
         baseline=[r for r in baseline if r.date>=current.date-timedelta(days=config['window_n'])]
@@ -51,7 +51,8 @@ def run_evaluation(db, *, location_scope=None, cohort_receipt_ids=None, include_
     now=datetime.utcnow()
     suppliers=[sid for (sid,) in db.query(Supplier.id).filter(Supplier.active==True).all()]
     population={'FIRST':'FIRST','FINAL':'FINAL','LAST':'ALL','ALL':'ALL'}[config['sample_selection']]
-    observations=extract(db,suppliers,datetime(1,1,1),now,population,context=False)
+    basis=config.get('date_basis','mr') if config.get('window_type')=='LAST_DAYS' else 'legacy'
+    observations=extract(db,suppliers,datetime(1,1,1),now,population,context=False,date_basis=basis)
     if config['sample_selection']=='LAST':
         # Rank every sample before filtering approval, so an unapproved latest sample
         # cannot silently fall back to an older approved measurement.
@@ -101,12 +102,17 @@ def run_evaluation(db, *, location_scope=None, cohort_receipt_ids=None, include_
             'checks':checks}
 
 
-def location_criticality(db, start, end):
+def location_criticality(db, start, end, date_basis="mr"):
     """Same rule engine and saved policy, independently scoped per Home location."""
     from .models import Receipt, Material, Supplier
     rows=db.query(Receipt.id,Receipt.material_identity,Receipt.resample_sequence,Receipt.receipt_datetime,
                   Receipt.plant_id,Receipt.sms_id,Receipt.store_id,Receipt.material_id).all()
     cohort={r.material_identity for r in rows if r.resample_sequence==0 and start<=r.receipt_datetime<end}
+    if date_basis != 'mr':
+        from .date_scope import date_scope
+        cohort={identity for identity, in db.query(Receipt.material_identity).filter(
+            Receipt.resample_sequence==0,
+            *date_scope(start.date(),(end-timedelta(days=1)).date(),date_basis,Receipt,lifecycle=True))}
     scope={r.id:r.store_id for r in rows if r.plant_id and r.sms_id and r.store_id}
     ids={r.id for r in rows if r.material_identity in cohort}
     result=run_evaluation(db,location_scope=scope,cohort_receipt_ids=ids,include_history=False)

@@ -3,8 +3,8 @@ import React,{useEffect,useState} from 'react';
 import './alerts-configuration-history.css';
 type Change={rule:string;field:string;before:any;after:any};
 type Entry={id:string;changed_at:string;changed_by:string;scope:string;changes:Change[]};
-const fields:Record<string,string>={severity:'Severity',enabled:'Enabled',window_type:'Baseline window',window_n:'Window size',sample_selection:'Sample selection',minimum_samples:'Minimum samples'};
-const values:Record<string,string>={LAST_DAYS:'Last N days',LAST_SAMPLES:'Last N samples',ALL:'All eligible samples',FIRST:'First sample',LAST:'Latest sample',FINAL:'Final flagged samples'};
+const fields:Record<string,string>={date_basis:'Date basis',severity:'Severity',enabled:'Enabled',window_type:'Baseline window',window_n:'Window size',sample_selection:'Sample selection',minimum_samples:'Minimum samples'};
+const values:Record<string,string>={mr:'MR receipt date',sample:'Sample creation date',event:'Event date · Result entry',LAST_DAYS:'Last N days',LAST_SAMPLES:'Last N samples',ALL:'All eligible samples',FIRST:'First sample',LAST:'Latest sample',FINAL:'Final flagged samples'};
 function value(change:Change,v:any){if(change.field==='severity')return ({1:'Watch',2:'Warning',3:'Critical'} as any)[v]||String(v);if(change.field==='enabled')return v?'Enabled':'Disabled';return v===null?'Not applicable':values[v]||String(v);}
 export default function AlertsConfigurationHistory({api,fetcher,revision}:{api:string;fetcher:typeof fetch;revision:number}){
  const [entries,setEntries]=useState<Entry[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');

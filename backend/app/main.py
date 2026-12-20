@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from .date_scope import DateBasis, date_scope, within
-from .ilog import read_ilog
+from .ilog import read_ilog, mr_network, comparison_metadata
 from contextlib import asynccontextmanager
 import re
 import json
@@ -1214,6 +1214,14 @@ def required_tests(sid:str,db:Session=Depends(get_db)):
              "result":(float(existing[a.id].numeric_result) if existing[a.id].numeric_result is not None else existing[a.id].text_result) if a.id in existing else None,
              "evaluation":existing[a.id].evaluation_status if a.id in existing else "PENDING"} for a in attrs]
 
+@app.get("/api/v1/samples/{sid}/comparison")
+def sample_comparison(sid: str, db: Session = Depends(get_db)):
+    sample = db.get(Sample, sid)
+    if not sample:
+        raise HTTPException(404, "Sample not found")
+    return dict(tests=required_tests(sid, db), **comparison_metadata(db, sample))
+
+
 @app.put("/api/v1/samples/{sid}/results")
 def save_results(sid:str,items:list[ResultIn],db:Session=Depends(get_db), request: Request = None):
     s=db.get(Sample,sid)
@@ -1312,6 +1320,11 @@ def filtered_ilog(filters: dict[str, list[str] | str], date_from: Optional[date]
                   options_for: Optional[str] = None, search: str = "", pivot: bool = False, store_ids: Optional[str] = None,
                   db: Session = Depends(get_db), date_basis: DateBasis="mr"):
     return read_ilog(db, date_from, date_to, page, date_basis=date_basis, pivot=pivot, filters=filters, options_for=options_for, search=search, store_ids=store_ids)
+
+
+@app.get("/api/v1/reports/ilog/network")
+def ilog_network(mr: str, store_ids: Optional[str] = None, db: Session = Depends(get_db)):
+    return mr_network(db, mr, store_ids)
 
 
 @app.get("/api/v1/reports/ilog")

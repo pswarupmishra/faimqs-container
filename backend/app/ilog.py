@@ -3,11 +3,11 @@ import json
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import String, case, cast, func, select
+from sqlalchemy import String, case, cast, func, select, tuple_
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.orm import aliased
 
-from .models import Receipt, ReceiptWorkflowLog as Log, Sample
+from .models import Receipt, ReceiptWorkflowLog as Log, Sample, Supplier, Specification, Disposition
 from .date_scope import DateBasis, within
 from .report_scope import receipt_scope
 from .workflow_log import STAGES, utc_iso
@@ -135,3 +135,70 @@ def read_ilog(db, date_from: date | None, date_to: date | None, page: int, pivot
     else:
         result["ends_group"] = ends_group
     return result
+
+
+def mr_network(db, mr, store_ids=None):
+    """Return the complete receipt family independently of event pagination."""
+    originals = db.query(
+        Receipt.receipt_no, Receipt.receipt_datetime, Receipt.material_identity,
+        Receipt.supplier_id, Receipt.material_id, Receipt.plant_id, Receipt.plant_code,
+        Receipt.sms_id, Receipt.sms_code, Receipt.store_id, Receipt.store_code,
+        Supplier.supplier_name, Supplier.supplier_code
+    ).outerjoin(Supplier, Supplier.id == Receipt.supplier_id).filter(
+        Receipt.resample_sequence == 0, *receipt_scope(store_ids, receipt=Receipt))
+    original = originals.filter(Receipt.receipt_no == mr).first()
+    if not original:
+        raise HTTPException(404, "MR unavailable in this location.")
+
+    peers = originals.filter(Receipt.supplier_id == original.supplier_id,
+                             Receipt.material_id == original.material_id)
+    for level in ('plant', 'sms', 'store'):
+        key = level + '_id'
+        peers = peers.filter(getattr(Receipt, key) == getattr(original, key))
+        if getattr(original, key) is None:
+            code = level + '_code'
+            peers = peers.filter(getattr(Receipt, code) == getattr(original, code))
+
+    before, after = [], []
+    if original.receipt_datetime:
+        order = (Receipt.receipt_datetime, Receipt.receipt_no)
+        anchor = (original.receipt_datetime, mr)
+        before = peers.filter(tuple_(*order) < anchor).order_by(
+            *(field.desc() for field in order)).limit(3).all()[::-1]
+        after = peers.filter(tuple_(*order) > anchor).order_by(*order).limit(3).all()
+
+    families = {r.material_identity: {} for r in [*before, original, *after]}
+    rows = (db.query(Receipt.material_identity, Receipt.id, Receipt.receipt_no,
+                     Receipt.resample_sequence, Receipt.inspection_status, Sample.id.label("sample_id"), Sample.sample_no, Sample.is_final)
+            .outerjoin(Sample, Sample.receipt_id == Receipt.id)
+            .filter(Receipt.material_identity.in_(families.keys()))
+            .order_by(Receipt.resample_sequence, Receipt.id, Sample.sample_datetime, Sample.id))
+    for receipt in rows:
+        node = families[receipt.material_identity].setdefault(receipt.id, dict(
+            receipt=receipt.receipt_no, sequence=receipt.resample_sequence,
+            disposition=receipt.inspection_status, samples=[]))
+        if receipt.sample_no:
+            node['samples'].append(dict(id=receipt.sample_id, sample=receipt.sample_no, final=bool(receipt.is_final)))
+
+    def branch(row):
+        return dict(mr=row.receipt_no,
+                    receipt_date=row.receipt_datetime.date().isoformat() if row.receipt_datetime else None,
+                    receipts=list(families[row.material_identity].values()))
+
+    return dict(supplier=dict(name=original.supplier_name, code=original.supplier_code),
+                **branch(original), before=[branch(r) for r in before], after=[branch(r) for r in after])
+
+
+def comparison_metadata(db, sample):
+    version = db.query(Specification.version).join(
+        Receipt, Receipt.specification_id == Specification.id
+    ).filter(Receipt.id == sample.receipt_id).scalar()
+    event = db.query(Log).filter(
+        Log.receipt_id == sample.receipt_id, Log.sample_id == sample.id, Log.stage == 7
+    ).order_by(Log.changed_at.desc(), Log.id.desc()).first()
+    decision = db.query(Disposition.reason_text).filter(
+        Disposition.receipt_id == sample.receipt_id
+    ).order_by(Disposition.decided_at.desc(), Disposition.id.desc()).first()
+    remark = (decision.reason_text or "").strip() if decision else None
+    return dict(version=version, disposition_remark=remark or None, tested_by=(event.display_name or event.username) if event else None,
+                tested_at=utc_iso(event.changed_at) if event else None)

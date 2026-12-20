@@ -1,3 +1,4 @@
+import MRNetwork,{MRLink} from './MRNetwork';
 import DateBasis,{useDateBasis} from './DateBasis';
 import React, {useEffect, useState} from 'react';
 
@@ -41,6 +42,7 @@ function FinalSample({row}:{row:Entry}) {
 }
 
 export default function ILog({api, fetcher,userId}:{api:string; fetcher:typeof fetch; userId:string}) {
+  const [network,setNetwork]=useState<string|null>(null);
   const scope = useReportLocations('report-ilog',userId,api,fetcher);
   const storeIds = scope.selected?.join(',');
   const [dateBasis,setDateBasis] = useDateBasis('ilog');
@@ -111,6 +113,7 @@ export default function ILog({api, fetcher,userId}:{api:string; fetcher:typeof f
   }
 
   return <section className="panel">
+    {network && <MRNetwork mr={network} api={api} fetcher={fetcher} storeIds={storeIds} close={()=>setNetwork(null)}/> }
     <div className="tatTop ilogHeading">
       <div><h2>Workflow history</h2><p>{pivot ? 'Event counts by MR, receipt and sample' : 'Grouped by MR ID · Earliest events first within each MR'} · Original MR location · {dateBasis==='mr'?'Complete history of MRs received in the period':dateBasis==='sample'?'History of samples created in the period and their receipt actions':'Only events in the period'} · Both dates inclusive.</p></div>
       <div className="ilogFilters">
@@ -189,19 +192,19 @@ export default function ILog({api, fetcher,userId}:{api:string; fetcher:typeof f
             </button>
           </nav>
         </div>
-        {data.columns ? <ClassicPivot rows={data.rows} columns={data.columns}/> : <EventTable rows={data.rows} endsGroup={data.ends_group} borderMode={borderMode} controls={{api,fetcher,from,to,storeIds,dateBasis,filters,apply}}/>}
+        {data.columns ? <ClassicPivot open={setNetwork} rows={data.rows} columns={data.columns}/> : <EventTable open={setNetwork} rows={data.rows} endsGroup={data.ends_group} borderMode={borderMode} controls={{api,fetcher,from,to,storeIds,dateBasis,filters,apply}}/>}
         {!data.rows.length && <p role="status">No events match the selected dates and filters.</p>}
       </>}
   </section>;
 }
 
-function EventTable({rows,controls,borderMode='standard',endsGroup=false}:{rows:Entry[];endsGroup?:boolean;controls?:FilterControls;borderMode?:BorderMode}) {
+function EventTable({open,rows,controls,borderMode='standard',endsGroup=false }:{open:(mr:string)=>void;rows:Entry[];endsGroup?:boolean;controls?:FilterControls;borderMode?:BorderMode}) {
   return (
         <div className="tablewrap"><table className={borderMode==='grid'?'ilogBordered':borderMode==='dividers'?'ilogDividersOnly':undefined} aria-label="iLog workflow events">
           <thead><tr>{Object.keys(labels).map(key=><FilterHeader key={key} column={key} controls={controls}/>)}</tr></thead>
           <tbody>{rows.map((row,index)=><React.Fragment key={row.id}>
             <tr>
-            <td>{row.mr || '—'}</td><td>{row.receipt}</td><td>{row.sample || '—'}</td><td><FinalSample row={row}/></td><td>{row.sequence}</td>
+            <td>{row.mr ? <MRLink mr={row.mr} open={open}/> : '—'}</td><td>{row.receipt}</td><td>{row.sample || '—'}</td><td><FinalSample row={row}/></td><td>{row.sequence}</td>
             <td>{row.action}</td><td>{status(row.disposition)}</td><td>{status(row.sample_status)}</td>
             <td><time dateTime={row.changed_at}>{stamp.format(new Date(row.changed_at))}</time></td><td>{row.user || '—'}</td>
             </tr>
@@ -225,7 +228,7 @@ function groupRows(rows:Entry[], key:(row:Entry)=>string) {
   return groups;
 }
 
-function ClassicPivot({rows,columns}:{rows:Entry[]; columns:string[]}) {
+function ClassicPivot({open,rows,columns }:{open:(mr:string)=>void;rows:Entry[]; columns:string[]}) {
   const [selection,setSelection] = useState<{label:string; events:Entry[]}|null>(null);
   const families = groupRows(rows, row=>row.mr || row.receipt);
   const cells = (events:Entry[], label:string, detail=false) => {
@@ -251,7 +254,7 @@ function ClassicPivot({rows,columns}:{rows:Entry[]; columns:string[]}) {
   if (selection) return <>
     <button onClick={()=>setSelection(null)}>← Back to pivot</button>
     <h3>{selection.label}</h3>
-    <EventTable rows={selection.events}/>
+    <EventTable open={open} rows={selection.events}/>
   </>;
   return <div className="tablewrap">
     <table aria-label="iLog classic pivot" style={{fontVariantNumeric:'tabular-nums'}}>
@@ -263,7 +266,7 @@ function ClassicPivot({rows,columns}:{rows:Entry[]; columns:string[]}) {
           {[...groups].map(([key,items],index)=>{
             const row = items[0];
             return <tr key={key}>
-              {index===0 && <th scope="rowgroup" rowSpan={groups.size}>{mr}</th>}
+              {index===0 && <th scope="rowgroup" rowSpan={groups.size}><MRLink mr={mr} open={open}/></th>}
               <td>{row.receipt}</td><td>{row.sequence}</td><td>{row.sample || 'Receipt only'}</td>
               <td>{row.sample ? <FinalSample row={row}/> : '—'}</td>
               {cells(items,[row.receipt,row.sample || 'Receipt only'].join(' · '),true)}

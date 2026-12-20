@@ -3,17 +3,19 @@ import unittest
 from datetime import date, datetime
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
-from app.ilog import read_ilog
-from app.models import Receipt, ReceiptWorkflowLog, Sample
+from app.ilog import read_ilog, mr_network, comparison_metadata
+from app.models import Receipt, ReceiptWorkflowLog, Sample, Supplier, Specification, Disposition
 
 
 class ILogTest(unittest.TestCase):
     def test_resample_history_and_ist_midnight(self):
         engine = create_engine("sqlite://")
+        Supplier.__table__.create(engine)
         Receipt.__table__.create(engine)
         Sample.__table__.create(engine)
         ReceiptWorkflowLog.__table__.create(engine)
         with Session(engine) as db:
+            db.add(Supplier(id="b", supplier_name="Test Supplier", supplier_code="SUP1"))
             for seq in range(2):
                 db.add(Receipt(id=str(seq), receipt_no=f"R{seq}", material_identity="m",
                                receipt_datetime=datetime(2025,12,15+seq), resample_sequence=seq, store_id=f"store{seq}", material_id="a", supplier_id="b",
@@ -26,6 +28,15 @@ class ILogTest(unittest.TestCase):
                     sample_no="S1" if minute==31 else "S2", username="tester",
                     changed_at=datetime(2026,1,1,18,minute),
                     changes_json=json.dumps([dict(field="Sample status", after="COLLECTED")])))
+            graph = mr_network(db, "R0", "store0")
+            self.assertEqual(graph["supplier"], {"name":"Test Supplier", "code":"SUP1"})
+            self.assertEqual(graph["receipt_date"], "2025-12-15")
+            network = graph["receipts"]
+            self.assertEqual([node["receipt"] for node in network], ["R0", "R1"])
+            self.assertEqual(network[0]["samples"], [])
+            self.assertEqual({s["sample"]:s["id"] for s in network[1]["samples"]}, {"S1":"s","S2":"t"})
+            self.assertEqual(network[1]["disposition"], "ACCEPTED")
+            self.assertEqual({s["sample"]:s["final"] for s in network[1]["samples"]}, {"S1":True,"S2":False})
             day = date(2026,1,2)
             rows = read_ilog(db, day, day, 1, date_basis="event")["rows"]
             self.assertEqual([row["final_sample"] for row in rows], ["N", "Y"])
@@ -83,3 +94,48 @@ class ILogTest(unittest.TestCase):
                 self.assertFalse(read_ilog(db,None,None,1)["ends_group"])
                 self.assertTrue(read_ilog(db,None,None,2)["ends_group"])
                 self.assertFalse(read_ilog(db,None,None,3)["ends_group"])
+
+    def test_comparison_uses_receipt_version_and_sample_testing_event(self):
+        engine = create_engine("sqlite://")
+        for model in (Receipt, Sample, Specification, Disposition, ReceiptWorkflowLog):
+            model.__table__.create(engine)
+        with Session(engine) as db:
+            db.add(Specification(id="spec", material_id="m", version="V2"))
+            db.add(Receipt(id="r", receipt_no="R", material_id="m", supplier_id="s",
+                           specification_id="spec", supplier_batch_no="b", internal_batch_no="i", po_no="p", quantity=1))
+            sample = Sample(id="s", receipt_id="r", sample_no="S")
+            db.add(sample)
+            self.assertIsNone(comparison_metadata(db, sample)["tested_at"])
+            self.assertIsNone(comparison_metadata(db, sample)["disposition_remark"])
+            for day, rid, reason in [(1,"r","Earlier"),(2,"r","Carbon above limit"),(3,"other","Other receipt")]:
+                db.add(Disposition(receipt_id=rid, disposition="REJECTED", reason_text=reason,
+                                   decided_at=datetime(2026,1,day)))
+            for stage, sid, user in [(7,"s","tester"),(7,"other","other"),(10,"s","approver")]:
+                db.add(ReceiptWorkflowLog(receipt_id="r", sample_id=sid, stage=stage, username=user,
+                                         changed_at=datetime(2026,1,1,19), changes_json="[]"))
+            self.assertEqual(comparison_metadata(db, sample), dict(
+                version="V2", disposition_remark="Carbon above limit", tested_by="tester", tested_at="2026-01-01T19:00:00+00:00"))
+
+    def test_network_neighbors(self):
+        engine = create_engine("sqlite://")
+        for model in (Supplier, Receipt, Sample):
+            model.__table__.create(engine)
+        with Session(engine) as db:
+            def add(name, day, **changes):
+                fields = dict(plant_id="p", sms_id="sms", store_id="store", material_id="m", supplier_id="s")
+                fields.update(changes)
+                db.add(Receipt(id=name, material_identity=name, receipt_no=name, resample_sequence=0,
+                               receipt_datetime=datetime(2025,12,day), specification_id="c",
+                               supplier_batch_no="d", internal_batch_no="e", po_no="p", quantity=1, **fields))
+            for day in range(1,10):
+                add(str(day), day)
+            for field in ("supplier_id", "material_id", "plant_id", "sms_id", "store_id"):
+                add(field, 5, **{field:"other"})
+            graph = mr_network(db, "5")
+            self.assertEqual([r["mr"] for r in graph["before"]], ["2","3","4"])
+            self.assertEqual([r["mr"] for r in graph["after"]], ["6","7","8"])
+            self.assertEqual(graph["before"][-1]["receipt_date"], "2025-12-04")
+            self.assertEqual(graph["after"][0]["receipt_date"], "2025-12-06")
+            self.assertEqual(graph["after"][0]["receipts"][0]["receipt"], "6")
+            self.assertEqual(mr_network(db, "1")["before"], [])
+            self.assertEqual(mr_network(db, "9")["after"], [])

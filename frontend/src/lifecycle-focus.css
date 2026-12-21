@@ -1,0 +1,58 @@
+.flowActions,.flowPresentationTitle {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flowActions {margin-top:12px;font-size:.92em;min-height:34px}
+.flowActions small {font-size:1em;opacity:.75}
+.flowActions button {
+  display:inline-flex;align-items:center;gap:6px;color:inherit;background:color-mix(in srgb,currentColor 6%,transparent);
+  font:inherit;font-weight:550;border:none;border-radius:12px;padding:7px 11px;box-shadow:none
+}
+.flowActions button:hover {background:color-mix(in srgb,var(--ap-blue,#007aff) 14%,transparent)}
+.flowActions button.flowExpand {margin-left:auto}
+dialog.flowPresentation {
+  position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;
+  padding:clamp(16px,2.2vw,42px);border:0;border-radius:0!important;background:var(--ap-card,#fff);
+  overflow:auto;overscroll-behavior:contain
+}
+body:has(.flowPresentation[open]) {overflow:hidden}
+.flowPresentationTitle h2 {font-size:1.45em;margin:0}
+.flowPresentationTitle .popupBrand {margin:0}
+.flowPresentation .midSankey {border:0;padding:0}
+.flowPresentation .flowActions {position:sticky;top:0;z-index:3;background:var(--ap-card,#fff);padding-block:6px}
+.midSankey .midChart.flowPolished {
+  border:0;padding:0;margin-top:10px;background:none;
+}
+.flowPolished .midStages {color:inherit;opacity:.65;font-weight:550;padding-block:7px 11px}
+.flowPolished .midFlow .midNode>.midCard {
+  border-color:color-mix(in srgb,currentColor 9%,transparent);
+  border-radius:14px;box-shadow:0 1px 3px #112d4908,0 5px 16px #112d4907;
+  padding:9px 10px 8px 12px;min-height:5.9em
+}
+.flowPolished .midFlow .midNode .midLabel {font-weight:500;letter-spacing:-.012em}
+.flowPolished .midFlow .midValues>span {background:none;padding:0;font-size:.95em;opacity:.75;font-weight:500}
+.flowPolished .midFlow .midValues {align-items:baseline}
+.flowPolished .midFlow strong {font-size:1.54em;letter-spacing:-.035em}
+.flowPolished .midNode .midCard::before {width:3px;inset-block:18%}
+.flowPolished .midNode:has([data-muted=true]) {opacity:.32}
+.flowPolished .midNode:has([aria-pressed=true])>.midCard {
+  border-color:var(--node-color);box-shadow:0 0 0 3px color-mix(in srgb,var(--node-color) 16%,transparent)
+}
+.flowPolished .midNode:focus-within,.flowPolished .midNode:hover {opacity:1}
+@media(hover:hover) and (pointer:fine) {
+  .flowPolished .midNode:not(:hover,:focus-within,:has([aria-pressed=true])) .midChartIcon {opacity:0}
+}
+.flowContribution {
+  position:fixed;z-index:10000;pointer-events:none;width:min(278px,90vw);padding:16px;
+  box-sizing:border-box;max-height:95dvh;overflow:hidden;line-height:1.4;
+  color:var(--ap-text,#1d1d1f);background:var(--ap-card,#fff);
+  border:1px solid var(--mid-rule);border-radius:18px;box-shadow:0 12px 48px #0a214b24,0 2px 6px #172e490c;
+  font-size:calc(12px * var(--user-font-scale,1));font-variant-numeric:tabular-nums
+}
+.flowContribution strong {font-size:1.12em}
+.flowContribution p {margin:5px 0;opacity:.82}
+.flowContribution>div {border-top:1px solid var(--mid-rule);margin-top:10px;padding-top:8px}
+.flowContribution small {font-weight:600;text-transform:uppercase;letter-spacing:.08em;opacity:.68}
+.flowContribution>div>div {display:flex;justify-content:space-between;gap:10px;margin-top:4px}
+@media(prefers-reduced-motion:no-preference){
+  .flowPolished .midNode,.flowPolished .midChartIcon {transition:opacity .18s ease}
+  .flowPolished .midFlow,.flowContribution {animation:flowReveal .25s ease-out}
+  @keyframes flowReveal {from {opacity:0} to {opacity:1}}
+}

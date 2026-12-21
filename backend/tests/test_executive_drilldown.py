@@ -32,6 +32,19 @@ class WaterfallDrilldownTests(unittest.TestCase):
      for target,n in counts.items():
       expected[target]=expected.get(target,0)+n
    self.assertEqual(sum(expected[k] for k in ('marked_final','pending_final','marking_wip')),expected['initial_created'])
+   expected['marked_open']=expected['marked_final']-expected['finalized']
+   partitions=('no_initial','pending_final','marking_wip','marked_open','finalized')
+   seen=set()
+   for category in partitions:
+    rows=lifecycle_details(start,end,store,category,'',0,100,self.db)['rows']
+    ids={r['material_identity'] for r in rows}
+    self.assertTrue(seen.isdisjoint(ids))
+    seen.update(ids)
+   self.assertEqual(len(seen),expected['total'])
+   self.assertEqual(sum(lifecycle['pending_by_stage'].values()),expected['pending_final'])
+   for stage,n in lifecycle['pending_by_stage'].items():
+    expected['pending_stage:'+stage]=n
+    expected['other_stage:'+stage]=expected[stage]-n
    expected['lifecycle_pending']=lifecycle['total']-lifecycle['finalized']
    for bucket,count in expected.items():
     data=lifecycle_details(start,end,store,bucket,'',0,1,self.db)

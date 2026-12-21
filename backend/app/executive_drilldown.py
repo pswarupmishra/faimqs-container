@@ -15,9 +15,12 @@ def lifecycle_details(date_from:date,date_to:date,store_id:str,bucket:str,search
     if date_from>date_to or (date_to-date_from).days>=3650:raise HTTPException(400,'Select 1–3650 calendar days in order')
     pass_key, separator, outcome = bucket.partition(':')
     combined = separator and pass_key == 'combined'
-    if separator and (pass_key not in ('single_pass','multi_pass','combined') or outcome not in PASS_OUTCOMES):
+    stage_filter = separator and pass_key in ('pending_stage','other_stage')
+    if stage_filter and outcome not in {'ready_to_mark','DRAFT','PENDING_SAMPLING','SAMPLING_IN_PROGRESS','SAMPLE_SENT_TO_LAB','LAB_IN_PROGRESS','RESULTS_AVAILABLE','UNDER_REVIEW','ON_HOLD',*PASS_OUTCOMES}:
+        raise HTTPException(400,'Unknown workflow stage')
+    if separator and not stage_filter and (pass_key not in ('single_pass','multi_pass','combined') or outcome not in PASS_OUTCOMES):
         raise HTTPException(400,'Unknown pass outcome')
-    if not combined and pass_key not in MARKING and pass_key not in {'total','lifecycle_pending','single_pass','multi_pass','initial_created','no_initial','finalized','ready_to_mark','DRAFT','PENDING_SAMPLING','SAMPLING_IN_PROGRESS','SAMPLE_SENT_TO_LAB','LAB_IN_PROGRESS','RESULTS_AVAILABLE','UNDER_REVIEW','ON_HOLD','ACCEPTED','REJECTED','ACCEPTED_WITH_DEVIATION','CONDITIONALLY_ACCEPTED'}:raise HTTPException(400,'Unknown lifecycle category')
+    if not combined and not stage_filter and pass_key not in MARKING and pass_key not in {'total','marked_open','lifecycle_pending','single_pass','multi_pass','initial_created','no_initial','finalized','ready_to_mark','DRAFT','PENDING_SAMPLING','SAMPLING_IN_PROGRESS','SAMPLE_SENT_TO_LAB','LAB_IN_PROGRESS','RESULTS_AVAILABLE','UNDER_REVIEW','ON_HOLD','ACCEPTED','REJECTED','ACCEPTED_WITH_DEVIATION','CONDITIONALLY_ACCEPTED'}:raise HTTPException(400,'Unknown lifecycle category')
     if not db.get(StoreLocation,store_id):raise HTTPException(404,'Location not found')
     start=datetime.combine(date_from,datetime.min.time());end=datetime.combine(date_to+timedelta(days=1),datetime.min.time())
     cohort=select(Receipt.material_identity).join(Material,Material.id==Receipt.material_id).where(Receipt.resample_sequence==0,Receipt.store_id==store_id,*date_scope(date_from,date_to,date_basis,Receipt,lifecycle=True),Material.material_category=='FERRO_ALLOY')
@@ -34,8 +37,14 @@ def lifecycle_details(date_from:date,date_to:date,store_id:str,bucket:str,search
         chain.sort(key=lambda r:(r.resample_sequence,r.receipt_datetime,r.id));initial,latest=chain[0],chain[-1]
         if initial.resample_sequence!=0 or not all((initial.plant_id,initial.sms_id,initial.store_id)) or any((r.plant_id,r.sms_id,r.store_id)!=(initial.plant_id,initial.sms_id,initial.store_id) for r in chain):continue
         category=lifecycle_bucket(chain,samplemap,decisions)
-        if bucket=='lifecycle_pending':
+        if stage_filter:
+            if category != outcome:continue
+            pending = pass_result(chain,samplemap,decisions)[1] == 'pending_final'
+            if pending != (pass_key == 'pending_stage'):continue
+        elif bucket=='lifecycle_pending':
             if category=='finalized':continue
+        elif bucket=='marked_open':
+            if category in ('no_initial','finalized') or pass_result(chain,samplemap,decisions)[1]!='marked_final':continue
         elif combined:
             if category=='no_initial' or pass_result(chain,samplemap,decisions)[0]!=outcome:continue
         elif pass_key in MARKING:

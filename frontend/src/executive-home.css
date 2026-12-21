@@ -115,9 +115,42 @@
 .midHeading h4 {font-size:1.18em;font-weight:600;color:inherit;letter-spacing:-.025em}
 .midHeading span,.midValues>span {font-size:.86em;font-weight:550;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,currentColor 6%,transparent)}
 .midSankey>p,.midSankey>small {display:block;font-size:.9em;margin:5px 0 0;color:inherit;opacity:.76;overflow-wrap:anywhere}
-.midChart {min-width:0;width:100%}
+.midChart {
+  --stage-columns:9% 1fr 11% 1fr 10% 1fr 13% 1.6fr 13% 1.35fr 11% 1fr 12%;
+  --flow-surface:color-mix(in srgb,var(--ap-blue,#1475da) 3%,var(--ap-card,#fff));
+  min-width:0;width:100%;margin:16px 0 12px;padding:12px clamp(6px,1cqi,16px);
+  border:1px solid var(--mid-rule);border-radius:20px;
+  background:linear-gradient(160deg,var(--flow-surface),var(--ap-card,#fff) 55%,var(--flow-surface));
+}
+.midStages {
+  display:grid;grid-template-columns:var(--stage-columns);padding:0 4px 10px;
+  font-size:.84em;font-weight:600;letter-spacing:.015em;text-align:center;
+  color:color-mix(in srgb,currentColor 74%,transparent);border-bottom:1px solid var(--mid-rule);
+}
+.midStages span {align-self:center;overflow-wrap:anywhere}
+.midChart .midFlow {margin:10px auto 0}
+.midChart .midFlow .midNode>.midCard {
+  border-color:color-mix(in srgb,var(--node-color) 22%,var(--mid-rule));
+  background:var(--ap-card,#fff);box-shadow:0 2px 5px #17365308,0 5px 14px #17365306;
+}
+.midChart .midFlow :is(.midCombined,.midFinal,.midSource)>.midCard {
+  background:color-mix(in srgb,var(--node-color) 8%,var(--ap-card,#fff));
+}
+.midChart .midCard::before {width:3px;inset-block:16%}
+.midChart .midNode:is(:hover,:focus-within)>.midCard {
+  border-color:var(--node-color);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--node-color) 12%,transparent),0 6px 18px #12305812;
+  outline:none;
+}
+.midChart .midNode .midCard:focus-visible {outline:2px solid var(--node-color);outline-offset:2px}
+.midChart .midFlow .midNode button.midChartIcon {background:transparent}
+.midChart .midFlow .midNode button.midChartIcon:hover {background:color-mix(in srgb,var(--node-color) 14%,transparent)}
+@media(prefers-reduced-motion:no-preference){
+  .midChart .midCard {transition:border-color .16s ease,box-shadow .16s ease}
+}
+@container (max-width:900px){.midStages {display:none}.midChart .midFlow {margin:0 auto}}
 .midFlow {
-  display:grid;grid-template-columns:9% 1fr 11% 1fr 10% 1fr 13% 1.6fr 13% 1.35fr 11% 1fr 12%;
+  display:grid;grid-template-columns:var(--stage-columns);
   grid-template-rows:repeat(12,minmax(3.6em,1fr));align-items:center;
   min-width:0;width:100%;box-sizing:border-box;margin:16px auto;padding:0 4px;
   font-size:clamp(.82em,calc(1cqi * var(--user-font-scale,1)),1.05em);
@@ -340,3 +373,14 @@ dialog.sampleReconciliation {
 .reconcileBody table th:first-child {width:54%;text-align:left}
 .reconcileBody tbody th {font-weight:400}
 .reconcileBody tfoot {font-weight:600;background:color-mix(in srgb,currentColor 6%,transparent)}
+
+.executiveWaterfall .pendingCallout {color:color-mix(in srgb,#df3747 72%,currentColor)}
+.waterfallCompact .pendingCallout,.waterfallCompact .pendingRow {
+  background:#df374711;border-radius:0;border-inline:1px solid #df374740;
+}
+.waterfallCompact .pendingCallout {
+  border-top:2px solid #cf5360;padding:8px;font-size:calc(12px * var(--user-font-scale,1));
+}
+.waterfallCompact .pendingRow {margin-top:-4px}
+.waterfallCompact .pendingRow:not(:has(+ .pendingRow)) {border-bottom:1px solid #df374740}
+.waterfallCompact .pendingRow i span {background:#cf5360}

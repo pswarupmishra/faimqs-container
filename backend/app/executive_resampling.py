@@ -72,7 +72,7 @@ def resampling_report(date_from:date,date_to:date,db:Session=Depends(get_db),dat
     locations=summarize_resampling(receipts,samples,dispositions,start,end)
     dimensions=summarize_dimensions(receipts,samples,dispositions,results,start,end)
     for key,loc in locations.items():loc['dimensions']=dimensions.get(key,{})
-    return {'kpi_version':4,'date_from':date_from,'date_to':date_to,'generated_at':datetime.utcnow(),'locations':locations}
+    return {'kpi_version':5,'date_from':date_from,'date_to':date_to,'generated_at':datetime.utcnow(),'locations':locations}
 
 
 @router.get('/criticality')

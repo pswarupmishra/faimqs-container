@@ -1,3 +1,5 @@
+import {FlowCanvas,flowInteractions,useLifecycleFocus,Stage} from './LifecycleFocus';
+import {lifecycleSteps,workflowSteps} from './midDisposition';
 import MarkingBreakdown from './MarkingBreakdown';
 import React,{useState} from 'react';
 import WaterfallDetails,{DrillScope} from './WaterfallDetails';
@@ -27,7 +29,7 @@ function FlowNode({bucket,label,open,className,style,...props}:NodeProps){
     </button>
   </div>
 }
-type Lifecycle={node_details:Record<string,Record<string,number>>;marking_links:Record<string,Record<string,Record<string,number>>>;pass_outcomes:Record<string,Record<string,number>>;total:number;single_pass:number;multi_pass:number;no_initial:number;finalized:number;ready_to_mark:number;incomplete:Record<string,number>};
+type Lifecycle={node_details:Record<string,Record<string,number>>;marking_links:Record<string,Record<string,Record<string,number>>>;pass_outcomes:Record<string,Record<string,number>>;total:number;single_pass:number;multi_pass:number;no_initial:number;finalized:number;pending_by_stage?:Record<string,number>;ready_to_mark:number;incomplete:Record<string,number>};
 const views=[
   {name:'Sankey',title:'Sankey flow',path:'M2 4h3c5 0 5 5 10 5h3M2 7h3c5 0 5 9 10 9h3M2 16h3c5 0 5-12 10-12h3'},
   {name:'VDT',title:'Value driver tree',path:'M2 8h4v4H2zM6 10h4M10 4v12M10 4h4m-4 12h4M14 2h4v4h-4zM14 14h4v4h-4z'},
@@ -40,22 +42,8 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
   const [breakdown,setBreakdown]=useState('');
   const [view,setView]=useState<typeof views[number]['name']>('Sankey');
   const [group,setGroup]=useState('Sampling pass');
-  const [highlight,setHighlight]=useState('');
-  const trace=(id:string)=>({
-    onMouseEnter:()=>setHighlight(id),onMouseLeave:()=>setHighlight(''),
-    onFocus:()=>setHighlight(id),onBlur:()=>setHighlight('')
-  });
-  const [hoveredLink,setHoveredLink]=useState('');
-  const ribbon=(from:string,to:string,color:string,rest=.48)=>{
-    const id=from+'>'+to;
-    const active=hoveredLink?hoveredLink===id:highlight===from || highlight===to;
-    return {
-      onMouseEnter:()=>setHoveredLink(id),onMouseLeave:()=>setHoveredLink(''),
-      opacity:active ? 1 : (highlight||hoveredLink) ? .1 : rest,
-      stroke:color,strokeWidth:active ? 2 : from.includes(':') ? .6 : 0,
-      vectorEffect:'non-scaling-stroke'
-    };
-  };
+  const [detailed,setDetailed]=useState(true);
+  const flow=useLifecycleFocus();
   const flowId=React.useId().replace(/:/g,'');
   if(!data)return null;
   const sampling=[
@@ -138,7 +126,7 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
       const path=`M0 ${start} C46 ${start} 54 ${end} 100 ${end} v${size} C54 ${end+size} 46 ${start+size} 0 ${start+size} Z`;
       if(i)pendingY+=size;
       start+=size;
-      return [{source,target,path}];
+      return [{source,target,path,value}];
     });
   });
   const ends=targets.map(t=>t.center-t.value*scaleY/2);
@@ -164,13 +152,41 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
       return [{source,target,value,path}];
     });
   });
-  const stages:[string,string][]=[['DRAFT','Resample draft'],['PENDING_SAMPLING','Awaiting sampling'],['SAMPLING_IN_PROGRESS','Sampling in progress'],['SAMPLE_SENT_TO_LAB','Sent to lab'],['LAB_IN_PROGRESS','Lab in progress'],['RESULTS_AVAILABLE','Results available'],['UNDER_REVIEW','Quality review'],['ON_HOLD','On hold']];
-  const steps:{key:string;label:string;value:number;total?:boolean;final?:boolean}[]=[{key:'total',label:'Original MRs',value:data.total,total:true},{key:'no_initial',label:'No initial sample',value:data.no_initial},{key:'initial_created',label:'Initial sample created',value:data.total-data.no_initial,total:true},{key:'ready_to_mark',label:'Awaiting final flag',value:data.ready_to_mark},...stages.map(([key,label])=>({key,label,value:data.incomplete[key]||0})),...Object.entries(data.incomplete).filter(([key])=>!stages.some(([k])=>k===key)).map(([label,value])=>({key:label,label:label.toLowerCase().replace(/_/g,' '),value})),{key:'finalized',label:'Final marked',value:data.finalized,total:true,final:true}];
-  const width=Math.max(960,steps.length*84),height=242,top=28,base=166,bar=38,gap=(width-36)/steps.length;
+  const nodes:Stage[]=[
+    {bucket:'total',label:'Unique MIDs',value:data.total,definition:'Each material identity counts once in the selected period and location.'},
+    ...sampling,...passes,
+    ...merges.map(({part,source})=>({bucket:part.id,label:part.label+' · '+source.label,value:part.value})),
+    ...sources.map(s=>({bucket:s.id,label:'Combined · '+s.label,value:s.value})),
+    ...targets,...completion
+  ];
+  const edges=[
+    ...sampling.map(s=>({from:'total',to:s.bucket,value:s.value})),
+    ...passes.map(p=>({from:'initial_created',to:p.bucket,value:p.value})),
+    ...merges.flatMap(({part,source})=>[
+      {from:part.bucket,to:part.id,value:part.value},{from:part.id,to:source.id,value:part.value}
+    ]),
+    ...links.map(({source,target,value})=>({from:source.id,to:target.bucket,value})),
+    ...finalLinks.map(({source,target,value})=>({from:source.bucket,to:target.bucket,value}))
+  ].filter(e=>e.value>0);
+  // Follow each pass's own marking split through the combined nodes.
+  const paths=merges.flatMap(({part,source})=>finalLinks
+    .filter(link=>data.marking_links?.[part.bucket][part.id.split(':')[1]][link.source.bucket]>0)
+    .map(link=>['total','initial_created',part.bucket,part.id,source.id,link.source.bucket,link.target.bucket]));
+  if(data.no_initial)paths.push(['total','no_initial','lifecycle_pending']);
+  const {trace,ribbon,focus,tip:contribution}=flowInteractions(flow,nodes,edges,paths);
+  const closePresentation=()=>{flow.clear();flow.setExpanded(false)};
+  const summary=lifecycleSteps(data);
+  const steps=detailed?workflowSteps(data):summary;
+  const width=Math.max(960,steps.length*94),height=detailed?264:230,top=28,base=detailed?194:166,gap=width/steps.length,bar=gap*.45;
   const y=(v:number)=>base-v/Math.max(data.total,1)*(base-top);
   let remaining=data.total;
   const bars=steps.map(step=>{const high=step.total?step.value:remaining;const low=step.total?0:remaining-step.value;if(!step.total)remaining=low;return {...step,high,low,after:step.total?step.value:low}});
-  const incomplete=Object.values(data.incomplete).reduce((sum,n)=>sum+n,0);
+  const deductions=summary.filter(step=>!step.total);
+  const grouped=steps.filter(step=>step.pendingGroup);
+  const groupStart=steps.findIndex(step=>step.pendingGroup);
+  const groupWidth=grouped.length*gap-4;
+  const groupTotal=fmt(grouped.reduce((sum,step)=>sum+step.value,0));
+  const headroom=grouped.length?38:0;
   function hierarchy(d:Lifecycle){
     const passBranches=passes.map(pass=>({...pass,children:outcomes.map(([key,label,color])=>({
       bucket:pass.bucket+':'+key,label,color,value:d.pass_outcomes[pass.bucket][key]
@@ -211,7 +227,7 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
         role="region" aria-label={view==='VDT'?'Value driver tree':'Hierarchical bars'}>{branch(root)}</div>
     </>;
   }
-  return <section className="executiveWaterfall" aria-label="MR lifecycle reconciliation">
+  return <section className="executiveWaterfall" aria-label="MID lifecycle reconciliation">
     <div className="midSankey" role="group" aria-label="Material lifecycle">
       <div className="midHeading">
         <h4>Material lifecycle</h4><div className="lifecycleViews" role="group" aria-label="Material lifecycle chart">
@@ -225,9 +241,26 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
       </div>
       <p>{drilldown.period} · {drilldown.scope}</p>
       {view!=='Sankey'?hierarchy(data):<>
-      <div className="midChart"  role="region" aria-label="Sampling and disposition flow"><div className="midFlow">
-        <FlowNode open={setBreakdown} bucket="total" {...trace('total')} label="Unique MIDs" type="button" className="midSource" disabled={!data.total}
-          onClick={()=>setSelected({bucket:'total',label:'Unique MIDs',value:data.total})}>
+      <FlowCanvas expanded={flow.expanded} close={closePresentation} title={drilldown.scope+' · '+drilldown.period}>
+        <div className="flowActions">
+          {focus?<><strong>{focus.label} · {fmt(focus.value)}</strong>
+            <button type="button" onClick={()=>setSelected(focus)}>Batch details</button>
+            <button type="button" onClick={()=>setBreakdown(focus.bucket)}>Breakdown</button>
+            <button type="button" onClick={()=>{flow.clear();flow.setPin('')}}>Clear focus</button></>:
+            <small>Hover to trace a path. Select a node for batch details.</small>}
+          <button className="flowExpand" type="button" onClick={()=>{flow.clear();flow.setExpanded(!flow.expanded)}}>
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <path d={flow.expanded?'M7 3v4H3m10-4v4h4M7 17v-4H3m10 4v-4h4':'M3 7V3h4m6 0h4v4m0 6v4h-4M3 13v4h4'}/>
+            </svg>{flow.expanded?'Exit full screen':'Full screen'}
+          </button>
+        </div>
+      <div className="midChart flowPolished" role="region" aria-label="Sampling and disposition flow">
+        <div className="midStages" aria-hidden="true">
+          {['Material','Sampling','Passes','By pass','Combined','Marking','Lifecycle'].map((name,i)=>
+            <span key={name} style={{gridColumn:2*i+1}}>{name}</span>)}
+        </div>
+        <div className="midFlow" key={drilldown.period+drilldown.scope}>
+        <FlowNode open={setBreakdown} bucket="total" {...trace('total')} label="Unique MIDs" type="button" className="midSource" disabled={!data.total}>
           <span className="midLabel">Unique MIDs</span>
           <strong>{fmt(data.total)}</strong>
         </FlowNode>
@@ -259,9 +292,8 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
               return <FlowNode open={setBreakdown} bucket={bucket} label={label} key={bucket} type="button" disabled={!value}
                 {...trace(bucket)} className={level?(i?'midMulti':'midSingle'):(i?'midBlocked':'midReceived')}
                 style={{'--node-color':color} as React.CSSProperties}
-                aria-label={label+' · '+description} title={description}
-                onClick={()=>setSelected({bucket,label,value})}>
-                <span className="midLabel">{label}</span>
+                aria-label={label+' · '+description}>
+                <span className="midLabel">{bucket==='initial_created'?'Received':bucket==='no_initial'?'Blocked':label}</span>
                 <span className="midValues"><strong>{fmt(value)}</strong><span>{share}</span></span>
               </FlowNode>;
             })}
@@ -294,8 +326,7 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
               const tip=label+' · '+fmt(value)+' of '+fmt(total)+' '+pass.label.toLowerCase()+' MIDs · '+share+'\n'+split.join('  /  ');
               return <FlowNode open={setBreakdown} bucket={pass.bucket+':'+key} label={label} type="button" className="midOutcome" {...trace(pass.bucket+':'+key)} key={key} disabled={!value}
                 style={{gridColumn:7,gridRow:row+i,'--compact-row':row+i+7,'--node-color':color} as React.CSSProperties}
-                title={tip} aria-label={tip}
-                onClick={()=>setSelected({bucket:pass.bucket+':'+key,label,value})}>
+                aria-label={tip}>
                 <span className="midLabel"><span className="midPassName">{pass.label} · </span>{name}</span>
                 <span className="midValues"><strong>{fmt(value)}</strong><span>{share}</span></span>
               </FlowNode>;
@@ -318,8 +349,7 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
               ...targets.filter(t=>counts[t.bucket]).map(t=>t.label+' · '+fmt(counts[t.bucket]))].join('\n');
             return <FlowNode key={id} className="midCombined" bucket={id} label={title} open={setBreakdown}
               style={{gridColumn:9,gridRow:(1+2*i)+' / span 2','--compact-row':8+2*i,'--node-color':color} as React.CSSProperties}
-              disabled={!value} {...trace(id)} title={tip} aria-label={tip}
-              onClick={()=>setSelected({bucket:id,label:title,value})}>
+              disabled={!value} {...trace(id)} aria-label={tip}>
               <span className="midLabel">{label}</span>
               <span className="midValues"><strong>{fmt(value)}</strong><span>{share}</span></span>
             </FlowNode>;
@@ -337,9 +367,8 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
             const tip=definition+'\n'+fmt(value)+' of '+fmt(received)+' Sampling Done MIDs · '+share;
             return <FlowNode key={bucket} className="midFinal" open={setBreakdown} bucket={bucket} label={label}
               style={{gridColumn:11,'--compact-row':9+3*i,gridRow:(2+3*i)+' / span 2','--node-color':color} as React.CSSProperties}
-              disabled={!value} {...trace(bucket)} aria-label={label+' · '+tip} title={tip}
-              onClick={()=>setSelected({bucket,label,value})}>
-              <span className="midLabel">{label}</span>
+              disabled={!value} {...trace(bucket)} aria-label={label+' · '+tip}>
+              <span className="midLabel">{bucket==='pending_final'?'Pending final':label}</span>
               <span className="midValues"><strong>{fmt(value)}</strong><span>{share}</span></span>
             </FlowNode>;
           })}
@@ -350,7 +379,7 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
             </svg>
           </div>}
           {data.no_initial>0 && <FlowNode open={setBreakdown} bucket="no_initial" label="Blocked" className="midBlockedRepeat" type="button"
-            {...trace('no_initial')} onClick={()=>setSelected({bucket:'no_initial',label:'Not Done (Blocked)',value:data.no_initial})}>
+            {...trace('no_initial')}>
             <span className="midLabel">Blocked</span><strong>{fmt(data.no_initial)}</strong>
           </FlowNode>}
           <div className="midRibbons completionRibbons" aria-hidden="true">
@@ -364,40 +393,61 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
             const share=data.total?(100*value/data.total).toFixed(1)+'%':'—';
             const tip=definition+'\n'+fmt(value)+' of '+fmt(data.total)+' unique MIDs · '+share;
             return <FlowNode open={setBreakdown} bucket={bucket} label={label} type="button" key={bucket} className="midFinal" disabled={!value}
-              {...trace(bucket)} aria-label={label+' · '+tip} title={tip}
-              style={{gridColumn:13,'--compact-row':8+5*i,gridRow:(1+5*i)+' / span 5','--node-color':color} as React.CSSProperties}
-              onClick={()=>setSelected({bucket,label,value})}>
+              {...trace(bucket)} aria-label={label+' · '+tip}
+              style={{gridColumn:13,'--compact-row':8+5*i,gridRow:(1+5*i)+' / span 5','--node-color':color} as React.CSSProperties}>
               <span className="midLabel">{label}</span>
               <span className="midValues"><strong>{fmt(value)}</strong><span>{share}</span></span>
             </FlowNode>;
           })}
         </>}
       </div></div>
+      {contribution}
       <small>Each MID counts once. Disposition shares use the corresponding pass total. Combined disposition and final marking shares use Sampling Done. Lifecycle shares use all unique MIDs, including blocked MIDs. WIP means the latest sampled receipt has no matching final disposition.</small>
+      </FlowCanvas>
       </>}
       {excluded>0 && <small> {fmt(excluded)} with inconsistent locations excluded.</small>}
     </div>
     {breakdown && <MarkingBreakdown {...describe(data,breakdown)}
       scope={drilldown.scope} period={drilldown.period}
       close={()=>setBreakdown('')}/>}
-    <header><div><h4>MR lifecycle reconciliation</h4><p>One MR counted once · latest sampling sequence determines its current stage</p></div><span>Waterfall</span></header>
+    <header className="midHeading">
+      <h4>MID lifecycle reconciliation</h4>
+      <div className="executiveDispositionSwitch" role="group" aria-label="Waterfall detail">
+        <button type="button" aria-pressed={detailed} onClick={()=>setDetailed(true)}>Detailed</button>
+        <button type="button" aria-pressed={!detailed} onClick={()=>setDetailed(false)}>Summary</button>
+      </div>
+    </header>
+    <small>{detailed?'Latest receipt stage for each MID. Select a bar for batch details.':'Sankey totals based on the latest receipt with a sample.'}</small>
     <div className="executiveWaterfallScroll" role="region" aria-label="Lifecycle waterfall">
-      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${fmt(data.total)} original MRs minus ${fmt(data.no_initial)} without an initial sample, minus ${fmt(data.ready_to_mark)} awaiting final marking, minus ${fmt(incomplete)} unfinished workflows equals ${fmt(data.finalized)} final-marked MRs.`}>
+      <svg viewBox={`0 ${-headroom} ${width} ${height+headroom}`} role="group" aria-label={steps.map(step=>step.label+' '+fmt(step.value)).join(', ')}>
+        {grouped.length>0 && <g className="pendingCallout" transform={`translate(${groupStart*gap+2},${2-headroom})`}>
+          <rect width={groupWidth} height={height+headroom-8} rx="6" fill="currentColor" fillOpacity=".065" stroke="currentColor" strokeOpacity=".32"/>
+          <path d={`M5 1 H${groupWidth-5}`} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+          <text x={groupWidth/2} y="19" textAnchor="middle" fill="currentColor" fontWeight="600" fontSize={grouped.length===1?10:13}>
+            {grouped.length===1?'Pending final':'Pending final marking'}
+            <tspan x={groupWidth/2} dy="16" fontWeight="700">{groupTotal} MIDs</tspan>
+          </text>
+        </g>}
         <line x1="10" x2={width-10} y1={base} y2={base} stroke="#e8ecf2"/>
-        {bars.map((b,i)=>{const x=18+i*gap;const color=b.final?'#7ba992':b.total?'#7f9fcb':i===3?'#c6a66a':'#b5bfcd';const words=b.label.split(' ');let lines:string[]=[];for(const word of words){if(!lines.length||lines[lines.length-1].length+word.length>14)lines.push(word);else lines[lines.length-1]+=' '+word}return <g key={i} role="button" tabIndex={0} className="executiveWaterfallBar" aria-label={`${b.label}: ${fmt(b.value)} MRs. Show batch details`} onClick={()=>setSelected({bucket:b.key,label:b.label,value:b.value})} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected({bucket:b.key,label:b.label,value:b.value})}}}><rect x={x-8} y="4" width={gap-6} height={height-12} fill="transparent"/><title>{b.label}: {fmt(b.value)}{b.total?'':` deducted; ${fmt(b.after)} remaining`}</title>{i>0&&<line x1={18+(i-1)*gap+bar} x2={x} y1={y(bars[i-1].after)} y2={y(bars[i-1].after)} stroke="#cfd7e2" strokeDasharray="3 3"/>}<rect x={x} y={y(b.high)} width={bar} height={Math.max(2,y(b.low)-y(b.high))} rx="3" fill={color}/><text x={x+bar/2} y={y(b.high)-8} textAnchor="middle" fill="#526177" fontSize="calc(11px * var(--user-font-scale,1))" fontWeight="550">{b.total?'':'−'}{fmt(b.value)}</text><text x={x+bar/2} y={base+18} textAnchor="middle" fill="#8994a4" fontSize="calc(9px * var(--user-font-scale,1))">{lines.map((line,j)=><tspan key={j} x={x+bar/2} dy={j?12:0}>{line}</tspan>)}</text></g>})}
+        {bars.map((b,i)=>{const x=(gap-bar)/2+i*gap;const color=b.final?'#7ba992':b.total?'#7f9fcb':b.pendingGroup?'#cf5360':!detailed&&i===3?'#c6a66a':'#b5bfcd';const words=b.label.split(' ');let lines:string[]=[];for(const word of words){if(!lines.length||lines[lines.length-1].length+word.length>14)lines.push(word);else lines[lines.length-1]+=' '+word}return <g key={i} role="button" tabIndex={0} className="executiveWaterfallBar" aria-label={`${b.label}: ${fmt(b.value)} MIDs. Show batch details`} onClick={()=>setSelected({bucket:b.key,label:b.label,value:b.value})} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected({bucket:b.key,label:b.label,value:b.value})}}}><rect x={i*gap} y="4" width={gap} height={height-12} fill="transparent"/><title>{b.label}: {fmt(b.value)}{b.total?'':` deducted; ${fmt(b.after)} remaining`}</title>{i>0&&<line x1={x-gap+bar} x2={x} y1={y(bars[i-1].after)} y2={y(bars[i-1].after)} stroke="#cfd7e2" strokeDasharray="3 3"/>}<rect x={x} y={y(b.high)} width={bar} height={b.value?Math.max(2,y(b.low)-y(b.high)):0} rx="3" fill={color}/><text x={x+bar/2} y={y(b.high)-8} textAnchor="middle" fill="#526177" fontSize="calc(11px * var(--user-font-scale,1))" fontWeight="550">{b.total||!b.value?'':'−'}{fmt(b.value)}</text><text x={x+bar/2} y={base+18} textAnchor="middle" fill="#8994a4" fontSize="calc(9px * var(--user-font-scale,1))">{lines.map((line,j)=><tspan key={j} x={x+bar/2} dy={j?16:0}>{line}</tspan>)}</text></g>})}
       </svg>
     </div>
     <div className="waterfallCompact" role="group" aria-label="Lifecycle reconciliation">
-      {steps.map(({key,label,value,total,final})=>
-        <button type="button" key={key} onClick={()=>setSelected({bucket:key,label,value})}>
+      {steps.map(({key,label,value,total,final,pendingGroup},index)=>
+        <React.Fragment key={key}>
+        {index===groupStart && <strong className="pendingCallout">Pending final marking · {groupTotal} MIDs</strong>}
+        <button type="button" className={pendingGroup?"pendingRow":undefined} onClick={()=>setSelected({bucket:key,label,value})}>
           <span>{label}</span>
           <i aria-hidden="true"><span style={{width:(data.total?100*value/data.total:0)+'%'}}/></i>
           <b>{total||final||!value?'':'−'}{fmt(value)}</b>
-        </button>)}
+        </button></React.Fragment>)}
     </div>
 
-    <p className="executiveWaterfallMath"><b>{fmt(data.total)} MRs</b><span>− {fmt(data.no_initial)} no initial sample</span><span>− {fmt(data.ready_to_mark)} awaiting final flag</span><span>− {fmt(incomplete)} workflow incomplete</span><b>= {fmt(data.finalized)} final marked</b></p>
+    <p className="executiveWaterfallMath"><b>{fmt(data.total)} MIDs</b>
+      {deductions.map(step=><span key={step.key}>− {fmt(step.value)} {step.label}</span>)}
+      <b>= {fmt(data.finalized)} completed</b>
+    </p>
     {selected&&<WaterfallDetails scope={drilldown} bucket={selected.bucket} label={selected.label} expected={selected.value} close={()=>setSelected(null)}/>}
-    <small>Click a bar for MR and batch details. “Initial sample created” is an intermediate subtotal. This chart counts MRs, including their resampling history; the final-disposition chart counts sample records.{excluded>0&&` ${fmt(excluded)} location-inconsistent MRs excluded.`}</small>
+    <small>Sampling done is a subtotal. {grouped.length>0 && <>The shaded stages account for all {groupTotal} MIDs pending final marking. </>}A newer resampling receipt without a sample retains the previous disposition in the Sankey.{excluded>0&&` ${fmt(excluded)} location-inconsistent MIDs excluded.`}</small>
   </section>;
 }

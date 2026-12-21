@@ -115,6 +115,7 @@ class ExecutiveDimensionTests(unittest.TestCase):
         self.assertEqual(data.pop('node_details'), {
             'no_initial': {'PENDING_SAMPLING': 1}, 'finalized': {'ACCEPTED': 1},
             'single_pass:WIP': {}, 'multi_pass:WIP': {'LAB_IN_PROGRESS': 1}})
+        self.assertEqual(data.pop('pending_by_stage'),{'ready_to_mark':1})
         links=data.pop('marking_links')
         self.assertEqual(links['single_pass']['ACCEPTED']['marked_final'],1)
         self.assertEqual(links['single_pass']['REJECTED']['pending_final'],1)

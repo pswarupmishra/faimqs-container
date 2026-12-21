@@ -1,3 +1,4 @@
+import {lifecycleSteps} from './midDisposition';
 import {jsPDF} from 'jspdf';
 import {locationMetrics} from './locationMetrics';
 
@@ -70,7 +71,8 @@ export function overviewPdf(panels:Panel[],logo:string){
           text(names[j]+' '+fmt(v),left+8,y,84,8.4,muted);
         });
       });
-      text('Unique MIDs '+fmt(life.total)+'   /   No initial sample '+fmt(life.no_initial)+'   /   Awaiting final flag '+fmt(life.ready_to_mark)+'   /   Workflow incomplete '+fmt(life.total-life.no_initial-life.ready_to_mark-life.finalized),30,292,535,8.5,muted);
+      const deductions=lifecycleSteps(life).filter(step=>!step.total).map(step=>fmt(step.value)+' '+step.label);
+      text(fmt(life.total)+' MIDs - '+deductions.join(' - ')+' = '+fmt(life.finalized)+' completed',30,292,535,8.5,muted);
     }else text('No lifecycle data for this selection.',30,228,535);
     heading('Quality disposition',316);
     const columns=[

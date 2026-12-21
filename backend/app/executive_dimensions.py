@@ -52,6 +52,7 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
         if 'pass_outcomes' not in lifecycle:
             lifecycle['node_details'] = {node: defaultdict(int) for node in
                                          ('no_initial', 'finalized', 'single_pass:WIP', 'multi_pass:WIP')}
+            lifecycle['pending_by_stage'] = defaultdict(int)
             lifecycle['pass_outcomes'] = {key:dict.fromkeys(PASS_OUTCOMES,0) for key in ('single_pass','multi_pass')}
             lifecycle['marking_links'] = {
                 key:{status:dict.fromkeys(MARKING,0) for status in PASS_OUTCOMES}
@@ -66,6 +67,8 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
             sampling_group = key
             lifecycle[key]+=1
             status, marking = pass_result(chain,samplemap,decisions)
+            if marking == 'pending_final':
+                lifecycle['pending_by_stage'][bucket] += 1
             if bucket == 'finalized':
                 details[bucket][status] += 1
             if status == 'WIP':

@@ -845,7 +845,7 @@ function DocumentationPage() {
               <DocScreenshot src="/docs/config-attention.png" alt="Attention Engine configuration and reference profiler" caption="Attention configuration: test policy, baseline, rules and reference identity are version controlled." />
             </WikiSection>
             <WikiSection title="6. Reset data or load the demonstration dataset">
-              <ol><li>Open <b>Configuration → Masters</b> and locate the data tools at the bottom of the master sidebar.</li><li>Use <b>Reset Master Data</b> when configuration must be cleared while preserving historical transactions.</li><li>Use <b>Reset Entire App</b> only when all masters, specifications, transactions, results, attention data and audit history must be permanently deleted.</li><li>Use <b>Load Demo Data</b> to replace current data with 8 ferro-alloy materials, 12 suppliers, 50,100 original MRs with linked resamples, explicit final flags, changing dispositions and varied supplier/material TAT.</li><li>Read the confirmation dialog carefully. Reset Entire App and Load Demo Data both replace transaction data.</li><li>During demo generation, leave the page open until the success message appears.</li></ol>
+              <ol><li>Open <b>Configuration → Masters</b> and locate the data tools at the bottom of the master sidebar.</li><li>Use <b>Reset Master Data</b> when configuration must be cleared while preserving historical transactions.</li><li>Use <b>Reset Entire App</b> only when all masters, specifications, transactions, results, attention data and audit history must be permanently deleted.</li><li>Use <b>Load Demo Master Data</b> to populate only ferro-alloy masters and illustrative chemistry specifications while retaining existing transactions.</li><li>Use <b>Load Demo Data</b> to replace current data with 8 ferro-alloy materials, 12 suppliers, 50,100 original MRs with linked resamples, explicit final flags, changing dispositions and varied supplier/material TAT.</li><li>Read the confirmation dialog carefully. Reset Entire App and Load Demo Data both replace transaction data.</li><li>During demo generation, leave the page open until the success message appears.</li></ol>
               <DocScreenshot src="/docs/config-data-tools.svg" alt="Illustrated Configuration data tools" caption="Illustrated guide: master-only reset, full application reset and large demo-data generation have different data impacts." />
             </WikiSection>
             <WikiNote>
@@ -2875,6 +2875,24 @@ function ConfigPage({ notify, refreshApp }: any) {
     await refreshDemoStatus();
     await reload();
   };
+  const loadDemoMasters = async () => {
+    if (!window.confirm("Load illustrative ferro-alloy master data?\n\nMatching masters will be reused (or restored if archived). Conflicting configuration will not be overwritten. Existing receipts and quality history will be preserved. These chemistry limits are for demonstration only.")) return;
+    setDemoLoading(true);
+    try {
+      const response = await apiFetch(API + "/config/load-demo-masters", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) {
+        notify(data.detail || "Demo master data load failed");
+        return;
+      }
+      notify(`${data.message} ${data.plants} plants, ${data.sms_locations} SMS, ${data.stores} stores, ${data.materials} materials, ${data.suppliers} suppliers, ${data.quality_attributes} elements and ${data.specifications} specifications ready.`);
+      await reload();
+    } catch {
+      notify("Unable to load demo master data. Check the connection and retry.");
+    } finally {
+      setDemoLoading(false);
+    }
+  };
   const loadDemo = async () => {
     const confirmed = window.confirm(
       "Load the large ferro-alloy demonstration dataset?\n\nThis replaces ALL current application data and generates 50,100 original MRs plus linked resampling sequences, final-flagged samples, changing dispositions, lifecycle audit events and varied supplier/material TAT. Generation may take several minutes.",
@@ -3166,6 +3184,7 @@ function ConfigPage({ notify, refreshApp }: any) {
               <div className="panelTitle"><div><span className="eyebrow">CONTROLLED ADMINISTRATION</span><h2>Application Data Management</h2><p className="muted">Run high-impact maintenance operations from one controlled workspace. User accounts and access groups are preserved by these operations.</p></div><Badge>ADMIN ONLY</Badge></div>
               <div className="dataManagementGrid">
                 <article className="dataActionCard masterDataAction"><div className="dataActionIcon">M</div><div><h3>Reset Master Data</h3><p>Archives current plants, SMS/store locations, materials, suppliers, quality attributes and specifications.</p><ul><li>Receipt and laboratory transactions remain intact</li><li>Historical transaction references remain available</li><li>New transactions require fresh master configuration</li></ul></div><button type="button" className="dangerAction" disabled={demoLoading} onClick={resetMasters}>Reset Master Data</button></article>
+                <article className="dataActionCard demoDataAction"><div className="dataActionIcon">M</div><div><h3>Load Demo Master Data</h3><p>Set up ferro-alloy masters and illustrative chemistry specifications without generating transactions.</p><ul><li>2 plants, 3 SMS and 3 ferro-alloy stores</li><li>8 ferro-alloy grades, 12 suppliers and 10 elements</li><li>Grade-specific LSL, aim and USL in weight %</li><li>Existing transactions preserved; conflicting masters are not overwritten</li></ul></div><button type="button" className="primary" disabled={demoLoading} onClick={loadDemoMasters}>Load Demo Master Data</button></article>
                 <article className="dataActionCard demoDataAction"><div className="dataActionIcon">D</div><div><h3>Load Demonstration Data</h3><p>Replaces operational data with a deterministic ferro-alloy demonstration environment.</p><ul><li>8 ferro-alloy materials and 12 suppliers</li><li>50,100 original MRs across 3 locations</li><li>Final samples, multiple resamples and changing dispositions</li><li>Varied TAT, full audit history and pending workflows</li></ul>
                   <dl className="demoLoadMetadata">
                     <div><dt>Last successful load</dt><dd>{demoStatusError ? "Unable to load status" : !demoStatus ? "Loading…" : demoStatus.last_loaded_at ? new Date(demoStatus.last_loaded_at).toLocaleString() : "No recorded load"}</dd></div>

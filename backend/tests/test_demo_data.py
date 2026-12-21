@@ -4,8 +4,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
-from app.demo_data import clear_all_data, load_demo_data
-from app.models import DemoDataLoad, AppUser, Material, Receipt, Sample, Supplier, TestResult, UserGroup, Disposition, ReceiptWorkflowLog
+from app.demo_data import DemoMasterConflict, clear_all_data, load_demo_data, load_demo_master_data
+from app.models import Plant, SmsLocation, StoreLocation, QualityAttribute, Specification, SpecificationAttribute, MasterResetArchive, DemoDataLoad, AppUser, Material, Receipt, Sample, Supplier, TestResult, UserGroup, Disposition, ReceiptWorkflowLog
 from datetime import datetime
 from collections import defaultdict
 from sqlalchemy import func
@@ -19,6 +19,77 @@ class DemoDataTests(unittest.TestCase):
 
     def tearDown(self):
         self.db.close()
+
+    def test_master_only_load_creates_grade_specific_chemistry_and_locations(self):
+        summary = load_demo_master_data(self.db)
+        self.assertEqual(summary, dict(plants=2, sms_locations=3, stores=3, materials=8,
+                                       suppliers=12, quality_attributes=10, specifications=8,
+                                       specification_attributes=40))
+        self.assertEqual(0, self.db.query(Receipt).count())
+        self.assertEqual(0, self.db.query(DemoDataLoad).count())
+        self.assertEqual(3, self.db.query(StoreLocation).join(SmsLocation).join(Plant).count())
+        expected = {
+            "Ferro Silicon": ("SI", 70, 72.5, 75),
+            "High Carbon Ferro Manganese": ("MN", 70, 75, 80),
+            "Silico Manganese": ("SI", 14, 16.5, 19),
+            "High Carbon Ferro Chrome": ("CR", 60, 65, 70),
+            "Low Carbon Ferro Chrome": ("C", 0, 0.05, 0.10),
+            "Ferro Vanadium": ("V", 75, 78, 82),
+            "Ferro Molybdenum": ("MO", 60, 65, 70),
+            "Ferro Titanium": ("TI", 65, 70, 75),
+        }
+        for spec in self.db.query(Specification).all():
+            self.assertEqual("FERRO_ALLOY", spec.material.material_category)
+            self.assertEqual("APPROVED", spec.status)
+            self.assertEqual(5, len(spec.attributes))
+            code, lsl, aim, usl = expected[spec.material.material_name]
+            primary = next(a for a in spec.attributes if a.attribute.attribute_code == code)
+            self.assertEqual((lsl, aim, usl), tuple(map(float, (primary.lsl, primary.aim_value, primary.usl))))
+            for attr in spec.attributes:
+                self.assertEqual("%", attr.attribute.uom)
+                self.assertTrue(attr.mandatory)
+                self.assertLessEqual(attr.lsl, attr.aim_value)
+                self.assertLessEqual(attr.aim_value, attr.usl)
+
+    def test_master_only_load_is_idempotent_and_preserves_history(self):
+        load_demo_data(self.db, sample_count=25)
+        models = (Plant, SmsLocation, StoreLocation, Material, Supplier, QualityAttribute,
+                  Specification, SpecificationAttribute, Receipt, Sample, TestResult, ReceiptWorkflowLog, DemoDataLoad)
+        before = {model: {row.id for row in self.db.query(model).all()} for model in models}
+        first = load_demo_master_data(self.db)
+        self.assertEqual(first, load_demo_master_data(self.db))
+        self.assertEqual(before, {model: {row.id for row in self.db.query(model).all()} for model in models})
+
+    def test_master_only_load_restores_identical_archived_catalogue(self):
+        from app.main import reset_masters
+        load_demo_data(self.db, sample_count=5)
+        original = {r.id for r in self.db.query(Receipt).all()}
+        reset_masters(self.db)
+        self.assertGreater(self.db.query(MasterResetArchive).count(), 0)
+        load_demo_master_data(self.db)
+        self.assertEqual(0, self.db.query(MasterResetArchive).count())
+        self.assertEqual(original, {r.id for r in self.db.query(Receipt).all()})
+
+    def test_master_only_conflict_rolls_back_all_new_masters(self):
+        self.db.add(Material(material_code="FA000127", material_name="Different grade",
+                             material_description="Existing production master"))
+        self.db.commit()
+        with self.assertRaises(DemoMasterConflict):
+            load_demo_master_data(self.db)
+        self.assertEqual(0, self.db.query(Plant).count())
+        self.assertEqual(1, self.db.query(Material).count())
+        self.assertEqual("Different grade", self.db.query(Material).one().material_name)
+
+    def test_master_only_does_not_replace_changed_specification(self):
+        load_demo_master_data(self.db)
+        attr = self.db.query(SpecificationAttribute).first()
+        attr.usl += 1
+        self.db.commit()
+        changed_limit = attr.usl
+        with self.assertRaises(DemoMasterConflict):
+            load_demo_master_data(self.db)
+        self.assertEqual(changed_limit, self.db.get(SpecificationAttribute, attr.id).usl)
+        self.assertEqual(8, self.db.query(Specification).count())
 
     def test_demo_generator_creates_complete_quality_transactions(self):
         summary = load_demo_data(self.db, sample_count=25)
@@ -130,3 +201,4 @@ class DemoDataTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

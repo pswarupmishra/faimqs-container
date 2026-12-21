@@ -4,6 +4,12 @@ Configuration → Masters → Data Management → Load Demonstration Data now bu
 
 The generator is deterministic for a fixed anchor timestamp and random seed. All chemistry limits and business scenarios are synthetic and illustrative.
 
+## Master-only setup
+
+Configuration → Masters → Data Management → **Load Demo Master Data** loads the same catalogue without generating receipts, results, resamples or audit events. It creates two plants (VJNR and DLVI), three plant/SMS/store combinations, eight ferro-alloy grades, twelve illustrative suppliers, ten chemical elements and eight approved demo V1 specification sheets (40 mandatory numeric limits). Each element is measured in weight percent and has a grade-specific LSL, aim and USL.
+
+The action is transactional and repeatable: identical existing master rows are reused; identical archived catalogue rows are restored. A conflicting master or specification aborts the entire operation with a conflict message, rather than changing production masters or historical specifications. The full demo generation timestamp is not updated by a master-only load. Use a dedicated demonstration database; these limits are illustrative and are not JSW procurement or QA-approved specifications.
+
 ## Coverage
 
 - Two plants, three Plant/SMS/Store combinations, eight materials and twelve suppliers.

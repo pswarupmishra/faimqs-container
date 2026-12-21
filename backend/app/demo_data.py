@@ -2,6 +2,7 @@ import json
 import random
 import uuid
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import insert
 from .alerts import AlertEvaluationRun
@@ -61,55 +62,145 @@ def load_demo_data(db, sample_count=50_100, *, anchor=None):
         raise
 
 
+MATERIAL_DEFS = [
+    ("FA000123", "Ferro Silicon", {"SI": (70.0, 72.5, 75.0), "C": (0.0, 0.10, 0.20), "P": (0.0, 0.035, 0.05), "S": (0.0, 0.025, 0.04), "AL": (0.0, 1.2, 2.0)}),
+    ("FA000124", "High Carbon Ferro Manganese", {"MN": (70.0, 75.0, 80.0), "C": (6.0, 7.0, 8.0), "SI": (0.0, 1.2, 2.0), "P": (0.0, 0.25, 0.35), "S": (0.0, 0.025, 0.05)}),
+    ("FA000125", "Silico Manganese", {"MN": (60.0, 65.0, 70.0), "SI": (14.0, 16.5, 19.0), "C": (0.0, 1.5, 2.0), "P": (0.0, 0.20, 0.30), "S": (0.0, 0.025, 0.04)}),
+    ("FA000126", "High Carbon Ferro Chrome", {"CR": (60.0, 65.0, 70.0), "C": (6.0, 7.0, 8.0), "SI": (0.0, 2.0, 4.0), "P": (0.0, 0.03, 0.05), "S": (0.0, 0.03, 0.05)}),
+    ("FA000127", "Low Carbon Ferro Chrome", {"CR": (60.0, 65.0, 70.0), "C": (0.0, 0.05, 0.10), "SI": (0.0, 1.0, 2.0), "P": (0.0, 0.025, 0.04), "S": (0.0, 0.025, 0.04)}),
+    ("FA000128", "Ferro Vanadium", {"V": (75.0, 78.0, 82.0), "C": (0.0, 0.15, 0.25), "SI": (0.0, 1.0, 2.0), "AL": (0.0, 1.0, 2.0), "P": (0.0, 0.05, 0.10)}),
+    ("FA000129", "Ferro Molybdenum", {"MO": (60.0, 65.0, 70.0), "C": (0.0, 0.08, 0.15), "SI": (0.0, 0.8, 1.5), "P": (0.0, 0.03, 0.05), "S": (0.0, 0.05, 0.10)}),
+    ("FA000130", "Ferro Titanium", {"TI": (65.0, 70.0, 75.0), "AL": (0.0, 4.0, 8.0), "SI": (0.0, 2.5, 5.0), "C": (0.0, 0.15, 0.25), "P": (0.0, 0.05, 0.10)}),
+]
+SUPPLIER_NAMES = [
+    "Bharat Alloy Resources", "Deccan Ferro Minerals", "Eastern Metals & Alloys",
+    "Hind Alloy Industries", "Kalinga Mineral Products", "Mahadev Ferro Alloys",
+    "Narmada Metallurgical", "Odisha Alloy Corporation", "Raipur Ferro Products",
+    "Shakti Minerals & Metals", "Southern Alloy Traders", "Western Ferro Resources",
+]
+
+ATTRIBUTE_NAMES = {"SI": "Silicon", "MN": "Manganese", "C": "Carbon", "P": "Phosphorus", "S": "Sulphur", "CR": "Chromium", "V": "Vanadium", "MO": "Molybdenum", "TI": "Titanium", "AL": "Aluminium"}
+
+
+class DemoMasterConflict(ValueError):
+    """An existing master differs from the illustrative catalogue."""
+
+
+def _ensure_master(db, model, entity_type, key, values):
+    row = db.query(model).filter_by(**key).one_or_none()
+    if row is None:
+        row = model(**key, **values)
+        db.add(row)
+        db.flush()
+    elif any(getattr(row, field) != value for field, value in values.items()):
+        raise DemoMasterConflict(f"Existing {entity_type.replace('_', ' ')} conflicts with demo catalogue: {key}. No data was changed.")
+    marker = db.query(MasterResetArchive).filter_by(entity_type=entity_type, entity_id=row.id).one_or_none()
+    if marker:
+        db.delete(marker)
+    return row
+
+
+def _populate_demo_masters(db, now):
+    """Create or reuse identical masters; never overwrite existing configuration."""
+    plants = [
+        _ensure_master(db, Plant, "plant", {"plant_code": code}, {"plant_name": name, "active": True})
+        for code, name in [("VJNR", "Vijayanagar Works"), ("DLVI", "Dolvi Works")]
+    ]
+    locations = []
+    location_defs = [(0, "SMS1", "FA_STORE", "Ferro Alloy Store"),
+                     (0, "SMS2", "FA_STORE_2", "Ferro Alloy Store 2"),
+                     (1, "SMS1", "FA_STORE", "Ferro Alloy Store")]
+    for index, (plant_index, sms_code, store_code, store_name) in enumerate(location_defs):
+        plant = plants[plant_index]
+        sms = _ensure_master(db, SmsLocation, "sms_location",
+                             {"plant_id": plant.id, "sms_code": sms_code},
+                             {"sms_name": f"Steel Melting Shop {sms_code[-1]}", "active": True})
+        store = _ensure_master(db, StoreLocation, "store_location",
+                               {"sms_id": sms.id, "store_code": store_code},
+                               {"store_name": store_name, "active": True})
+        locations.append(dict(plant_id=plant.id, sms_id=sms.id, store_id=store.id,
+                              plant_code=plant.plant_code, sms_code=sms_code, store_code=store_code,
+                              store_name=store_name, index=index))
+
+    materials = []
+    for code, name, _ in MATERIAL_DEFS:
+        material = _ensure_master(db, Material, "material", {"material_code": code},
+                                  dict(material_name=name, material_description=name, material_category="FERRO_ALLOY",
+                                       base_uom="MT", batch_managed=True, active=True))
+        materials.append(dict(id=material.id, material_code=code))
+    suppliers = []
+    for index, name in enumerate(SUPPLIER_NAMES, start=1):
+        code = f"SUP{index:03d}"
+        supplier = _ensure_master(db, Supplier, "supplier", {"supplier_code": code},
+                                  {"supplier_name": name, "active": True})
+        suppliers.append(dict(id=supplier.id, supplier_code=code))
+
+    group = _ensure_master(db, AttributeGroup, "attribute_group", {"group_code": "CHEMISTRY"},
+                           dict(group_name="Chemical Composition", description="Ferro-alloy chemistry attributes", active=True))
+    attributes = {}
+    for code, name in ATTRIBUTE_NAMES.items():
+        attributes[code] = _ensure_master(db, QualityAttribute, "quality_attribute", {"attribute_code": code},
+                                           dict(group_id=group.id, attribute_name=name, data_type="NUMERIC", uom="%", precision_scale=3, active=True))
+
+    spec_map = {}
+    for material, (_, _, limits) in zip(materials, MATERIAL_DEFS):
+        expected = {
+            attributes[code].id: (Decimal(str(lsl)), Decimal(str(aim)), Decimal(str(usl)), True, sequence)
+            for sequence, (code, (lsl, aim, usl)) in enumerate(limits.items(), start=1)
+        }
+        existing = db.query(Specification).filter_by(material_id=material["id"]).all()
+        if existing:
+            if len(existing) != 1:
+                raise DemoMasterConflict(f"Existing specifications for {material['material_code']} differ from the demo catalogue.")
+            spec = existing[0]
+            actual = {a.attribute_id: (a.lsl, a.aim_value, a.usl, a.mandatory, a.display_sequence) for a in spec.attributes}
+            if (spec.version != "V1" or spec.status != "APPROVED" or actual != expected
+                    or len(spec.attributes) != len(expected) or any(a.target_value is not None for a in spec.attributes)
+                    or spec.effective_from is None or spec.effective_from > now
+                    or (spec.effective_to is not None and spec.effective_to < now)):
+                raise DemoMasterConflict(f"Existing specification for {material['material_code']} differs from the demo catalogue.")
+            marker = db.query(MasterResetArchive).filter_by(entity_type="specification", entity_id=spec.id).one_or_none()
+            if marker:
+                db.delete(marker)
+        else:
+            effective_from = now - timedelta(days=900)
+            spec = Specification(material_id=material["id"], version="V1", status="APPROVED",
+                                 effective_from=effective_from, effective_to=datetime(2099, 12, 31, 23, 59, 59),
+                                 created_at=effective_from, approved_at=effective_from)
+            db.add(spec)
+            db.flush()
+            for attribute_id, (lsl, aim, usl, mandatory, sequence) in expected.items():
+                spec.attributes.append(SpecificationAttribute(attribute_id=attribute_id, lsl=lsl, aim_value=aim,
+                                                             usl=usl, mandatory=mandatory, display_sequence=sequence))
+            db.flush()
+        spec_map[material["id"]] = {"id": spec.id, "attributes": [
+            dict(id=a.id, lsl=a.lsl, aim_value=a.aim_value, usl=a.usl)
+            for a in sorted(spec.attributes, key=lambda a: a.display_sequence)
+        ]}
+    db.flush()
+    return materials, suppliers, locations, spec_map
+
+
+def load_demo_master_data(db, *, anchor=None):
+    """Populate the ferro-alloy catalogue atomically, without replacing transactions."""
+    try:
+        materials, suppliers, locations, specs = _populate_demo_masters(db, anchor or datetime.utcnow())
+        summary = dict(plants=len({loc["plant_id"] for loc in locations}),
+                       sms_locations=len({loc["sms_id"] for loc in locations}),
+                       stores=len(locations), materials=len(materials), suppliers=len(suppliers),
+                       quality_attributes=len(ATTRIBUTE_NAMES), specifications=len(specs),
+                       specification_attributes=sum(len(spec["attributes"]) for spec in specs.values()))
+        db.commit()
+        return summary
+    except Exception:
+        db.rollback()
+        raise
+
+
 def _populate_demo_data(db, sample_count, now):
     from .receipt_identity import identity
     rng = random.Random(20261219)
-
-    plant_ids=[new_id(),new_id()]
-    db.execute(insert(Plant),[dict(id=plant_ids[0],plant_code='VJNR',plant_name='Vijayanagar Works',active=True),dict(id=plant_ids[1],plant_code='DLVI',plant_name='Dolvi Works',active=True)])
-    locations=[]
-    for index,(plant_index,sms_code,store_code,store_name) in enumerate([(0,'SMS1','FA_STORE','Ferro Alloy Store'),(0,'SMS2','FA_STORE_2','Ferro Alloy Store 2'),(1,'SMS1','FA_STORE','Ferro Alloy Store')]):
-        sms_id,store_id=new_id(),new_id()
-        db.execute(insert(SmsLocation),[dict(id=sms_id,plant_id=plant_ids[plant_index],sms_code=sms_code,sms_name=f'Steel Melting Shop {sms_code[-1]}',active=True)])
-        db.execute(insert(StoreLocation),[dict(id=store_id,sms_id=sms_id,store_code=store_code,store_name=store_name,active=True)])
-        locations.append(dict(plant_id=plant_ids[plant_index],sms_id=sms_id,store_id=store_id,plant_code=['VJNR','DLVI'][plant_index],sms_code=sms_code,store_code=store_code,store_name=store_name,index=index))
-
-    material_defs = [
-        ("FA000123", "Ferro Silicon", {"SI": (70.0, 72.5, 75.0), "C": (0.0, 0.10, 0.20), "P": (0.0, 0.035, 0.05), "S": (0.0, 0.025, 0.04), "AL": (0.0, 1.2, 2.0)}),
-        ("FA000124", "High Carbon Ferro Manganese", {"MN": (70.0, 75.0, 80.0), "C": (6.0, 7.0, 8.0), "SI": (0.0, 1.2, 2.0), "P": (0.0, 0.25, 0.35), "S": (0.0, 0.025, 0.05)}),
-        ("FA000125", "Silico Manganese", {"MN": (60.0, 65.0, 70.0), "SI": (14.0, 16.5, 19.0), "C": (0.0, 1.5, 2.0), "P": (0.0, 0.20, 0.30), "S": (0.0, 0.025, 0.04)}),
-        ("FA000126", "High Carbon Ferro Chrome", {"CR": (60.0, 65.0, 70.0), "C": (6.0, 7.0, 8.0), "SI": (0.0, 2.0, 4.0), "P": (0.0, 0.03, 0.05), "S": (0.0, 0.03, 0.05)}),
-        ("FA000127", "Low Carbon Ferro Chrome", {"CR": (60.0, 65.0, 70.0), "C": (0.0, 0.05, 0.10), "SI": (0.0, 1.0, 2.0), "P": (0.0, 0.025, 0.04), "S": (0.0, 0.025, 0.04)}),
-        ("FA000128", "Ferro Vanadium", {"V": (75.0, 78.0, 82.0), "C": (0.0, 0.15, 0.25), "SI": (0.0, 1.0, 2.0), "AL": (0.0, 1.0, 2.0), "P": (0.0, 0.05, 0.10)}),
-        ("FA000129", "Ferro Molybdenum", {"MO": (60.0, 65.0, 70.0), "C": (0.0, 0.08, 0.15), "SI": (0.0, 0.8, 1.5), "P": (0.0, 0.03, 0.05), "S": (0.0, 0.05, 0.10)}),
-        ("FA000130", "Ferro Titanium", {"TI": (65.0, 70.0, 75.0), "AL": (0.0, 4.0, 8.0), "SI": (0.0, 2.5, 5.0), "C": (0.0, 0.15, 0.25), "P": (0.0, 0.05, 0.10)}),
-    ]
-    supplier_names = [
-        "Bharat Alloy Resources", "Deccan Ferro Minerals", "Eastern Metals & Alloys",
-        "Hind Alloy Industries", "Kalinga Mineral Products", "Mahadev Ferro Alloys",
-        "Narmada Metallurgical", "Odisha Alloy Corporation", "Raipur Ferro Products",
-        "Shakti Minerals & Metals", "Southern Alloy Traders", "Western Ferro Resources",
-    ]
-    materials = [{"id": new_id(), "material_code": code, "material_name": name, "material_description": name, "material_category": "FERRO_ALLOY", "base_uom": "MT", "batch_managed": True, "active": True} for code, name, _ in material_defs]
-    suppliers = [{"id": new_id(), "supplier_code": f"SUP{index:03d}", "supplier_name": name, "active": True} for index, name in enumerate(supplier_names, start=1)]
-    db.execute(insert(Material), materials)
-    db.execute(insert(Supplier), suppliers)
-
-    group_id = new_id()
-    db.execute(insert(AttributeGroup), [{"id": group_id, "group_code": "CHEMISTRY", "group_name": "Chemical Composition", "description": "Ferro-alloy chemistry attributes", "active": True}])
-    attribute_names = {"SI": "Silicon", "MN": "Manganese", "C": "Carbon", "P": "Phosphorus", "S": "Sulphur", "CR": "Chromium", "V": "Vanadium", "MO": "Molybdenum", "TI": "Titanium", "AL": "Aluminium"}
-    attributes = {code: {"id": new_id(), "group_id": group_id, "attribute_code": code, "attribute_name": name, "data_type": "NUMERIC", "uom": "%", "precision_scale": 3, "active": True} for code, name in attribute_names.items()}
-    db.execute(insert(QualityAttribute), list(attributes.values()))
-
-    specs, spec_attributes, spec_map = [], [], {}
-    for material, (_, _, limits) in zip(materials, material_defs):
-        spec_id = new_id(); spec_map[material["id"]] = {"id": spec_id, "attributes": []}
-        specs.append({"id": spec_id, "material_id": material["id"], "version": "V1", "status": "APPROVED", "effective_from": now - timedelta(days=900), "effective_to": datetime(2099, 12, 31, 23, 59, 59), "created_at": now - timedelta(days=900), "approved_at": now - timedelta(days=900)})
-        for sequence, (code, (lsl, aim, usl)) in enumerate(limits.items(), start=1):
-            spec_attribute = {"id": new_id(), "specification_id": spec_id, "attribute_id": attributes[code]["id"], "mandatory": True, "lsl": lsl, "aim_value": aim, "usl": usl, "display_sequence": sequence}
-            spec_attributes.append(spec_attribute); spec_map[material["id"]]["attributes"].append(spec_attribute)
-    db.execute(insert(Specification), specs)
-    db.execute(insert(SpecificationAttribute), spec_attributes)
+    materials, suppliers, locations, spec_map = _populate_demo_masters(db, now)
     receipt_rows, sample_rows, result_rows, disposition_rows = [], [], [], []
     audit_rows=[]
     summary={'plants':2,'locations':3,'materials':len(materials),'suppliers':len(suppliers),'original_mrs':sample_count,'receipts':0,'samples':0,'test_results':0,'receipts_with_exceptions':0,'resampled_mrs':0,'repeat_resampled_mrs':0,'final_samples':0,'workflow_events':0,'disposition_transitions':0,'scenario_version':2}
@@ -204,3 +295,4 @@ def _populate_demo_data(db, sample_count, now):
         if len(receipt_rows)>=700:flush()
     flush()
     return summary
+

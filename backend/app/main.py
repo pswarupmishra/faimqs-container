@@ -24,7 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from .database import Base, get_engine, get_db, SessionLocal
 from .models import *
 from .schemas import *
-from .demo_data import clear_all_data, load_demo_data
+from .demo_data import DemoMasterConflict, clear_all_data, load_demo_data, load_demo_master_data
 from .attention.api import router as attention_router
 from .sqi.api import router as sqi_router, seed_defaults as seed_sqi_defaults
 from .receipt_identity import identity, IDENTITY_FIELDS, ensure_receipt_identity_schema
@@ -644,6 +644,15 @@ def demo_status(db: Session=Depends(get_db)):
     return {"last_loaded_at": row.loaded_at.isoformat()+"Z" if row else None,
             "loaded_database": {"database": row.database_name, "host": row.database_host, "port": row.database_port} if row else None,
             "active_database": {"database": url.database, "host": url.host, "port": url.port}}
+
+
+@app.post("/api/v1/config/load-demo-masters")
+def load_demo_masters(db: Session=Depends(get_db)):
+    try:
+        summary = load_demo_master_data(db)
+    except (DemoMasterConflict, IntegrityError) as exc:
+        raise HTTPException(409, str(exc) if isinstance(exc, DemoMasterConflict) else "Demo master data conflicts with existing or concurrent data. No data was changed.") from exc
+    return {"message": "Demo master data is ready. Existing transactions were preserved.", **summary}
 
 
 @app.post("/api/v1/config/load-demo")

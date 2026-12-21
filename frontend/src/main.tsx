@@ -4,6 +4,7 @@ import useLocationSelection from './useLocationSelection';
 import DataModelGraph from './DataModelGraph';
 import FilterableTable,{GridHeaderFilterContext,headerFilteredIndices,HeaderFilters} from './FilterableTable';
 import WorkflowStatusDocumentation,{WorkingGuideDownload,UpdatedWorkflowGuide} from "./WorkflowStatusDocumentation";
+import SystemFlowDocumentation from "./SystemFlowDocumentation";
 import DeviationAcceptance from './DeviationAcceptance';
 import DeploymentTopology from './DeploymentTopology';
 import SpecificationExcel from './SpecificationExcel';
@@ -766,6 +767,7 @@ function DocumentationPage() {
     ["user", "User Guide"],
     ["pdf-guide", "PDF Working Guide"],
     ["statuses", "Quality & Workflow Status"],
+    ["system-flow", "System Flow"],
     ["api", "API Documentation"],
     ["data-model", "Data Model"],
   ];
@@ -1013,6 +1015,7 @@ function DocumentationPage() {
           </>
         )}
         {section === "statuses" && <WorkflowStatusDocumentation/>}
+        {section === "system-flow" && <SystemFlowDocumentation/>}
         {section === "user" && (
           <>
             <WikiTitle

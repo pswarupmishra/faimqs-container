@@ -845,7 +845,7 @@ function DocumentationPage() {
               <DocScreenshot src="/docs/config-attention.png" alt="Attention Engine configuration and reference profiler" caption="Attention configuration: test policy, baseline, rules and reference identity are version controlled." />
             </WikiSection>
             <WikiSection title="6. Reset data or load the demonstration dataset">
-              <ol><li>Open <b>Configuration → Masters</b> and locate the data tools at the bottom of the master sidebar.</li><li>Use <b>Reset Master Data</b> when configuration must be cleared while preserving historical transactions.</li><li>Use <b>Reset Entire App</b> only when all masters, specifications, transactions, results, attention data and audit history must be permanently deleted.</li><li>Use <b>Load Demo Master Data</b> to populate only ferro-alloy masters and illustrative chemistry specifications while retaining existing transactions.</li><li>Use <b>Load Demo Data</b> to replace current data with 8 ferro-alloy materials, 12 suppliers, 50,100 original MRs with linked resamples, explicit final flags, changing dispositions and varied supplier/material TAT.</li><li>Read the confirmation dialog carefully. Reset Entire App and Load Demo Data both replace transaction data.</li><li>During demo generation, leave the page open until the success message appears.</li></ol>
+              <ol><li>Open <b>Configuration → Masters</b> and locate the data tools at the bottom of the master sidebar.</li><li>Use <b>Reset Master Data</b> when configuration must be cleared while preserving historical transactions.</li><li>Use <b>Reset Entire App</b> only when all masters, specifications, transactions, results, attention data and audit history must be permanently deleted.</li><li>Use <b>Load Demo Master Data</b> to populate only ferro-alloy masters and illustrative chemistry specifications while retaining existing transactions.</li><li>Use <b>Load Complete Demo Dataset</b> to replace operational data with 2 plants, 3 SMS, 3 stores, 8 ferroalloy materials, 12 suppliers, 10 elements, 8 illustrative specifications and 1,000 original MRs with linked resamples. Choose <b>Load Large Demo Data</b> for 50,100 original MRs and volume testing.</li><li>Read the confirmation dialog carefully. Reset Entire App and Load Demo Data both replace transaction data.</li><li>During demo generation, leave the page open until the success message appears.</li></ol>
               <DocScreenshot src="/docs/config-data-tools.svg" alt="Illustrated Configuration data tools" caption="Illustrated guide: master-only reset, full application reset and large demo-data generation have different data impacts." />
             </WikiSection>
             <WikiNote>
@@ -1109,7 +1109,9 @@ function DocumentationPage() {
                 ],
                 ["POST", "/config/reset-masters", "Archive active masters while preserving transactions"],
                 ["POST", "/config/reset-app", "Permanently delete all application data"],
-                ["POST", "/config/load-demo", "Replace data with the lifecycle demonstration dataset (50,100 original MRs)"],
+                ["POST", "/config/load-demo-masters", "Load or restore matching ferroalloy masters without replacing transactions"],
+                ["POST", "/config/load-demo-complete", "Replace operational data with full ferroalloy masters, specifications and 1,000 original MRs"],
+                ["POST", "/config/load-demo", "Replace data with the full lifecycle demonstration dataset (50,100 original MRs)"],
               ]}
             />
             <ApiGroup
@@ -2731,6 +2733,7 @@ function ConfigPage({ notify, refreshApp }: any) {
     [specs, setSpecs] = useState<any[]>([]),
     [specLogs, setSpecLogs] = useState<any[]>([]);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [demoMode, setDemoMode] = useState<"complete" | "large" | null>(null);
   const [demoStatus, setDemoStatus] = useState<any>(null);
   const [demoStatusError, setDemoStatusError] = useState(false);
   const refreshDemoStatus = async () => {
@@ -2893,24 +2896,32 @@ function ConfigPage({ notify, refreshApp }: any) {
       setDemoLoading(false);
     }
   };
-  const loadDemo = async () => {
+  const loadDemo = async (mode: "complete" | "large") => {
+    const count = mode === "complete" ? "1,000" : "50,100";
     const confirmed = window.confirm(
-      "Load the large ferro-alloy demonstration dataset?\n\nThis replaces ALL current application data and generates 50,100 original MRs plus linked resampling sequences, final-flagged samples, changing dispositions, lifecycle audit events and varied supplier/material TAT. Generation may take several minutes.",
+      `Load the ${mode === "complete" ? "complete" : "large"} ferroalloy demonstration dataset?\n\nThis REPLACES current operational masters, specifications, receipts, samples, results and related audit/evaluation data in the active database. It creates plants, SMS, stores, suppliers, ferroalloy materials, chemical elements, illustrative material-specific specifications and ${count} original MRs plus linked resamples. User accounts and groups are retained. Use only a dedicated demo database.`,
     );
-    if (!confirmed) return;
+    if (!confirmed || demoLoading) return;
+    setDemoMode(mode);
     setDemoLoading(true);
     try {
-      const response = await apiFetch(API + "/config/load-demo", { method: "POST" });
+      const endpoint = mode === "complete" ? "/config/load-demo-complete" : "/config/load-demo";
+      const response = await apiFetch(API + endpoint, { method: "POST" });
       const data = await response.json();
       if (!response.ok) {
         notify(data.detail || "Demo data generation failed");
         return;
       }
+      setSpec({ material_id: "", version: "V1", status: "", effective_from: "", effective_to: "", attributes: [] });
+      setSpecGroupId("");
       await refreshDemoStatus();
-      notify(`${data.message} ${data.samples.toLocaleString()} samples and ${data.test_results.toLocaleString()} quality results created.`);
+      notify(`${data.message} ${data.plants} plants, ${data.sms_locations} SMS, ${data.stores} stores, ${data.materials} materials, ${data.suppliers} suppliers, ${data.quality_attributes} elements, ${data.specifications} specifications, ${data.samples.toLocaleString()} samples and ${data.test_results.toLocaleString()} results created.`);
       await reload();
+    } catch {
+      notify("Unable to finish the demo load request or refresh. Check the last successful load and database before retrying.");
     } finally {
       setDemoLoading(false);
+      setDemoMode(null);
     }
   };
   const selectSpecGroup = (groupId: string) => {
@@ -3185,12 +3196,12 @@ function ConfigPage({ notify, refreshApp }: any) {
               <div className="dataManagementGrid">
                 <article className="dataActionCard masterDataAction"><div className="dataActionIcon">M</div><div><h3>Reset Master Data</h3><p>Archives current plants, SMS/store locations, materials, suppliers, quality attributes and specifications.</p><ul><li>Receipt and laboratory transactions remain intact</li><li>Historical transaction references remain available</li><li>New transactions require fresh master configuration</li></ul></div><button type="button" className="dangerAction" disabled={demoLoading} onClick={resetMasters}>Reset Master Data</button></article>
                 <article className="dataActionCard demoDataAction"><div className="dataActionIcon">M</div><div><h3>Load Demo Master Data</h3><p>Set up ferro-alloy masters and illustrative chemistry specifications without generating transactions.</p><ul><li>2 plants, 3 SMS and 3 ferro-alloy stores</li><li>8 ferro-alloy grades, 12 suppliers and 10 elements</li><li>Grade-specific LSL, aim and USL in weight %</li><li>Existing transactions preserved; conflicting masters are not overwritten</li></ul></div><button type="button" className="primary" disabled={demoLoading} onClick={loadDemoMasters}>Load Demo Master Data</button></article>
-                <article className="dataActionCard demoDataAction"><div className="dataActionIcon">D</div><div><h3>Load Demonstration Data</h3><p>Replaces operational data with a deterministic ferro-alloy demonstration environment.</p><ul><li>8 ferro-alloy materials and 12 suppliers</li><li>50,100 original MRs across 3 locations</li><li>Final samples, multiple resamples and changing dispositions</li><li>Varied TAT, full audit history and pending workflows</li></ul>
+                <article className="dataActionCard demoDataAction"><div className="dataActionIcon">D</div><div><h3>Load Ferroalloy Demo Data</h3><p>Replaces operational data with a complete demonstration environment. Use a dedicated demo database.</p><ul><li>2 plants, 3 SMS and 3 ferroalloy stores</li><li>8 ferroalloy materials, 12 suppliers, 10 chemical elements and 8 approved illustrative specifications</li><li>1,000 original MRs (complete demo) or 50,100 original MRs (large volume test)</li><li>Linked resamples, final samples, dispositions and audit history</li></ul>
                   <dl className="demoLoadMetadata">
                     <div><dt>Last successful load</dt><dd>{demoStatusError ? "Unable to load status" : !demoStatus ? "Loading…" : demoStatus.last_loaded_at ? new Date(demoStatus.last_loaded_at).toLocaleString() : "No recorded load"}</dd></div>
                     <div><dt>{demoStatus?.loaded_database ? "Database used" : "Active database"}</dt><dd>{demoStatus ? (demoStatus.loaded_database || demoStatus.active_database).database : "—"}</dd></div>
                     {demoStatus && <div><dt>Server</dt><dd>{(demoStatus.loaded_database || demoStatus.active_database).host || "Local"}{(demoStatus.loaded_database || demoStatus.active_database).port ? `:${(demoStatus.loaded_database || demoStatus.active_database).port}` : ""}</dd></div>}
-                  </dl></div><button type="button" className="primary" disabled={demoLoading} onClick={loadDemo}>{demoLoading?"Generating Demo Data…":"Load Demo Data"}</button></article>
+                  </dl></div><button type="button" className="primary" disabled={demoLoading} onClick={() => loadDemo("complete")}>{demoMode === "complete" ? "Generating Complete Demo Data…" : "Load Complete Demo Dataset"}</button><button type="button" disabled={demoLoading} onClick={() => loadDemo("large")}>{demoMode === "large" ? "Generating Large Demo Data…" : "Load Large Demo Data (50,100 MRs)"}</button></article>
                 <SupersetDemo api={API} fetcher={apiFetch} busy={demoLoading} onBusy={setDemoLoading}/><article className="dataActionCard resetAppAction"><div className="dataActionIcon">!</div><div><h3>Reset Entire Application</h3><p>Permanently removes all operational master, transaction, quality, attention and audit data.</p><ul><li>User accounts and permissions are preserved</li><li>All receipt and result history is deleted</li><li>This operation cannot be undone</li></ul></div><button type="button" className="dangerAction" disabled={demoLoading} onClick={resetApp}>Reset Entire App</button></article>
               </div>
               <div className="dataSafetyNote"><b>Safety control</b><span>Every action requires confirmation immediately before execution. Demo generation and full reset are mutually locked while processing.</span></div>

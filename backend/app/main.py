@@ -661,6 +661,13 @@ def load_demo(db: Session=Depends(get_db)):
     return {"message": "Demo data loaded successfully.", **summary}
 
 
+@app.post("/api/v1/config/load-demo-complete")
+def load_demo_complete(db: Session=Depends(get_db)):
+    """Replace operational data with a complete, smaller demonstration dataset."""
+    summary = load_demo_data(db, sample_count=1_000)
+    return {"message": "Complete ferroalloy demo dataset loaded successfully.", **summary}
+
+
 def receipt_overview_conditions():
     return {
         'pending_sampling':Receipt.inspection_status.in_(['PENDING_SAMPLING','SAMPLING_IN_PROGRESS']),

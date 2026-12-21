@@ -1,6 +1,11 @@
 # Lifecycle demonstration data (v2)
 
-Configuration → Masters → Data Management → Load Demonstration Data now builds **50,100 original MRs**, plus their linked resampling receipt/sample histories. The final receipt, sample, result and audit-event totals are reported after generation; they are not fixed at 50,100 samples.
+Configuration → Masters → Data Management offers two complete dataset loaders:
+
+- **Load Complete Demo Dataset** (`POST /api/v1/config/load-demo-complete`): 1,000 original MRs for routine functional demonstrations.
+- **Load Large Demo Data (50,100 MRs)** (`POST /api/v1/config/load-demo`): the existing 50,100-original-MR volume testing dataset.
+
+Both create all operational masters before generating linked receipt/sample histories. Final receipt, sample, result and audit-event totals are reported after generation and include resampling sequences. Both replace operational data in the active database after confirmation; use a dedicated demo database.
 
 The generator is deterministic for a fixed anchor timestamp and random seed. All chemistry limits and business scenarios are synthetic and illustrative.
 
@@ -30,7 +35,7 @@ The final-disposition donut includes only explicitly final-flagged, approved lat
 
 The UI loader replaces operational masters, receipts, samples, results, workflow history and saved evaluation runs in its **active database**; it retains user accounts, groups and configuration. Its confirmation describes the replacement. Generation and replacement commit atomically; errors roll back instead of leaving a partially populated dataset.
 
-Use a dedicated demo database. During this local rebuild, the prior database was retained intact and the local application was switched to a separate persistent demo database. The private previous-connection record is kept locally outside Git, with restricted permissions. Future container deployments obtain these scenarios through the updated Load Demonstration Data action; they do not import this Mac's records automatically.
+Use a dedicated demo database. During this local rebuild, the prior database was retained intact and the local application was switched to a separate persistent demo database. The private previous-connection record is kept locally outside Git, with restricted permissions. Future container deployments obtain these scenarios through either full demo-data action; they do not import this Mac's records automatically.
 
 ## Validation
 

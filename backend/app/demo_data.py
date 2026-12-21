@@ -203,7 +203,7 @@ def _populate_demo_data(db, sample_count, now):
     materials, suppliers, locations, spec_map = _populate_demo_masters(db, now)
     receipt_rows, sample_rows, result_rows, disposition_rows = [], [], [], []
     audit_rows=[]
-    summary={'plants':2,'locations':3,'materials':len(materials),'suppliers':len(suppliers),'original_mrs':sample_count,'receipts':0,'samples':0,'test_results':0,'receipts_with_exceptions':0,'resampled_mrs':0,'repeat_resampled_mrs':0,'final_samples':0,'workflow_events':0,'disposition_transitions':0,'scenario_version':2}
+    summary={'plants':len({loc['plant_id'] for loc in locations}),'locations':len(locations),'sms_locations':len(locations),'stores':len(locations),'materials':len(materials),'suppliers':len(suppliers),'attribute_groups':1,'quality_attributes':len(ATTRIBUTE_NAMES),'specifications':len(spec_map),'specification_attributes':sum(len(s['attributes']) for s in spec_map.values()),'original_mrs':sample_count,'receipts':0,'samples':0,'test_results':0,'receipts_with_exceptions':0,'resampled_mrs':0,'repeat_resampled_mrs':0,'final_samples':0,'workflow_events':0,'disposition_transitions':0,'scenario_version':2}
     sample_counter=0;receipt_counter=0
     def flush():
         if receipt_rows:db.execute(insert(Receipt),receipt_rows)
@@ -217,9 +217,9 @@ def _populate_demo_data(db, sample_count, now):
         audit_rows.append(dict(id=new_id(),receipt_id=r['id'],sample_id=s['id'] if s else None,sample_no=s['sample_no'] if s else None,stage=stage,changed_at=at,username=actor,display_name=actor.replace('_',' ').title(),changes_json=json.dumps([dict(field=k,before=before,after=after) for k,before,after in changes])))
         summary['workflow_events']+=1
     for index in range(sample_count):
-        mi=index%8 if index<24 else rng.randrange(8)
-        si=index%12 if index<24 else rng.randrange(12)
-        material=materials[mi];supplier=suppliers[si];spec=spec_map[material['id']];loc=locations[index%3]
+        mi=index%len(materials) if index<24 else rng.randrange(len(materials))
+        si=index%len(suppliers) if index<24 else rng.randrange(len(suppliers))
+        material=materials[mi];supplier=suppliers[si];spec=spec_map[material['id']];loc=locations[index%len(locations)]
         case=index%20
         if case<8:
             outcome=rng.choices(['ACCEPTED','ACCEPTED_WITH_DEVIATION','CONDITIONALLY_ACCEPTED','REJECTED'],[76,12,4,8])[0]

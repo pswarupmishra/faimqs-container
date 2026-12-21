@@ -5,7 +5,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
 from app.demo_data import DemoMasterConflict, clear_all_data, load_demo_data, load_demo_master_data
-from app.models import Plant, SmsLocation, StoreLocation, QualityAttribute, Specification, SpecificationAttribute, MasterResetArchive, DemoDataLoad, AppUser, Material, Receipt, Sample, Supplier, TestResult, UserGroup, Disposition, ReceiptWorkflowLog
+from app.models import Plant, SmsLocation, StoreLocation, AttributeGroup, QualityAttribute, Specification, SpecificationAttribute, MasterResetArchive, DemoDataLoad, AppUser, Material, Receipt, Sample, Supplier, TestResult, UserGroup, Disposition, ReceiptWorkflowLog
 from datetime import datetime
 from collections import defaultdict
 from sqlalchemy import func
@@ -103,6 +103,71 @@ class DemoDataTests(unittest.TestCase):
         self.assertGreater(summary['resampled_mrs'],0)
         self.assertGreater(summary['repeat_resampled_mrs'],0)
         self.assertGreater(summary['disposition_transitions'],0)
+
+    def test_complete_demo_endpoint_loads_master_hierarchy_and_chemistry(self):
+        from app.main import load_demo_complete
+        from decimal import Decimal
+
+        # A newly deployed database needs no manual master-data preparation.
+        group = UserGroup(group_name="Administrators", page_permissions_json='["config"]', is_system=True)
+        self.db.add(group)
+        self.db.commit()
+        summary = load_demo_complete(self.db)
+        self.assertEqual(1000, summary["original_mrs"])
+        self.assertEqual(1000, self.db.query(Receipt).filter_by(resample_sequence=0).count())
+        self.assertEqual(1, self.db.query(UserGroup).count())
+        for key, model, expected in [
+            ("plants", Plant, 2), ("sms_locations", SmsLocation, 3),
+            ("stores", StoreLocation, 3), ("materials", Material, 8),
+            ("suppliers", Supplier, 12), ("attribute_groups", AttributeGroup, 1),
+            ("quality_attributes", QualityAttribute, 10), ("specifications", Specification, 8),
+            ("specification_attributes", SpecificationAttribute, 40),
+        ]:
+            self.assertEqual(expected, summary[key], key)
+            self.assertEqual(expected, self.db.query(model).count(), key)
+
+        # Each grade must use the appropriate elements and distinct, valid limits.
+        expected_elements = {
+            "FA000123": ("SI", {"SI", "C", "P", "S", "AL"}, "70", "75"),
+            "FA000124": ("MN", {"MN", "C", "SI", "P", "S"}, "70", "80"),
+            "FA000125": ("MN", {"MN", "SI", "C", "P", "S"}, "60", "70"),
+            "FA000126": ("CR", {"CR", "C", "SI", "P", "S"}, "60", "70"),
+            "FA000127": ("CR", {"CR", "C", "SI", "P", "S"}, "60", "70"),
+            "FA000128": ("V", {"V", "C", "SI", "AL", "P"}, "75", "82"),
+            "FA000129": ("MO", {"MO", "C", "SI", "P", "S"}, "60", "70"),
+            "FA000130": ("TI", {"TI", "AL", "SI", "C", "P"}, "65", "75"),
+        }
+        for material in self.db.query(Material):
+            self.assertEqual("FERRO_ALLOY", material.material_category)
+            spec = self.db.query(Specification).filter_by(material_id=material.id).one()
+            self.assertEqual("APPROVED", spec.status)
+            limits = {a.attribute.attribute_code: a for a in spec.attributes}
+            major, elements, lsl, usl = expected_elements[material.material_code]
+            self.assertEqual(elements, set(limits))
+            self.assertEqual(Decimal(lsl), limits[major].lsl)
+            self.assertEqual(Decimal(usl), limits[major].usl)
+            for attr in limits.values():
+                self.assertEqual("%", attr.attribute.uom)
+                self.assertTrue(attr.mandatory)
+                self.assertTrue(0 <= attr.lsl <= attr.aim_value <= attr.usl <= 100)
+
+        # Receipts, locations, and results always point to the masters seeded above.
+        receipts = self.db.query(Receipt).join(Plant, Receipt.plant_id == Plant.id).join(
+            SmsLocation, Receipt.sms_id == SmsLocation.id).join(
+            StoreLocation, Receipt.store_id == StoreLocation.id).join(
+            Specification, Receipt.specification_id == Specification.id).join(
+            Supplier, Receipt.supplier_id == Supplier.id).filter(
+            SmsLocation.plant_id == Receipt.plant_id,
+            StoreLocation.sms_id == Receipt.sms_id,
+            Specification.material_id == Receipt.material_id)
+        self.assertEqual(summary["receipts"], receipts.count())
+        results = self.db.query(TestResult).join(Sample, TestResult.sample_id == Sample.id).join(
+            Receipt, Sample.receipt_id == Receipt.id).join(
+            SpecificationAttribute, TestResult.specification_attribute_id == SpecificationAttribute.id).filter(
+            SpecificationAttribute.specification_id == Receipt.specification_id)
+        self.assertEqual(summary["test_results"], results.count())
+        self.assertGreater(summary["final_samples"], 0)
+        self.assertGreater(summary["resampled_mrs"], 0)
 
     def test_demo_has_coherent_final_flags_multiround_links_and_varied_completed_tat(self):
         now=datetime(2026,12,19,12)

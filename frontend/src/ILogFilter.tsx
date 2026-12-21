@@ -4,7 +4,7 @@ import PopupBrand from './PopupBrand';
 
 export type Filters = Record<string,string[]|string>;
 export const labels:Record<string,string> = {
-  mr:'MR ID', receipt:'Receipt ID', sample:'Sample ID', final_sample:'Final sample',
+  mr:'MID', receipt:'Receipt ID', sample:'Sample ID', final_sample:'Final sample',
   sequence:'Resample sequence', action:'Event', disposition:'Disposition status',
   sample_status:'Sample status', changed_at:'Status date and time (IST)', user:'User'
 };
@@ -85,7 +85,7 @@ function FilterMenu({controls,column,anchor,close}:{
   return <dialog ref={ref} aria-label={'Filter '+label} onCancel={close}
     onClick={e=>{if(e.target===ref.current) close()}}
     style={{position:'fixed',margin:0,padding:0,width:320,maxWidth:'95vw',maxHeight:'95vh',border:0,borderRadius:16,
-      fontSize:'0.9rem',fontWeight:400,textTransform:'none',letterSpacing:'normal',textAlign:'left',boxShadow:'0 12px 42px #00163338'}}>
+      fontSize:'calc(0.9rem * var(--user-font-scale,1))',fontWeight:400,textTransform:'none',letterSpacing:'normal',textAlign:'left',boxShadow:'0 12px 42px #00163338'}}>
     <div style={{padding:16,display:'grid',gap:10}}>
       <PopupBrand/>
       <strong>{label}</strong>

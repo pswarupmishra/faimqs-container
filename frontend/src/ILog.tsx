@@ -9,8 +9,8 @@ import {FilterHeader,filterRequest,labels,type FilterControls,type Filters} from
 
 const borderModes = [
   ['standard','Standard table'],
-  ['grid','Full grid with MR dividers'],
-  ['dividers','MR dividers only'],
+  ['grid','Full grid with MID dividers'],
+  ['dividers','MID dividers only'],
 ] as const;
 type BorderMode = typeof borderModes[number][0];
 
@@ -115,7 +115,7 @@ export default function ILog({api, fetcher,userId}:{api:string; fetcher:typeof f
   return <section className="panel">
     {network && <MRNetwork mr={network} api={api} fetcher={fetcher} storeIds={storeIds} close={()=>setNetwork(null)}/> }
     <div className="tatTop ilogHeading">
-      <div><h2>Workflow history</h2><p>{pivot ? 'Event counts by MR, receipt and sample' : 'Grouped by MR ID · Earliest events first within each MR'} · Original MR location · {dateBasis==='mr'?'Complete history of MRs received in the period':dateBasis==='sample'?'History of samples created in the period and their receipt actions':'Only events in the period'} · Both dates inclusive.</p></div>
+      <div><h2>Workflow history</h2><p>{pivot ? 'Event counts by MID, receipt and sample' : 'Grouped by MID · Earliest events first within each MID'} · Original MR location · {dateBasis==='mr'?'Complete history of MRs received in the period':dateBasis==='sample'?'History of samples created in the period and their receipt actions':'Only events in the period'} · Both dates inclusive.</p></div>
       <div className="ilogFilters">
         <LocationTreeFilter locations={scope.locations} selected={scope.selected}
           disabled={scope.busy||!!scope.error} onChange={ids=>{scope.change(ids);setPage(1)}}/>
@@ -139,8 +139,8 @@ export default function ILog({api, fetcher,userId}:{api:string; fetcher:typeof f
           onClick={()=>{if(pivot!==Boolean(index)){changeLayout(Boolean(index))}}}>{label}</button>)}
       </div>
     </div>
-    {pivot ? <p className="muted">A checkmark means one event. Select a checkmark or count to view details. Each page includes up to 50 MRs. Receipt-only events have no linked sample.</p> :
-    <p className="muted">MR ID is the original receipt number. Final sample shows whether the linked sample is currently marked final. Statuses reflect the event time. A dash means no value was recorded for that event.</p>}
+    {pivot ? <p className="muted">A checkmark means one event. Select a checkmark or count to view details. Each page includes up to 50 MIDs. Receipt-only events have no linked sample.</p> :
+    <p className="muted">MID is the Material ID shared by the original receipt and all its resamples. Final sample shows whether the linked sample is currently marked final. Statuses reflect the event time. A dash means no value was recorded for that event.</p>}
     {filtered && <div className="gridHeaderFilterStatus" style={{flexWrap:'wrap'}}>
       {Object.entries(filters).map(([key,value])=><button key={key} onClick={()=>apply(key)}
         title={Array.isArray(value)?value.map(v=>v||'(Blanks)').join(', '):value}>
@@ -162,7 +162,7 @@ export default function ILog({api, fetcher,userId}:{api:string; fetcher:typeof f
               <input type="checkbox" checked={useTableFilters} onChange={e=>{setUseTableFilters(e.target.checked);setPage(1)}}/>
               Use table filters ({filterCount})
             </label> : <button type="button" onClick={()=>changeLayout(false)}>Edit table filters</button>}
-          <span className="ilogPageCount">{pivot && <>{new Set(data.rows.map(row=>row.mr||row.receipt)).size} MRs · </>}
+          <span className="ilogPageCount">{pivot && <>{new Set(data.rows.map(row=>row.mr||row.receipt)).size} MIDs · </>}
             {data.rows.length.toLocaleString()} {data.rows.length===1?'event':'events'} on this page
           </span>
           {!pivot && <div className="ilogBorderSwitch" role="group" aria-label="Table borders">
@@ -258,7 +258,7 @@ function ClassicPivot({open,rows,columns }:{open:(mr:string)=>void;rows:Entry[];
   </>;
   return <div className="tablewrap">
     <table aria-label="iLog classic pivot" style={{fontVariantNumeric:'tabular-nums'}}>
-      <thead><tr>{['MR ID','Receipt ID','Resample sequence','Sample ID','Final sample',...columns,'Total'].map(name=>
+      <thead><tr>{['MID','Receipt ID','Resample sequence','Sample ID','Final sample',...columns,'Total'].map(name=>
         <th key={name} scope="col" style={{whiteSpace:'normal',minWidth:88}}>{name}</th>)}</tr></thead>
       {[...families].map(([mr,events])=>{
         const groups = groupRows(events, row=>JSON.stringify([row.receipt,row.sample]));

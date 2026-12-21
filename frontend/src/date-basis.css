@@ -8,7 +8,7 @@ dialog.dateBasisDialog {width:min(480px,94vw);max-height:90vh;padding:24px;borde
 .dateBasisDialog p,.dateBasisDialog small {display:block;line-height:1.5;font-size:calc(13px * var(--user-font-scale,1));margin:4px 0}
 .dateBasisDialog button.dateBasisOption {display:flex;align-items:center;justify-content:space-between;gap:14px;background:transparent;color:inherit;width:100%;white-space:normal;text-align:left;font-weight:400;border-radius:14px;padding:12px 14px 9px;margin-top:10px;border:1px solid #8895aa50}
 .dateBasisDialog button.dateBasisOption[aria-pressed=true] {background:rgba(0,122,255,.09);border-color:#3488ed}
-.dateBasisOption b {color:var(--ap-blue);font-size:18px}
+.dateBasisOption b {color:var(--ap-blue);font-size:calc(18px * var(--user-font-scale,1))}
 .dateBasisDialog footer {display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
 .baselineWindowRow {display:flex;align-items:end;flex-wrap:wrap;gap:10px;grid-column:1/-1}
 .baselineWindowRow>label {flex:1 1 180px}

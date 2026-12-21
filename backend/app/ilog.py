@@ -35,7 +35,7 @@ def filter_columns(db, original):
     action = case((change('Final sample').is_not(None), 'Sample marked final'),
                   else_=case(dict(enumerate(STAGES, 1)), value=Log.stage))
     return {
-        'mr': original.receipt_no, 'receipt': Receipt.receipt_no,
+        'mr': Receipt.material_identity, 'receipt': Receipt.receipt_no,
         'sample': func.coalesce(func.nullif(Log.sample_no, ''), Log.sample_id),
         'final_sample': case((Sample.is_final, 'Y'), else_='N'),
         'sequence': cast(Receipt.resample_sequence, String),
@@ -94,19 +94,19 @@ def read_ilog(db, date_from: date | None, date_to: date | None, page: int, pivot
     offset = (page - 1) * PAGE_SIZE
     if pivot:
         # Page whole MR families, keeping the date predicate on their events too.
-        families = (events.with_entities(original.receipt_no, Receipt.material_identity)
-                    .distinct().order_by(original.receipt_no, Receipt.material_identity)
+        families = (events.with_entities(Receipt.material_identity)
+                    .distinct().order_by(Receipt.material_identity)
                     .offset(offset).limit(PAGE_SIZE + 1).all())
         has_next = len(families) > PAGE_SIZE
-        events = events.filter(Receipt.material_identity.in_([identity for _, identity in families[:PAGE_SIZE]]))
+        events = events.filter(Receipt.material_identity.in_([identity for identity, in families[:PAGE_SIZE]]))
 
     sample_key = func.coalesce(func.nullif(Log.sample_no, ''), Log.sample_id)
     group = case((sample_key.is_not(None), 1), (Log.stage == 11, 2), else_=0)
     window = events.with_entities(Log.id, Receipt.receipt_no.label("receipt"),
-                                  Receipt.resample_sequence, Receipt.inspection_status, original.receipt_no.label("mr"),
+                                  Receipt.resample_sequence, Receipt.inspection_status, Receipt.material_identity.label("mr"),
                                   group.label("event_group"), sample_key.label("sample_key"), Log.changed_at)
     if not pivot:
-        window = (window.order_by(original.receipt_no, Log.changed_at, Receipt.receipt_no, group, sample_key, Log.id)
+        window = (window.order_by(Receipt.material_identity, Log.changed_at, Receipt.receipt_no, group, sample_key, Log.id)
                   .offset(offset).limit(PAGE_SIZE + 1))
     window = window.subquery()
     # Fetch the audit payload and final flag only for this page.
@@ -146,9 +146,9 @@ def mr_network(db, mr, store_ids=None):
         Supplier.supplier_name, Supplier.supplier_code
     ).outerjoin(Supplier, Supplier.id == Receipt.supplier_id).filter(
         Receipt.resample_sequence == 0, *receipt_scope(store_ids, receipt=Receipt))
-    original = originals.filter(Receipt.receipt_no == mr).first()
+    original = originals.filter(Receipt.material_identity == mr).first()
     if not original:
-        raise HTTPException(404, "MR unavailable in this location.")
+        raise HTTPException(404, "MID unavailable in this location.")
 
     peers = originals.filter(Receipt.supplier_id == original.supplier_id,
                              Receipt.material_id == original.material_id)
@@ -162,7 +162,7 @@ def mr_network(db, mr, store_ids=None):
     before, after = [], []
     if original.receipt_datetime:
         order = (Receipt.receipt_datetime, Receipt.receipt_no)
-        anchor = (original.receipt_datetime, mr)
+        anchor = (original.receipt_datetime, original.receipt_no)
         before = peers.filter(tuple_(*order) < anchor).order_by(
             *(field.desc() for field in order)).limit(3).all()[::-1]
         after = peers.filter(tuple_(*order) > anchor).order_by(*order).limit(3).all()
@@ -181,7 +181,7 @@ def mr_network(db, mr, store_ids=None):
             node['samples'].append(dict(id=receipt.sample_id, sample=receipt.sample_no, final=bool(receipt.is_final)))
 
     def branch(row):
-        return dict(mr=row.receipt_no,
+        return dict(mr=row.material_identity,
                     receipt_date=row.receipt_datetime.date().isoformat() if row.receipt_datetime else None,
                     receipts=list(families[row.material_identity].values()))
 

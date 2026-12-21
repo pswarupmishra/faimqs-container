@@ -8,7 +8,7 @@ from app.database import Base
 from app.models import (Plant,SmsLocation,StoreLocation,Material,Supplier,Specification,SpecificationAttribute,
                         QualityAttribute,AttributeGroup,Receipt,Sample,TestResult,ReceiptWorkflowLog)
 from app.schemas import ReceiptCreate,ReceiptOut,SampleCreate,ResultIn,DispositionIn
-from app.main import (create_receipt,receipt_identity_check,resample_form,receipt_detail,submit_receipt,create_sample,
+from app.main import (suggest_internal_batch,create_receipt,receipt_identity_check,resample_form,receipt_detail,submit_receipt,create_sample,
                       mark_sample_final,sample_action,save_results,submit_results,approve_results,disposition,receipts,material_quality_register,batch_analysis)
 from app.receipt_identity import identity,ensure_receipt_identity_schema
 from app.sqi.data import extract
@@ -23,6 +23,26 @@ class ReceiptResamplingTests(unittest.TestCase):
         db.commit()
     def tearDown(self):self.db.close();self.engine.dispose()
     def create(self,**changes): return create_receipt(ReceiptCreate(**dict(self.fields,**changes)),self.db)
+    def test_auto_batch_rechecks_on_save_but_manual_reuse_is_allowed(self):
+        number=suggest_internal_batch(self.db)["internal_batch_no"]
+        first=self.create(internal_batch_no=number,auto_internal_batch=True)
+        self.assertEqual(first.internal_batch_no,number)
+        second=self.create(internal_batch_no=number,auto_internal_batch=True)
+        self.assertNotEqual(second.internal_batch_no,number)
+        self.assertNotEqual(second.material_identity,first.material_identity)
+        manual=self.create(internal_batch_no=number,po_no="PO-2")
+        self.assertEqual(manual.internal_batch_no,number)
+
+    def test_receipt_grid_sample_numbers(self):
+        receipt=self.create()
+        self.assertEqual(ReceiptOut.model_validate(receipt).sample_numbers, [])
+        for number in ("LAB-02","LAB-01"):
+            self.db.add(Sample(receipt_id=receipt.id, sample_no=number))
+        self.db.commit()
+        rows=receipts(limit=10, search="lab-02", db=self.db)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(ReceiptOut.model_validate(rows[0]).sample_numbers, ["LAB-01","LAB-02"])
+
     def sample(self,r,value):
         db=self.db;submit_receipt(r.id,db); s=create_sample(r.id,SampleCreate(),db); sid=s['id']
         for action in ['collect','send-to-lab','receive-at-lab','start-testing']:sample_action(sid,action,db)

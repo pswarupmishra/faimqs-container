@@ -13,6 +13,7 @@
     "@types/react-dom": "latest",
     "@vitejs/plugin-react": "latest",
     "@xyflow/react": "^13.1.0",
+    "jspdf": "^4.2.1",
     "qrcode-generator": "^2.0.4",
     "react": "latest",
     "react-dom": "latest",

@@ -12,6 +12,22 @@ def lifecycle_bucket(chain,samplemap,decisions):
     if completed:return 'ready_to_mark'
     return latest.inspection_status
 
+def sampling_pass(chain, samplemap):
+    # Only call for MIDs with an initial sample. A draft receipt is not a pass.
+    return 'multi_pass' if any(r.resample_sequence > 0 and samplemap[r.id] for r in chain) else 'single_pass'
+
+PASS_OUTCOMES = (*sorted(TERMINAL), 'WIP')
+
+MARKING = ('marked_final','pending_final','marking_wip')
+
+def pass_result(chain, samplemap, decisions):
+    receipt = next(r for r in reversed(chain) if samplemap[r.id])
+    decision = decisions.get(receipt.id)
+    if decision and decision.disposition in TERMINAL and decision.disposition == receipt.inspection_status:
+        marked = any(getattr(s,'is_final',False) for s in samplemap[receipt.id])
+        return decision.disposition, 'marked_final' if marked else 'pending_final'
+    return 'WIP', 'marking_wip'
+
 def summarize_dimensions(receipts,samples,dispositions,results,start,end):
     chains=defaultdict(list);samplemap=defaultdict(list);resultmap=defaultdict(list);decisions={};locations={}
     for r in receipts:chains[r.material_identity or r.id].append(r)
@@ -21,7 +37,7 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
     for chain in chains.values():
         chain.sort(key=lambda r:(r.resample_sequence,r.receipt_datetime,r.id));initial=chain[0];latest=chain[-1]
         if initial.resample_sequence!=0 or (start is not None and not start<=initial.receipt_datetime<end) or not all((initial.plant_id,initial.sms_id,initial.store_id)):continue
-        loc=locations.setdefault(initial.store_id,{'workflow':defaultdict(int),'release':defaultdict(int),'quality':defaultdict(int),'samples':defaultdict(int),'tests':defaultdict(int),'_materials':set(),'_suppliers':set(),'_specs':set(),'_attrs':set(),'_tat':[],'location_mismatches':0,'lifecycle':{'total':0,'no_initial':0,'finalized':0,'ready_to_mark':0,'incomplete':defaultdict(int)},'final_dispositions':{'pending_marking':0,'flagged':0,'eligible':0,'pending':0,'superseded':0,'counts':{'ACCEPTED':0,'ACCEPTED_WITH_DEVIATION':0,'CONDITIONALLY_ACCEPTED':0,'REJECTED':0}}})
+        loc=locations.setdefault(initial.store_id,{'workflow':defaultdict(int),'release':defaultdict(int),'quality':defaultdict(int),'samples':defaultdict(int),'tests':defaultdict(int),'_materials':set(),'_suppliers':set(),'_specs':set(),'_attrs':set(),'_tat':[],'location_mismatches':0,'lifecycle':{'total':0,'single_pass':0,'multi_pass':0,'no_initial':0,'finalized':0,'ready_to_mark':0,'incomplete':defaultdict(int)},'final_dispositions':{'pending_marking':0,'flagged':0,'eligible':0,'pending':0,'superseded':0,'counts':{'ACCEPTED':0,'ACCEPTED_WITH_DEVIATION':0,'CONDITIONALLY_ACCEPTED':0,'REJECTED':0}}})
         if any((r.plant_id,r.sms_id,r.store_id)!=(initial.plant_id,initial.sms_id,initial.store_id) for r in chain):
             loc['location_mismatches']+=1;continue
         latest_counts=loc.setdefault('latest_dispositions',{'eligible':0,'pending':0,'total':0,'counts':{'ACCEPTED':0,'ACCEPTED_WITH_DEVIATION':0,'CONDITIONALLY_ACCEPTED':0,'REJECTED':0}})
@@ -33,6 +49,30 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
             else:latest_counts['pending']+=1
         lifecycle=loc['lifecycle'];lifecycle['total']+=1
         bucket=lifecycle_bucket(chain,samplemap,decisions)
+        if 'pass_outcomes' not in lifecycle:
+            lifecycle['node_details'] = {node: defaultdict(int) for node in
+                                         ('no_initial', 'finalized', 'single_pass:WIP', 'multi_pass:WIP')}
+            lifecycle['pass_outcomes'] = {key:dict.fromkeys(PASS_OUTCOMES,0) for key in ('single_pass','multi_pass')}
+            lifecycle['marking_links'] = {
+                key:{status:dict.fromkeys(MARKING,0) for status in PASS_OUTCOMES}
+                for key in lifecycle['pass_outcomes']
+            }
+        details = lifecycle['node_details']
+        sampling_group = 'no_initial'
+        if bucket == 'no_initial':
+            details[bucket][initial.inspection_status] += 1
+        else:
+            key=sampling_pass(chain,samplemap)
+            sampling_group = key
+            lifecycle[key]+=1
+            status, marking = pass_result(chain,samplemap,decisions)
+            if bucket == 'finalized':
+                details[bucket][status] += 1
+            if status == 'WIP':
+                sampled = next(r for r in reversed(chain) if samplemap[r.id])
+                details[key + ':WIP'][sampled.inspection_status] += 1
+            lifecycle['pass_outcomes'][key][status]+=1
+            lifecycle['marking_links'][key][status][marking]+=1
         if bucket in ('no_initial','finalized','ready_to_mark'):lifecycle[bucket]+=1
         else:lifecycle['incomplete'][bucket]+=1
         loc['_materials'].add(initial.material_id)
@@ -41,11 +81,23 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
         loc['workflow'][latest.inspection_status]+=1
         release=getattr(latest,'release_state',None)
         if release:loc['release'][release]+=1
+        # A material chain contributes once to each reconciliation row it touches.
+        sample_rows = set()
+        sample_mids = loc.setdefault('sample_mids', defaultdict(int))
         if latest.inspection_status in TERMINAL:loc['quality'][latest.inspection_status]+=1
         for r in chain:
             spec=getattr(r,'specification_id',None)
             if spec:loc['_specs'].add(spec)
             for s in samplemap[r.id]:
+                approval = 'approved' if s.sample_status == 'RESULTS_APPROVED' else 'unapproved'
+                flag = 'final' if getattr(s, 'is_final', False) else 'not_final'
+                kind = getattr(s, 'sample_type', 'UNKNOWN')
+                type_key = 'type_'+kind if kind in ('INITIAL','RETEST','CONFIRMATORY') else 'type_OTHER'
+                sample_rows.update(('total', type_key, f'{approval}_{flag}'))
+                if kind in ('RETEST','CONFIRMATORY'):
+                    sample_rows.add('additional')
+                loc['samples'][sampling_group] += 1
+                loc['samples'][f'{approval}_{flag}'] += 1
                 loc['samples']['total']+=1
                 loc['samples'][s.sample_status]+=1
                 loc['samples']['final']+=int(bool(getattr(s,'is_final',False)))
@@ -62,7 +114,7 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
                         final['eligible']+=1;final['counts'][decision.disposition]+=1
                     else:final['pending']+=1
                 loc['samples']['resample']+=int(r.resample_sequence>0)
-                loc['samples']['type_'+str(getattr(s,'sample_type','UNKNOWN'))]+=1
+                loc['samples'][type_key]+=1
             for t in resultmap[r.id]:
                 loc['tests']['total']+=1
                 loc['_attrs'].add(t.attribute_id)
@@ -76,7 +128,10 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
             d=decisions.get(r.id)
             if not d or d.disposition not in TERMINAL or d.disposition!=r.inspection_status or d.decided_at<r.receipt_datetime or not samplemap[r.id] or any(s.sample_status!='RESULTS_APPROVED' for s in samplemap[r.id]):valid=False;break
             ds.append(d)
-        if valid and all(chain[i+1].receipt_datetime>=ds[i].decided_at for i in range(len(chain)-1)):
+        completed = valid and all(chain[i+1].receipt_datetime>=ds[i].decided_at for i in range(len(chain)-1))
+        for row in sample_rows:
+            sample_mids[row] += 1
+        if completed:
             loc['_tat'].append((ds[-1].decided_at-initial.receipt_datetime).total_seconds()/3600)
     for loc in locations.values():
         loc['lifecycle']['incomplete']=dict(loc['lifecycle']['incomplete'])

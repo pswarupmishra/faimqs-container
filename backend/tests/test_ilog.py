@@ -28,9 +28,12 @@ class ILogTest(unittest.TestCase):
                     sample_no="S1" if minute==31 else "S2", username="tester",
                     changed_at=datetime(2026,1,1,18,minute),
                     changes_json=json.dumps([dict(field="Sample status", after="COLLECTED")])))
-            graph = mr_network(db, "R0", "store0")
+            graph = mr_network(db, "m", "store0")
             self.assertEqual(graph["supplier"], {"name":"Test Supplier", "code":"SUP1"})
             self.assertEqual(graph["receipt_date"], "2025-12-15")
+            self.assertEqual(graph["mr"], "m")
+            self.assertEqual(read_ilog(db,None,None,1,options_for="mr")["values"],["m"])
+            self.assertEqual(read_ilog(db,None,None,1,pivot=True,filters={"mr":["R0"]})["rows"],[])
             network = graph["receipts"]
             self.assertEqual([node["receipt"] for node in network], ["R0", "R1"])
             self.assertEqual(network[0]["samples"], [])
@@ -42,7 +45,7 @@ class ILogTest(unittest.TestCase):
             self.assertEqual([row["final_sample"] for row in rows], ["N", "Y"])
             self.assertEqual([row["final_sample_status"] for row in rows], [None, "ACCEPTED"])
             self.assertEqual(rows[0]["changed_at"],"2026-01-01T18:30:00+00:00")
-            self.assertEqual((rows[0]["mr"],rows[0]["receipt"],rows[0]["sample"]),("R0","R1","S2"))
+            self.assertEqual((rows[0]["mr"],rows[0]["receipt"],rows[0]["sample"]),("m","R1","S2"))
             self.assertEqual(rows[0]["sample_status"],"COLLECTED")
             self.assertIsNone(rows[0]["disposition"])
             for stage in (11, 1):

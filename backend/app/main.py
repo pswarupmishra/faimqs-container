@@ -164,7 +164,7 @@ async def authenticate_api(request:Request,call_next):
         elif path.startswith("/api/v1/documentation/"): required={"docs"}
         elif path.startswith("/api/v1/samples/"): required={"receipts"}
         elif path.startswith("/api/v1/receipts"):
-            required={"new"} if (request.method=="POST" and path in {"/api/v1/receipts","/api/v1/receipts/identity-check"}) or path.endswith("/resample-form") else {"dashboard","receipts","report"}
+            required={"new"} if (request.method=="POST" and path in {"/api/v1/receipts","/api/v1/receipts/identity-check"}) or path.endswith(("/resample-form","/internal-batch-suggestion")) else {"dashboard","receipts","report"}
         elif path.startswith("/api/v1/config/"): required={"config"} if request.method!="GET" else {"config","new"}
         elif path in {"/api/v1/materials","/api/v1/suppliers"}: required={"config","new","analysis","report"}
         if required and not pages.intersection(required): return JSONResponse({"detail":"You do not have access to this application page"},status_code=403)
@@ -693,7 +693,8 @@ def receipts(limit: int = Query(500, ge=1, le=5000), release_state: Optional[str
         query=query.join(Material,Material.id==Receipt.material_id).join(Supplier,Supplier.id==Receipt.supplier_id).filter(or_(
             Receipt.receipt_no.ilike(term),Material.material_code.ilike(term),Material.material_name.ilike(term),
             Supplier.supplier_name.ilike(term),Receipt.supplier_batch_no.ilike(term),Receipt.inspection_status.ilike(term),
-            Receipt.release_state.ilike(term),Receipt.material_identity.ilike(term)))
+            Receipt.release_state.ilike(term),Receipt.material_identity.ilike(term),
+            Receipt.samples.any(Sample.sample_no.ilike(term))))
     return query.order_by(Receipt.receipt_datetime.desc()).limit(limit).all()
 
 @app.get("/api/v1/reports/material-quality-register")
@@ -1036,6 +1037,21 @@ def batch_analysis(
 def identity_matches(db, key):
     return db.query(Receipt).options(joinedload(Receipt.samples)).filter(Receipt.material_identity==key).order_by(Receipt.resample_sequence.desc()).all()
 
+def batch_in_use(db, number):
+    return db.query(Receipt.id).filter(
+        func.upper(func.trim(Receipt.internal_batch_no)) == number.strip().upper()
+    ).first() is not None
+
+
+@app.get("/api/v1/receipts/internal-batch-suggestion")
+def suggest_internal_batch(db: Session = Depends(get_db)):
+    for _ in range(10):
+        number = "IB-" + secrets.token_hex(6).upper()
+        if not batch_in_use(db, number):
+            return {"internal_batch_no": number}
+    raise HTTPException(503, "Could not suggest an internal batch number")
+
+
 @app.post("/api/v1/receipts/identity-check")
 def receipt_identity_check(data: dict, db: Session=Depends(get_db)):
     if any(not str(data.get(k) or '').strip() for k in IDENTITY_FIELDS if k not in ('grn_no','vehicle_no')):
@@ -1069,6 +1085,9 @@ def create_receipt(data: ReceiptCreate, db: Session=Depends(get_db), request: Re
     # Serialize receipt identity/sequence and receipt-number allocation across workers.
     if db.get_bind().dialect.name == 'postgresql':
         db.execute(text('LOCK TABLE receipts IN SHARE ROW EXCLUSIVE MODE'))
+    # Another receipt may have used the suggestion since the form opened.
+    if data.auto_internal_batch and not data.resample_of_id and batch_in_use(db, data.internal_batch_no):
+        data = data.model_copy(update=suggest_internal_batch(db))
     key=identity(data.model_dump()); matches=identity_matches(db,key)
     if any(sample.is_final for receipt in matches for sample in receipt.samples):
         raise HTTPException(409,"A final sample has been designated. No further resampling is allowed for this material identity.")
@@ -1088,7 +1107,7 @@ def create_receipt(data: ReceiptCreate, db: Session=Depends(get_db), request: Re
     transaction_at=data.receipt_datetime or datetime.utcnow()
     spec=source.specification if source else resolve_spec(db,data.material_id,data.supplier_id,transaction_at)
     if not spec: raise HTTPException(400,f"No quality specification version existed on {transaction_at:%Y-%m-%d %H:%M} for this material.")
-    payload=data.model_dump(exclude={"receipt_datetime","resample_of_id"})
+    payload=data.model_dump(exclude={"receipt_datetime","resample_of_id","auto_internal_batch"})
     r=Receipt(receipt_no=next_no(db,Receipt,"FA-RCV"), specification_id=spec.id, receipt_datetime=transaction_at,
               plant_code=plant.plant_code,sms_code=sms.sms_code,store_code=store.store_code,material_identity=key,resample_sequence=matches[0].resample_sequence+1 if matches else 0,resample_of_id=source.id if source else None,**payload)
     db.add(r); db.flush()

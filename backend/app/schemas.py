@@ -141,6 +141,7 @@ class SpecificationCreate(BaseModel):
         return self
 
 class ReceiptCreate(BaseModel):
+    auto_internal_batch: bool = False
     resample_of_id: Optional[str] = None
     plant_id: str
     sms_id: str
@@ -162,6 +163,7 @@ class ReceiptOut(ORM):
     material_identity: Optional[str] = None
     resample_sequence: int = 0
     resample_of_id: Optional[str] = None
+    sample_numbers: list[str] = Field(default_factory=list)
     has_sample: bool = False
     can_resample: bool = False
     receipt_no: str

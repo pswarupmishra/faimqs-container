@@ -1,3 +1,4 @@
+import SampleReconciliation from './SampleReconciliation';
 import DateBasis,{dateLabels,useDateBasis} from './DateBasis';
 import React, {useEffect, useState} from 'react';
 import './executive-home.css';
@@ -6,11 +7,13 @@ import LocationTreeFilter from './LocationTreeFilter';
 import useLocationSelection from './useLocationSelection';
 
 const CRITICALITY_EVIDENCE_VERSION=1;
-const EXECUTIVE_KPI_VERSION=3;
+const EXECUTIVE_KPI_VERSION=4;
 
 type Location = {id:string; plant_id:string; plant_name:string; sms_id:string; sms_name:string; store_name:string};
 
 export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,userId}:{userId:string;api:string;fetcher:typeof fetch;openBaseline:()=>void;openWorkflow?:(id:string)=>Promise<void>}) {
+  const [exporting,setExporting]=useState(false);
+  const [pdfError,setPdfError]=useState('');
   const [dateBasis,setDateBasis]=useDateBasis('home');
   const [locations,setLocations]=useState<Location[]>([]);
   const [busy,setBusy]=useState(true), [error,setError]=useState('');
@@ -40,7 +43,7 @@ export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,use
     const loadKpis=async()=>{
       for(let attempt=0;attempt<2;attempt++) {
         try {
-          const response=await fetcher(`${api}/dashboard/resampling?date_from=${date(start)}&date_to=${date(end)}&date_basis=${dateBasis}`);
+          const response=await fetcher(`${api}/dashboard/resampling?v=${EXECUTIVE_KPI_VERSION}&date_from=${date(start)}&date_to=${date(end)}&date_basis=${dateBasis}`,{cache:"no-store"});
           if(response.ok){const body=await response.json();if(body.kpi_version===EXECUTIVE_KPI_VERSION)return body;}
           else if(response.status<500&&response.status!==404)throw new Error('Unable to load location KPIs.');
           if(attempt===1)throw new Error('Updated location KPIs are unavailable. Please retry.');
@@ -88,10 +91,34 @@ export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,use
     return()=>{active=false};
   },[api,fetcher,days,dateBasis,kpiAttempt,CRITICALITY_EVIDENCE_VERSION,EXECUTIVE_KPI_VERSION]);
   const shown=locations.filter(x=>(selectedLocations===null||selectedLocations.includes(x.id))&&`${x.plant_name} ${x.sms_name} ${x.store_name}`.toLowerCase().includes(search.toLowerCase().trim()));
+  async function download(){
+    setExporting(true);
+    setPdfError('');
+    try {
+      const {downloadOverview}=await import('./overviewPdf');
+      await downloadOverview(shown.map(x=>({
+        name:x.store_name,site:x.plant_name+' / '+x.sms_name,
+        data:kpis[x.id],criticality:criticalityError?null:criticality[x.id]??{},
+        period:periodLabel+' · '+dateLabels[dateBasis]
+      })));
+    }catch{
+      setPdfError('Could not create the PDF. Please retry.');
+    }finally{setExporting(false)}
+  }
   return <div className="executiveHome">
     <section className="executiveIntro">
       <div><span className="executiveEyebrow">LOCATION INTELLIGENCE</span><h2>Your operations, at a glance.</h2><p>One KPI workspace for every plant, steel melting shop and store combination.</p></div>
-      <span className="executivePhase"><i/>Executive overview</span>
+      <div className="overviewActions">
+        <span className="executivePhase"><i/>Executive overview</span>
+        <button type="button" className="overviewDownload" onClick={download}
+          disabled={exporting||!shown.length||busy||!!error||kpiBusy||!!kpiError||criticalityBusy||!customValid}
+          title="Download one A4 page per visible location">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 21H4V3h10l5 5v3M14 3v5h5M14 12v8m-4-4 4 4 4-4"/>
+          </svg>{exporting?'Preparing PDF…':'Download PDF'}
+        </button>
+        {pdfError&&<small role="alert">{pdfError}</small>}
+      </div>
     </section>
     <section className="executiveLocations" aria-labelledby="location-heading">
       <div className="executiveTools">
@@ -116,7 +143,11 @@ export default function ExecutiveHome({api,fetcher,openBaseline,openWorkflow,use
             <span className="executiveConfigured">Location KPIs</span>
           </header>
           <ExecutiveMrCard drilldown={{dateBasis,api,fetcher,openWorkflow,storeId:x.id,dateFrom:kpis[x.id]?.date_from,dateTo:kpis[x.id]?.date_to,scope:`${x.plant_name} / ${x.sms_name} / ${x.store_name}`,period:periodLabel+" · "+dateLabels[dateBasis]}} openBaseline={openBaseline} criticality={criticality[x.id]} criticalityBusy={criticalityBusy} criticalityError={criticalityError} data={kpis[x.id]} busy={kpiBusy} error={kpiError} scope={`${x.plant_name} / ${x.sms_name} / ${x.store_name}`} period={`${periodLabel} · original receipt date · including today`} retry={()=>setKpiAttempt(n=>n+1)}/>
-          <footer><span className="executivePeriodTag">{periodLabel}</span> All KPIs in this panel apply to <strong>{x.plant_name} / {x.sms_name} / {x.store_name}</strong>.</footer>
+          <footer className="locationFooter"><div><span className="executivePeriodTag">{periodLabel}</span> All KPIs in this panel apply to <strong>{x.plant_name} / {x.sms_name} / {x.store_name}</strong>.</div>
+            <SampleReconciliation scope={x.plant_name+' / '+x.sms_name+' / '+x.store_name}
+              period={periodLabel+' · '+dateLabels[dateBasis]} disabled={kpiBusy||!!kpiError||!customValid}
+              retry={()=>setKpiAttempt(n=>n+1)} dimensions={kpis[x.id]?.dimensions}/>
+          </footer>
         </article>)}</div>
         :<div className="executiveEmpty"><h3>{locations.length?'No matching locations':'No active locations configured'}</h3><p>{locations.length?'Try another plant or search term.':'Add plants, SMS locations and stores in Configuration to populate this overview.'}</p>{(search||selectedLocations!==null)&&<button onClick={()=>{setSearch('');setSelectedLocations(null)}}>Clear filters</button>}</div>}
     </section>

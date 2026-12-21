@@ -19,6 +19,20 @@ class WaterfallDrilldownTests(unittest.TestCase):
   for store,loc in report['locations'].items():
    lifecycle=loc['dimensions']['lifecycle']
    expected={'total':lifecycle['total'],'initial_created':lifecycle['total']-lifecycle['no_initial'],'no_initial':lifecycle['no_initial'],'finalized':lifecycle['finalized'],'ready_to_mark':lifecycle['ready_to_mark'],**lifecycle['incomplete']}
+   self.assertEqual(lifecycle['single_pass']+lifecycle['multi_pass'],expected['initial_created'])
+   expected.update({key:lifecycle[key] for key in ('single_pass','multi_pass')})
+   for key,outcomes in lifecycle['pass_outcomes'].items():
+    self.assertEqual(sum(outcomes.values()),lifecycle[key])
+    expected.update({key+':'+status:n for status,n in outcomes.items()})
+   for status in lifecycle['pass_outcomes']['single_pass']:
+    expected['combined:'+status]=sum(values[status] for values in lifecycle['pass_outcomes'].values())
+   for key,links in lifecycle['marking_links'].items():
+    for status,counts in links.items():
+     self.assertEqual(sum(counts.values()),lifecycle['pass_outcomes'][key][status])
+     for target,n in counts.items():
+      expected[target]=expected.get(target,0)+n
+   self.assertEqual(sum(expected[k] for k in ('marked_final','pending_final','marking_wip')),expected['initial_created'])
+   expected['lifecycle_pending']=lifecycle['total']-lifecycle['finalized']
    for bucket,count in expected.items():
     data=lifecycle_details(start,end,store,bucket,'',0,1,self.db)
     self.assertEqual(data['total'],count,(store,bucket))

@@ -3,8 +3,6 @@ import './mr-network.css';
 
 type Supplier={name:string|null;code:string|null};
 type Receipt={receipt:string;sequence:number;disposition:string;samples:{id:string;sample:string;final:boolean}[]};
-// iLog keys the MR by its original receipt. Keep the full key for API calls.
-const mrNumber=(id:string)=>'MR No. '+id.replace(/^FA-RCV-/, '');
 const receiptDate=new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeZone:'UTC'});
 type Branch={mr:string;receipt_date:string|null;receipts:Receipt[]};
 type Network=Branch & {supplier:Supplier;before:Branch[];after:Branch[]};
@@ -15,7 +13,7 @@ const outcomes:Record<string,string>={
 
 export function MRLink({mr,open}:{mr:string;open:(mr:string)=>void}){
   return <span className="mrLink"><span>{mr}</span>
-    <button type="button" aria-haspopup="dialog" aria-label={'View network for '+mr} title="View MR network" onClick={()=>open(mr)}>
+    <button type="button" aria-haspopup="dialog" aria-label={'View network for '+mr} title="View MID network" onClick={()=>open(mr)}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <path d="M7 11 16 6M7 13l9 5"/><circle cx="5" cy="12" r="3"/><circle cx="18.5" cy="5" r="3"/><circle cx="18.5" cy="19" r="3"/>
       </svg>
@@ -50,16 +48,16 @@ export default function MRNetwork({mr,api,fetcher,storeIds,close}:{mr:string;api
   return <dialog ref={dialog} className="mrNetwork" aria-labelledby="networkTitle" onCancel={close}
     onClick={e=>{if(e.target===dialog.current)close()}}>
     <header><img src="/jsw-group-logo.webp" alt="JSW"/>
-      <div><h2 id="networkTitle">MR network</h2>
-        <small>{rows ? 'Current MR · '+rows.length+' receipt'+(rows.length===1?'':'s')+' · '+count+' sample'+(count===1?'':'s') : mr}</small>
+      <div><h2 id="networkTitle">MID network</h2>
+        <small>{rows ? 'Current MID · '+rows.length+' receipt'+(rows.length===1?'':'s')+' · '+count+' sample'+(count===1?'':'s') : mr}</small>
       </div>
-      <button type="button" aria-label="Close MR network" onClick={close}>×</button>
+      <button type="button" aria-label="Close MID network" onClick={close}>×</button>
     </header>
     {graph ? <Graph graph={graph} inspect={select}/> : <div role="status" style={{padding:32}}>
       {error ? <>Unable to load this network. <button onClick={()=>setRetry(n=>n+1)}>Retry</button></> : 'Loading receipt history…'}
     </div>}
     {selected && <Comparison sample={selected} api={api} fetcher={fetcher} close={()=>select(undefined)}/>}
-    <footer>Final shows the marked sample’s disposition. Latest shows the last recorded disposition when no sample is marked final. Select a sample badge to compare results. Select the supplier to compare up to three earlier and three later MRs for this material, plant, SMS and store. Each sample shows its receipt’s disposition. The Final badge marks the individual sample.</footer>
+    <footer>Final shows the marked sample’s disposition. Latest shows the last recorded disposition when no sample is marked final. Select a sample badge to compare results. Select the supplier to compare up to three earlier and three later MIDs for this material, plant, SMS and store. Each sample shows its receipt’s disposition. The Final badge marks the individual sample.</footer>
   </dialog>
 }
 
@@ -100,7 +98,7 @@ function Graph({graph,inspect}:{graph:Network;inspect:(s:Selection)=>void}){
   const nodes:Node[]=[{
     id:supplier.name || 'Supplier unavailable',label:['Supplier',supplier.code].filter(Boolean).join(' · '),
     x:30,y:0,width:204,kind:'mrSupplier',expanded,
-    hint:related ? (expanded?'−  Hide nearby MRs':'+  Show nearby MRs'):'No other matching MRs',
+    hint:related ? (expanded?'−  Hide nearby MIDs':'+  Show nearby MIDs'):'No other matching MIDs',
     toggle:related ? ()=>{setExpanded(!expanded);setOpened([])} : undefined
   }];
   const branches=expanded?[...before,graph,...after]:[graph];
@@ -112,23 +110,23 @@ function Graph({graph,inspect}:{graph:Network;inspect:(s:Selection)=>void}){
     const visible=!collapsed && (current||opened.includes(branch.mr));
     const samples=branch.receipts.reduce((n,r)=>n+r.samples.length,0);
     const slots=visible?branch.receipts.reduce((n,r)=>n+Math.max(1,r.samples.length),0):1;
-    const center=y+(slots-1)*57;
+    const center=y+(slots-1)*66;
     if(current)currentY=center;
     const index=nodes.length;
     nodes.push({
-      id:branch.mr,receiptDate:branch.receipt_date,summary:<MRStatus receipts={branch.receipts}/>,label:current?'Current MR':previous?'Previous MR':'Later MR',
+      id:branch.mr,receiptDate:branch.receipt_date,summary:<MRStatus receipts={branch.receipts}/>,label:current?'Current MID':previous?'Previous MID':'Later MID',
       kind:current?'mrOrigin':previous?'mrPrevious':'mrLater',
       x:collapsed?384:294,y:center,width:246,parent:0,expanded:visible,
       hint:collapsed||current?undefined:(visible?'−  Hide receipts':'+  '+branch.receipts.length+' receipt'+(branch.receipts.length===1?'':'s')+' · '+samples+' sample'+(samples===1?'':'s')),
       toggle:collapsed||current?undefined:()=>setOpened(visible?opened.filter(id=>id!==branch.mr):[...opened,branch.mr])
     });
-    if(!visible){y+=114;continue}
+    if(!visible){y+=132;continue}
     for(const r of branch.receipts){
       const n=Math.max(1,r.samples.length);
       const parent=nodes.length;
-      nodes.push({id:r.receipt,label:'Receipt · '+(r.sequence?'Resample '+r.sequence:'Initial'),x:600,y:y+(n-1)*57,width:220,parent:index});
-      r.samples.forEach((s,i)=>nodes.push({selection:{id:s.id,sample:s.sample,receipt:r.receipt},id:s.sample,label:'Sample',x:900,y:y+i*114,width:278,parent,status:r.disposition,final:s.final}));
-      y+=114*n;
+      nodes.push({id:r.receipt,label:'Receipt · '+(r.sequence?'Resample '+r.sequence:'Initial'),x:600,y:y+(n-1)*66,width:220,parent:index});
+      r.samples.forEach((s,i)=>nodes.push({selection:{id:s.id,sample:s.sample,receipt:r.receipt},id:s.sample,label:'Sample',x:900,y:y+i*132,width:278,parent,status:r.disposition,final:s.final}));
+      y+=132*n;
     }
   }
   let height=Math.max(308,y-30);
@@ -137,15 +135,15 @@ function Graph({graph,inspect}:{graph:Network;inspect:(s:Selection)=>void}){
     currentY=height/2;
   }else if(expanded && !opened.length){
     const mrNodes=nodes.filter(node=>node.parent===0);
-    const spacing=114;
-    const treeHeight=height-related*114;
+    const spacing=132;
+    const treeHeight=height-related*132;
     height=Math.max(treeHeight,related*spacing+144);
     mrNodes.forEach((node,i)=>{node.y=height/2+(i-related/2)*spacing});
     const shift=height/2-currentY;
     for(const node of nodes)if(!node.kind)node.y+=shift;
     currentY=height/2;
   }
-  if(branches.length===1 && y===198){
+  if(branches.length===1 && y===216){
     for(const node of nodes)node.y=height/2;
     currentY=height/2;
   }
@@ -194,9 +192,9 @@ function Graph({graph,inspect}:{graph:Network;inspect:(s:Selection)=>void}){
   return <>
     <div className="mrCompare">
       {expanded && <>
-      <span>{before.length} previous</span><b>Current · {mrNumber(graph.mr)}</b><span>{after.length} later</span>
+      <span>{before.length} previous</span><b>Current · {graph.mr}</b><span>{after.length} later</span>
       </>}
-      <button type="button" aria-expanded={!collapsed} title={collapsed?'Restore receipts and samples':'Show supplier and MRs only'}
+      <button type="button" aria-expanded={!collapsed} title={collapsed?'Restore receipts and samples':'Show supplier and MIDs only'}
         onClick={()=>{
           cancelAnimationFrame(frame.current);
           setOffsets([]);
@@ -205,7 +203,7 @@ function Graph({graph,inspect}:{graph:Network;inspect:(s:Selection)=>void}){
         }}>{collapsed?'Expand':'Collapse'}</button>
       {expanded && <button type="button" onClick={()=>activate(nodes[0],0)}>Current only</button>}
     </div>
-    <div ref={viewport} className="mrViewport" tabIndex={0} aria-label={collapsed?'Supplier and MRs only':'Supplier to MR to receipts to samples'}>
+    <div ref={viewport} className="mrViewport" tabIndex={0} aria-label={collapsed?'Supplier and MIDs only':'Supplier to MID to receipts to samples'}>
     <div className="mrCanvas" style={{height,width}}>
       <svg width={width} height={height} aria-hidden="true">
         <defs><marker id="mrArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#6598da"/></marker></defs>
@@ -245,9 +243,7 @@ function Graph({graph,inspect}:{graph:Network;inspect:(s:Selection)=>void}){
             {receiptDate.format(new Date(node.receiptDate))}
           </time>}
         </div>
-        <strong title={node.summary ? 'Original receipt · '+node.id : undefined}>
-          {node.summary ? mrNumber(node.id) : node.id}
-        </strong>
+        <strong className={node.summary?'midValue':undefined}>{node.id}</strong>
         {node.summary}
         {node.hint && <em>{node.hint}</em>}
         {node.selection && <div><button type="button" className="mrOutcome" data-result={node.status}

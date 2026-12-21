@@ -4,7 +4,7 @@
 :root[data-app-theme=saas]{--ap-blue:#0c66e4;--ap-blue-hover:#0055cc;--ap-blue-active:#0747a6;--ap-blue-tint:#e9f2ff;--ap-bg:#f7f8f9;--ap-text:#172b4d;--ap-secondary:#626f86;--ap-grey-button:#f1f2f4;--ap-divider:#b3b9c4;--ap-border-soft:#dcdfe4;--theme-radius:4px;--theme-nav:#f7f8f9;--theme-nav-text:#44546f;--theme-shadow:0 1px 2px #091e4226}
 :root[data-app-font=arial]{--ap-font:Arial,Helvetica,sans-serif}
 :root[data-app-font=georgia]{--ap-font:Georgia,'Times New Roman',serif}
-:root :is(body,button,input,select,textarea,dialog){font-family:var(--ap-font)}
+:root :is(body,button,input,select,textarea,dialog,option,pre,code,kbd,samp,svg text){font-family:var(--ap-font)}
 :root[data-app-theme]:not([data-app-theme=default]) :is(.panel,.card,.hero,.loginCard,.executiveLocation,.executiveLocationCard,.alertsSupplierCard,dialog){border-radius:var(--theme-radius)!important;box-shadow:var(--theme-shadow);border-color:var(--ap-border-soft)}
 :root[data-app-theme]:not([data-app-theme=default]) .app>aside{background:var(--theme-nav)!important;color:var(--theme-nav-text);border-right:1px solid var(--ap-border-soft)}
 :root[data-app-theme]:not([data-app-theme=default]) .app>aside :is(button,.brand b,.brand small,.asideFoot){color:var(--theme-nav-text)}

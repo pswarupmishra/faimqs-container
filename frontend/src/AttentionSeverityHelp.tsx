@@ -8,9 +8,9 @@ function EvidenceChart({event:e}:{event:Obj}) {
   if(zs.length){
     const max=Math.max(4,...zs.map(Math.abs)), y=(v:number)=>155-v/max*110, x=(i:number)=>80+i*600/Math.max(1,zs.length-1);
     return <svg viewBox="0 0 800 320" role="img" aria-label="Triggering observation window in standard deviations from the baseline mean" style={{width:'100%',background:'#f5f8ff',borderRadius:8}}>
-      {[-3,-2,-1,0,1,2,3].map(z=><g key={z}><line x1="65" x2="710" y1={y(z)} y2={y(z)} stroke={Math.abs(z)===3?'#b42318':'#b8c9e0'} strokeDasharray={z?'5 4':undefined}/><text x="720" y={y(z)+4} fontSize="12">{z>0?'+':''}{z}σ</text></g>)}
+      {[-3,-2,-1,0,1,2,3].map(z=><g key={z}><line x1="65" x2="710" y1={y(z)} y2={y(z)} stroke={Math.abs(z)===3?'#b42318':'#b8c9e0'} strokeDasharray={z?'5 4':undefined}/><text x="720" y={y(z)+4} fontSize="calc(12px * var(--user-font-scale,1))">{z>0?'+':''}{z}σ</text></g>)}
       <polyline points={zs.map((z,i)=>`${x(i)},${y(z)}`).join(' ')} fill="none" stroke="#2454ac" strokeWidth="3"/>
-      {zs.map((z,i)=><g key={i}><circle cx={x(i)} cy={y(z)} r="6" fill="#b42318"/><text x={x(i)} y={y(z)-12} fontSize="12" textAnchor="middle">{fmt(z)}σ</text><text x={x(i)} y="290" fontSize="12" textAnchor="middle">{i===zs.length-1?'Triggered result':`Point ${i+1}`}</text></g>)}
+      {zs.map((z,i)=><g key={i}><circle cx={x(i)} cy={y(z)} r="6" fill="#b42318"/><text x={x(i)} y={y(z)-12} fontSize="calc(12px * var(--user-font-scale,1))" textAnchor="middle">{fmt(z)}σ</text><text x={x(i)} y="290" fontSize="calc(12px * var(--user-font-scale,1))" textAnchor="middle">{i===zs.length-1?'Triggered result':`Point ${i+1}`}</text></g>)}
     </svg>;
   }
   const value=Number(e.observed_value),lo=e.lsl,hi=e.usl;
@@ -20,8 +20,8 @@ function EvidenceChart({event:e}:{event:Obj}) {
   return <svg viewBox="0 0 800 180" role="img" aria-label="Observed result compared with specification limits" style={{width:'100%',background:'#f5f8ff',borderRadius:8}}>
     <line x1="80" x2="700" y1="90" y2="90" stroke="#9eb2ce" strokeWidth="5"/>
     {lo!=null&&hi!=null&&<line x1={x(lo)} x2={x(hi)} y1="90" y2="90" stroke="#8cc8a6" strokeWidth="14"/>}
-    {[[lo,'LSL'],[hi,'USL']].map(([v,label])=>v==null?null:<g key={label}><line x1={x(Number(v))} x2={x(Number(v))} y1="60" y2="120" stroke="#b42318" strokeDasharray="4 3"/><text x={x(Number(v))} y="145" textAnchor="middle" fontSize="14">{label} {fmt(v)}</text></g>)}
-    <circle cx={x(value)} cy="90" r="8" fill="#b42318"/><text x={x(value)} y="40" fontSize="15" textAnchor="middle">Actual {fmt(value)}</text>
+    {[[lo,'LSL'],[hi,'USL']].map(([v,label])=>v==null?null:<g key={label}><line x1={x(Number(v))} x2={x(Number(v))} y1="60" y2="120" stroke="#b42318" strokeDasharray="4 3"/><text x={x(Number(v))} y="145" textAnchor="middle" fontSize="calc(14px * var(--user-font-scale,1))">{label} {fmt(v)}</text></g>)}
+    <circle cx={x(value)} cy="90" r="8" fill="#b42318"/><text x={x(value)} y="40" fontSize="calc(15px * var(--user-font-scale,1))" textAnchor="middle">Actual {fmt(value)}</text>
   </svg>;
 }
 function Calculation({event:e}:{event:Obj}){

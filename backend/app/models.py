@@ -190,6 +190,10 @@ class Receipt(Base):
     samples = relationship("Sample", cascade="all, delete-orphan")
 
     @property
+    def sample_numbers(self):
+        return sorted(sample.sample_no for sample in self.samples)
+
+    @property
     def has_sample(self):
         return bool(self.samples)
 

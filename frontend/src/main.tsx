@@ -74,6 +74,7 @@ function DataGrid({
   children,
   initialPageSize = 10,
   initialDirection = "asc",
+  initialSort = 0,
   exportName = "grid-data",
   onSearchChange,
 }: {
@@ -83,13 +84,14 @@ function DataGrid({
   children: (pageRows: any[]) => React.ReactNode;
   initialPageSize?: number;
   initialDirection?: "asc" | "desc";
+  initialSort?: number;
   exportName?: string;
   onSearchChange?: (query:string)=>void;
 }) {
   const [headerFilters,setHeaderFilters]=useState<HeaderFilters>({});
   const [query, setQuery] = useState(""),
     [columnFilters, setColumnFilters] = useState<Record<string, string>>({}),
-    [sortKey, setSortKey] = useState("0"),
+    [sortKey, setSortKey] = useState(String(initialSort)),
     [direction, setDirection] = useState<string>(initialDirection),
     [pageSize, setPageSize] = useState(initialPageSize),
     [page, setPage] = useState(1);
@@ -262,6 +264,22 @@ function App() {
     receipt_datetime: localDateTime(),
   });
   const [identityCheck,setIdentityCheck]=useState<any>(null),[identityError,setIdentityError]=useState(""),[receiptBusy,setReceiptBusy]=useState(false);
+  const [batchHint,setBatchHint]=useState("");
+  useEffect(()=>{
+    if(tab!=="new" || form.resample_of_id || form.auto_internal_batch===false || form.internal_batch_no)return;
+    let active=true;
+    setBatchHint("Suggesting a batch number…");
+    apiFetch(API+"/receipts/internal-batch-suggestion",{cache:"no-store"})
+      .then(response=>{if(!response.ok)throw Error();return response.json()})
+      .then(({internal_batch_no})=>{
+        if(!active)return;
+        setForm((current:any)=>current.internal_batch_no || current.resample_of_id || current.auto_internal_batch===false
+          ? current : {...current,internal_batch_no,auto_internal_batch:true});
+        setBatchHint("");
+      })
+      .catch(()=>{if(active)setBatchHint("Suggestion unavailable. Enter a batch number manually.")});
+    return ()=>{active=false};
+  },[tab,form.resample_of_id,form.internal_batch_no,form.auto_internal_batch]);
   const identityFields=["plant_id","sms_id","store_id","material_id","supplier_id","supplier_batch_no","internal_batch_no","po_no","grn_no","vehicle_no"];
   const identityKey=JSON.stringify(identityFields.map(k=>form[k]||""));
   useEffect(()=>{
@@ -317,7 +335,9 @@ const r = await apiFetch(API + "/receipts", {
     }
     const created=await r.json();
     setMsg(created.resample_sequence>0?`Resampling record created (sequence ${created.resample_sequence}). Continue the sampling workflow.`:"Receipt created with the quality specification effective on the receipt date.");
-    setForm({...form,resample_of_id:undefined});
+    if(form.auto_internal_batch && created.internal_batch_no!==form.internal_batch_no)
+      setMsg("Receipt created. The suggestion was already in use, so the assigned internal batch is "+created.internal_batch_no+".");
+    setForm({...form,resample_of_id:undefined,internal_batch_no:"",auto_internal_batch:undefined});
     if(created.resample_sequence>0&&authUser.pages?.includes("receipts"))await openReceipt(created.id);else setTab("receipts");
     load();
     }catch(e){setMsg(e instanceof Error?e.message:"Unable to create receipt")}finally{setReceiptBusy(false)}
@@ -645,8 +665,11 @@ const r = await apiFetch(API + url, {
                     required={!['vehicle_no', 'grn_no'].includes(k)}
                     disabled={!!form.resample_of_id}
                     value={form[k]}
-                    onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                    onChange={(e) => setForm({ ...form, [k]: e.target.value,
+                      ...(k==="internal_batch_no"?{auto_internal_batch:false}:{}) })}
                   />
+                  {k==="internal_batch_no" && !form.resample_of_id && form.auto_internal_batch!==false &&
+                    <span className="hint">{form.auto_internal_batch?"Unique suggestion · Edit to use your own batch number.":batchHint}</span>}
                 </label>
               ))}
               <label>
@@ -2639,8 +2662,8 @@ function AttentionPage({ notify, resample }: any) {
     </>
   );
 }
-function ResamplingCell({row,resample}:any){
-  return <div className="resamplingCell"><span className="samplingSequence">{row.resample_sequence>0?`Resampling ${row.resample_sequence}`:"Initial · 0"}</span><small title={row.material_identity}>{row.material_identity||"—"}</small>{row.can_resample===true&&resample&&<button type="button" onClick={e=>{e.stopPropagation();resample(row.id)}}>Resampling</button>}</div>;
+function ResamplingCell({row,resample,showIdentity=true}:any){
+  return <div className="resamplingCell"><span className="samplingSequence">{row.resample_sequence>0?`Resampling ${row.resample_sequence}`:"Initial · 0"}</span>{showIdentity&&<small title={row.material_identity}>{row.material_identity||"—"}</small>}{row.can_resample===true&&resample&&<button type="button" onClick={e=>{e.stopPropagation();resample(row.id)}}>Resampling</button>}</div>;
 }
 function ReceiptTable({
   rows,
@@ -2662,11 +2685,15 @@ function ReceiptTable({
   return (
     <DataGrid
       onSearchChange={remoteSearch?setSearchQuery:undefined}
+      initialSort={3}
       initialDirection={remoteSearch?'desc':'asc'}
       rows={searchRows??rows}
-      searchText={(r) => `${r.receipt_no} ${r.material.material_code} ${r.material.material_name} ${r.supplier.supplier_name} ${r.supplier_batch_no} ${r.inspection_status} ${r.release_state} ${r.material_identity||""} ${r.resample_sequence??0}`}
+      searchText={(r) => `${r.receipt_no} ${r.sample_numbers?.join(" ") || ""} ${r.material.material_code} ${r.material.material_name} ${r.supplier.supplier_name} ${r.supplier_batch_no} ${r.inspection_status} ${r.release_state} ${r.material_identity||""} ${r.resample_sequence??0}`}
       sortOptions={[
-        ["Receipt date / number", (r) => r.receipt_datetime || r.receipt_no],
+        ["MID", (r) => r.material_identity || ""],
+        ["Receipt", (r) => r.receipt_no],
+        ["Sample ID", (r) => r.sample_numbers?.join(", ") || ""],
+        ["Receipt date", (r) => r.receipt_datetime || ""],
         ["Material", (r) => r.material.material_name],
         ["Supplier", (r) => r.supplier.supplier_name],
         ["Quantity", (r) => Number(r.quantity)],
@@ -2677,7 +2704,9 @@ function ReceiptTable({
       <FilterableTable>
         <thead>
           <tr>
+            <th title="Material ID">MID</th>
             <th>Receipt</th>
+            <th>Sample ID</th>
             <th>Material</th>
             <th>Supplier</th>
             <th>Supplier Batch</th>
@@ -2685,13 +2714,15 @@ function ReceiptTable({
             <th>Qty</th>
             <th>Quality Status</th>
             <th>Release</th>
-            <th>Sampling / Material ID</th>
+            <th>Sampling</th>
           </tr>
         </thead>
         <tbody>
           {gridRows.map((r) => (
             <tr key={r.id} onClick={() => open(r.id)}>
+              <td style={{minWidth:"18ch",maxWidth:"22ch",overflowWrap:"anywhere"}}>{r.material_identity || "—"}</td>
               <td className="link">{r.receipt_no}</td>
+              <td>{r.sample_numbers?.join(", ") || "—"}</td>
               <td>
                 <b>{r.material.material_code}</b>
                 <br />
@@ -2711,7 +2742,7 @@ function ReceiptTable({
               <td>
                 <Badge>{r.release_state}</Badge>
               </td>
-              <td><ResamplingCell row={r} resample={resample}/></td>
+              <td><ResamplingCell showIdentity={false} row={r} resample={resample}/></td>
             </tr>
           ))}
         </tbody>

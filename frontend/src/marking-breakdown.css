@@ -1,0 +1,44 @@
+.midFlow .midNode button.midChartIcon {
+  position:absolute;right:3px;top:3px;margin:0;padding:0;width:21px;height:21px;min-height:0;
+  display:grid;place-items:center;border-radius:50%;border:0;box-shadow:none;
+  color:var(--node-color);background:color-mix(in srgb,var(--node-color) 12%,transparent)
+}
+.midFlow .midChartIcon::before {display:none}
+.midFlow .midSource .midChartIcon {right:6px}
+dialog.markingBreakdown {
+  --mb-tint:#889ab01a;--mb-rule:#8795ac33;--mb-surface:white;--mb-accent:#1262bd;
+  box-sizing:border-box;width:min(660px,94vw);max-height:90dvh;overflow:auto;padding:clamp(16px,3vw,28px);
+  background:var(--mb-surface);font-size:calc(13px * var(--user-font-scale,1));font-variant-numeric:tabular-nums;
+  line-height:1.45;overscroll-behavior:contain;
+}
+.markingBreakdown h2 {font-size:1.7em;margin:12px 0 4px;letter-spacing:-.035em;color:inherit}
+.mbTop,.mbTools,.mbTotal,.mbTools>div,.mbTools button {display:flex;align-items:center;flex-wrap:wrap}
+.mbTop,.mbTools {justify-content:space-between;gap:10px}
+.mbTop>button {border-radius:50%;background:var(--mb-tint);color:inherit;font-size:calc(20px * var(--user-font-scale,1));width:32px;height:32px;padding:0}
+.mbSub {font-size:.92em;opacity:.8}
+.mbTotal {gap:7px;margin:12px 0 4px}
+.mbTotal strong {font-size:2.4em;letter-spacing:-.045em;line-height:1.25}
+.mbTotal span {background:var(--mb-tint);border-radius:14px;padding:4px 10px;font-size:.92em}
+.mbTools {margin:20px 0 12px}
+.mbTools>div {border-radius:13px;padding:3px;background:var(--mb-tint)}
+.markingBreakdown .mbTools button {gap:5px;padding:7px 10px;font-size:.92em;font-weight:550;line-height:1.4;box-shadow:none;background:transparent;color:inherit;border:0;border-radius:10px}
+.markingBreakdown .mbTools button[aria-pressed=true] {background:var(--mb-surface);color:var(--mb-accent);box-shadow:0 1px 5px #142e5326}
+.mbPlot {padding:18px;border-radius:18px;background:var(--mb-tint);display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center}
+.mbLegend {flex:1 1 235px;display:grid;gap:12px}
+.mbLegend>div {display:grid;grid-template-columns:9px minmax(0,1fr) auto 4.2em;align-items:center;gap:6px 9px}
+.mbLegend i {height:9px;border-radius:50%}
+.mbLegend span:last-of-type {text-align:right;opacity:.8}
+.mbTrack,.mbStack {border-radius:99px;overflow:hidden;background:var(--mb-rule);display:flex}
+.mbTrack {grid-column:1/-1;height:9px}
+.mbTrack>div {border-radius:inherit}
+.mbStack {flex:0 0 100%;height:22px}
+.mbRing {display:grid;place-items:center;width:150px;max-width:100%;font-size:1.4em}
+.mbRing>* {grid-area:1/1}
+.mbRing svg {width:100%;height:auto}
+.mbTable {margin-top:16px;overflow:auto}
+.markingBreakdown .mbTable table {width:100%;min-width:0;border-collapse:collapse}
+.markingBreakdown .mbTable :is(th,td) {padding:9px 6px;text-align:right;border-bottom:1px solid var(--mb-rule);color:inherit;white-space:normal}
+.markingBreakdown .mbTable th:first-child {text-align:left}
+.mbTable tbody th {font-weight:450}
+.mbTable tfoot {font-weight:650;background:var(--mb-tint)}
+:root[data-app-theme=dark] dialog.markingBreakdown {--mb-surface:#22242a;--mb-accent:#96c5ff;color:#f4f6ff}

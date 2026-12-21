@@ -7,7 +7,7 @@ import LocationTreeFilter from './LocationTreeFilter';
 import useLocationSelection from './useLocationSelection';
 
 const CRITICALITY_EVIDENCE_VERSION=1;
-const EXECUTIVE_KPI_VERSION=5;
+const EXECUTIVE_KPI_VERSION=6;
 
 type Location = {id:string; plant_id:string; plant_name:string; sms_id:string; sms_name:string; store_name:string};
 

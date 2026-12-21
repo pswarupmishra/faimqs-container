@@ -67,6 +67,7 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
             sampling_group = key
             lifecycle[key]+=1
             status, marking = pass_result(chain,samplemap,decisions)
+            if status in TERMINAL:loc['quality'][status]+=1
             if marking == 'pending_final':
                 lifecycle['pending_by_stage'][bucket] += 1
             if bucket == 'finalized':
@@ -87,7 +88,6 @@ def summarize_dimensions(receipts,samples,dispositions,results,start,end):
         # A material chain contributes once to each reconciliation row it touches.
         sample_rows = set()
         sample_mids = loc.setdefault('sample_mids', defaultdict(int))
-        if latest.inspection_status in TERMINAL:loc['quality'][latest.inspection_status]+=1
         for r in chain:
             spec=getattr(r,'specification_id',None)
             if spec:loc['_specs'].add(spec)

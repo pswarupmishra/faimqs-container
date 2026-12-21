@@ -38,6 +38,17 @@ class BatchAnalysisTests(unittest.TestCase):
     def tearDown(self):
         self.db.close()
 
+    def test_mid_search_and_consolidation(self):
+        for sequence,receipt in enumerate(self.db.query(Receipt).order_by(Receipt.receipt_no)):
+            receipt.material_identity='MID-ABC123'
+            receipt.resample_sequence=sequence
+        self.db.commit()
+        data=batch_analysis(reference_fields='material_identity',search='mid-abc',db=self.db)
+        self.assertEqual([(b['reference_id'],b['receipt_count']) for b in data['batches']],[('MID-ABC123',2)])
+        self.assertEqual(batch_analysis(search='MID-other',db=self.db)['total_receipts'],0)
+        combined=batch_analysis(reference_fields='material_identity,internal_batch_no',db=self.db)
+        self.assertEqual(len(combined['batches']),2)
+
     def test_location_scope_filters_before_limit_grouping_and_series(self):
         rows=self.db.query(Receipt).order_by(Receipt.receipt_no).all()
         rows[0].store_id='location-a';rows[1].store_id='location-b';self.db.commit()

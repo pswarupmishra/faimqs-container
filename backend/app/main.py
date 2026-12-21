@@ -867,6 +867,7 @@ def supplier_performance_attribute_trend(attribute_id:str,material_id:Optional[s
         "lcl":center-3*sigma,"ucl":center+3*sigma,"cpk":min(distances) if distances else None}}
 
 ANALYSIS_REFERENCE_FIELDS = {
+    "material_identity",
     "supplier_batch_no", "internal_batch_no", "receipt_no", "grn_no", "po_no",
     "vehicle_no", "plant_code", "sms_code", "store_code",
 }
@@ -900,7 +901,7 @@ def batch_analysis(
         query = query.filter(or_(
             Receipt.receipt_no.ilike(term), Receipt.supplier_batch_no.ilike(term),
             Receipt.internal_batch_no.ilike(term), Receipt.po_no.ilike(term),
-            Receipt.grn_no.ilike(term), Receipt.vehicle_no.ilike(term),
+            Receipt.grn_no.ilike(term), Receipt.vehicle_no.ilike(term), Receipt.material_identity.ilike(term),
         ))
     receipt_limit = max(1, min(receipt_limit, 5000))
     total_receipts = query.count()

@@ -4,6 +4,7 @@ type Metric={title:string;value:number|null;unit?:string;formula:string;example:
 export function locationMetrics(data?:Data){
   const d=data||{}, dim=d.dimensions||{}, w=dim.workflow||{}, q=dim.quality||{}, r=dim.release||{}, s=dim.samples||{}, t=dim.tests||{}, c=dim.coverage||{}, tat=dim.tat||{};
   const latest='Counts distinct original MRs using their latest sampling sequence at this location. Includes current resampling status; counts each MR once.';
+  const qualityBasis='One count per MID using the latest receipt with a sample. An unsampled resample retains the previous decision. The recorded disposition must match the sampled receipt status.';
   const sampleBasis='Counts individual sample records across the full sampling history of MRs received in the selected period. This is workload, not a count of MRs.';
   const testBasis='Counts sample × specification-attribute result records across all sequences in this receipt cohort. Historical evaluations use their locked receipt specification.';
   const resampleBasis='Uses complete chronological receipt-sequence chains for MRs originally received in this period. Each material identity is one batch; initial sampling is not a resample.';
@@ -23,10 +24,10 @@ export function locationMetrics(data?:Data){
       metric('Quality review',w.UNDER_REVIEW||0,'Count latest status UNDER_REVIEW.','7 MRs with approved lab results awaiting disposition = 7.'),
       metric('On hold',w.ON_HOLD||0,'Count latest status ON_HOLD.','2 MRs assigned an on-hold disposition = 2.') ]},
     {title:'Quality & release',items:[
-      metric('Accepted',q.ACCEPTED||0,'Count latest inspection status ACCEPTED.','8 latest MRs accepted without deviation = 8.'),
-      metric('With deviation',q.ACCEPTED_WITH_DEVIATION||0,'Count latest status ACCEPTED_WITH_DEVIATION.','3 latest MRs accepted under a deviation = 3.'),
-      metric('Conditional',q.CONDITIONALLY_ACCEPTED||0,'Count latest status CONDITIONALLY_ACCEPTED.','2 latest MRs conditionally accepted = 2.'),
-      metric('Rejected',q.REJECTED||0,'Count latest status REJECTED.','4 latest rejected MR decisions = 4.'),
+      metric('Accepted',q.ACCEPTED||0,'Count the matching disposition ACCEPTED.','8 latest MRs accepted without deviation = 8.',qualityBasis),
+      metric('With deviation',q.ACCEPTED_WITH_DEVIATION||0,'Count the matching disposition ACCEPTED_WITH_DEVIATION.','3 latest MRs accepted under a deviation = 3.',qualityBasis),
+      metric('Conditional',q.CONDITIONALLY_ACCEPTED||0,'Count the matching disposition CONDITIONALLY_ACCEPTED.','2 latest MRs conditionally accepted = 2.',qualityBasis),
+      metric('Rejected',q.REJECTED||0,'Count the matching disposition REJECTED.','4 latest rejected MR decisions = 4.',qualityBasis),
       metric('Released',r.RELEASED||0,'Count latest release_state RELEASED.','8 accepted + 3 with deviation + 2 conditional, all released = 13. Release state is read directly from the database.'),
       metric('Blocked',r.BLOCKED||0,'Count latest release_state BLOCKED.','5 pending workflow MRs and 2 on hold with blocked release state = 7.') ]},
     {title:'Resampling',items:[

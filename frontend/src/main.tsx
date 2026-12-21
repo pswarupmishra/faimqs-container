@@ -1293,6 +1293,7 @@ function ApiGroup({ title, rows }: { title: string; rows: string[][] }) {
 }
 
 const ANALYSIS_REFERENCE_OPTIONS = [
+  ["material_identity", "MID"],
   ["supplier_batch_no", "Supplier Batch"],
   ["internal_batch_no", "Internal Batch"],
   ["grn_no", "GRN No"],
@@ -1621,7 +1622,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
         <div className="analysisFilters">
           <label>Supplier<select value={filters.supplier_id} onChange={(event) => setFilters({ ...filters, supplier_id: event.target.value })}><option value="">All suppliers</option>{suppliers.map((supplier: any) => <option key={supplier.id} value={supplier.id}>{supplier.supplier_code} · {supplier.supplier_name}</option>)}</select></label>
           <label>Material<select value={filters.material_id} onChange={(event) => setFilters({ ...filters, material_id: event.target.value })}><option value="">All materials</option>{materials.map((material: any) => <option key={material.id} value={material.id}>{material.material_code} · {material.material_name}</option>)}</select></label>
-          <label>Receipt Attributes<input value={filters.search} placeholder="Batch, receipt, GRN, PO or vehicle" onChange={(event) => setFilters({ ...filters, search: event.target.value })} onKeyDown={(event) => event.key === "Enter" && loadAnalysis()} /></label>
+          <label>Receipt Attributes<input value={filters.search} placeholder="MID, batch, receipt, GRN, PO or vehicle" onChange={(event) => setFilters({ ...filters, search: event.target.value })} onKeyDown={(event) => event.key === "Enter" && loadAnalysis()} /></label>
           <button className="primary" type="button" onClick={loadAnalysis}>{loading ? "Searching…" : "Search Batches"}</button>
         </div>
       </section>

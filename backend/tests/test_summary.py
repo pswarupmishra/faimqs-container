@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from fastapi import HTTPException
 from app.database import Base
-from app.models import Receipt,Sample
+from app.models import Receipt,Sample,Disposition
 from app.demo_data import load_demo_data
 from app.summary import summary
 
@@ -14,6 +14,49 @@ class SummaryTests(unittest.TestCase):
         self.db=sessionmaker(bind=self.engine)()
         load_demo_data(self.db,sample_count=12,anchor=datetime(2026,12,20))
     def tearDown(self):self.db.close();self.engine.dispose()
+    def record_decision(self,receipt,status):
+        self.db.flush()
+        kind='INITIAL' if receipt.resample_sequence==0 else 'RETEST'
+        if not self.db.query(Sample).filter_by(receipt_id=receipt.id,sample_type=kind).first():
+            self.db.add(Sample(receipt_id=receipt.id,sample_no='test-'+receipt.id,sample_type=kind))
+        receipt.inspection_status=status
+        self.db.query(Disposition).filter_by(receipt_id=receipt.id).delete()
+        self.db.add(Disposition(receipt_id=receipt.id,disposition=status))
+
+    def test_unsampled_resample_retains_rejection_until_sampled(self):
+        from app.summary import supplier_details
+        from app.executive_resampling import resampling_report
+        day=date(2020,1,1)
+        template=self.db.query(Receipt).first()
+        fields={c.name:getattr(template,c.name) for c in Receipt.__table__.columns if c.name!='id'}
+        fields.update(receipt_no='initial-mid',material_identity='MID-TEST',resample_sequence=0,
+                      receipt_datetime=datetime(2020,1,1),resample_of_id=None)
+        original=Receipt(**fields)
+        self.db.add(original)
+        self.record_decision(original,'REJECTED')
+        fields.update(receipt_no='unsampled',resample_sequence=1,inspection_status='DRAFT',
+                      receipt_datetime=datetime(2020,1,2),resample_of_id=original.id)
+        repeat=Receipt(**fields)
+        self.db.add(repeat)
+        self.db.commit()
+        def check(expected):
+            totals=summary(day,day,self.db)['totals']
+            home=resampling_report(day,day,self.db)['locations'][original.store_id]['dimensions']
+            self.assertEqual(totals['rejected'],expected)
+            self.assertEqual(totals['pending'],1-expected)
+            self.assertEqual(home['quality'].get('REJECTED',0),expected)
+            self.assertEqual(sum(r['REJECTED'] for r in home['lifecycle']['pass_outcomes'].values()),expected)
+            detail=supplier_details(original.supplier_id,day,day,'rejected','',0,25,self.db)
+            self.assertEqual(detail['total'],expected)
+            if expected:
+                self.assertEqual(detail['rows'][0]['quality_receipt_id'],original.id)
+                self.assertEqual(detail['rows'][0]['latest_receipt_id'],repeat.id)
+        check(1)
+        self.db.add(Sample(receipt_id=repeat.id,sample_type='RETEST',sample_no='new-retest'))
+        repeat.inspection_status='REJECTED'
+        self.db.commit()
+        check(0)
+
     def test_both_dimensions_reconcile_to_original_cohort(self):
         result=summary(date(2025,1,1),date(2027,1,1),self.db)
         self.assertEqual(12,result['totals']['total'])
@@ -32,7 +75,7 @@ class SummaryTests(unittest.TestCase):
             columns.update(receipt_no='summary-resample',resample_sequence=1,receipt_datetime=datetime(2027,1,1),resample_of_id=initial.id)
             latest=Receipt(**columns);self.db.add(latest)
         else:latest.receipt_datetime=datetime(2027,1,1)
-        latest.inspection_status='CONDITIONALLY_ACCEPTED';latest.release_state='RELEASED';self.db.commit()
+        self.record_decision(initial,'REJECTED');self.record_decision(latest,'CONDITIONALLY_ACCEPTED');latest.release_state='RELEASED';self.db.commit()
         result=summary(date(2026,12,1),date(2026,12,1),self.db)
         self.assertEqual(result['totals']['total'],1)
         self.assertEqual(result['totals']['conditional'],1);self.assertEqual(result['totals']['resampled'],1)
@@ -97,7 +140,8 @@ class SummaryTests(unittest.TestCase):
         for initial in originals:
             chain=self.db.query(Receipt).filter_by(material_identity=initial.material_identity).all()
             latest=max(chain,key=lambda r:(r.resample_sequence,r.receipt_datetime,r.id))
-            latest.inspection_status='ACCEPTED'
+            self.record_decision(initial,'ACCEPTED')
+            self.record_decision(latest,'ACCEPTED')
         self.db.commit()
         result=summary(date(2025,1,1),date(2027,1,1),self.db)
         for row in [result['totals'],*result['suppliers'],*result['materials']]:
@@ -108,7 +152,7 @@ class SummaryTests(unittest.TestCase):
     def test_first_pass_badges_for_each_outcome(self):
         statuses={'ACCEPTED':'accepted','ACCEPTED_WITH_DEVIATION':'deviation','CONDITIONALLY_ACCEPTED':'conditional','REJECTED':'rejected'}
         for status,key in statuses.items():
-            for receipt in self.db.query(Receipt):receipt.inspection_status=status
+            for receipt in self.db.query(Receipt):self.record_decision(receipt,status)
             self.db.commit()
             result=summary(date(2025,1,1),date(2027,1,1),self.db)
             expected=0
@@ -134,6 +178,7 @@ class SummaryTests(unittest.TestCase):
             sample_columns.update(sample_no=f'basis-sample-{index}',receipt_id=original.id if index<3 else repeat.id,
                                   is_final=index in (0,1,3),sample_datetime=datetime(2021,1,2))
             self.db.add(Sample(**sample_columns))
+        self.db.add(Disposition(receipt_id=repeat.id,disposition="REJECTED"))
         self.db.commit()
         mr=summary(date(2020,1,1),date(2020,1,1),self.db)
         sample=summary(date(2020,1,1),date(2020,1,1),self.db,basis='sampling')

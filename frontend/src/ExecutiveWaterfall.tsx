@@ -1,5 +1,4 @@
 import {FlowCanvas,flowInteractions,useLifecycleFocus,Stage} from './LifecycleFocus';
-import './powerbi-sankey.css';
 import {lifecycleSteps,workflowSteps} from './midDisposition';
 import MarkingBreakdown from './MarkingBreakdown';
 import React,{useState} from 'react';
@@ -274,7 +273,7 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
               <svg viewBox={level?'0 0 100 100':'0 0 100 120'} preserveAspectRatio="none">
                 <defs>{group.map(({bucket,color})=>
                   <linearGradient key={bucket} id={flowId+bucket} gradientUnits="userSpaceOnUse" x1="0" x2="100">
-                    <stop stopColor={color}/>
+                    <stop stopColor={level?'#299874':'#488de9'} stopOpacity=".58"/>
                     <stop offset="1" stopColor={color}/>
                   </linearGradient>)}</defs>
                 <g>{group.map(({bucket,value,color},i)=>{

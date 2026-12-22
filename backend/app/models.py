@@ -350,6 +350,19 @@ class WorkflowDefinitionVersion(Base):
     created_at=Column(DateTime,nullable=False,default=datetime.utcnow)
     created_by=Column(String,nullable=False)
 
+class TatProcessMapping(Base):
+    """Configurable stage-to-process mapping for the TAT Summary report.
+
+    Single global row; created by Base.metadata.create_all on startup, so
+    existing deployments gain the table without a migration step.
+    """
+    __tablename__='tat_process_mapping'
+    id=Column(String,primary_key=True,default='global')
+    version=Column(Integer,nullable=False,default=1)
+    mapping_json=Column(Text,nullable=False)
+    updated_at=Column(DateTime,nullable=False,default=datetime.utcnow)
+    updated_by=Column(String,nullable=False)
+
 # Derived eligibility, never a stored flag: check the entire identity chain,
 # including newer receipts outside the date range or current report page.
 _newer_receipt = Receipt.__table__.alias("newer_sampling_receipt")

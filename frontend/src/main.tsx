@@ -30,6 +30,7 @@ import PageBreadcrumb,{BreadcrumbItem} from "./PageBreadcrumb";
 import SelfServiceReporting, {openSuperset} from "./SelfServiceReporting";
 import ILog from "./ILog";
 import TatReport from "./TatReport";
+import TatSummaryReport from "./TatSummaryReport";
 import {useReportScope} from "./ReportScope";
 import DatabaseConfiguration from "./DatabaseConfiguration";
 import WorkflowConfiguration from "./WorkflowConfiguration";
@@ -408,7 +409,7 @@ const r = await apiFetch(API + url, {
               : tab === "analysis"
                 ? "Batch & Quality Analysis"
               : tab === "report"
-                ? (reportSection==="ilog"?"iLog":reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
+                ? (reportSection==="ilog"?"iLog":reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="tat-summary"?"TAT Summary":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
                 : tab === "users"
                   ? "User Management"
                 : tab === "docs"
@@ -423,7 +424,7 @@ const r = await apiFetch(API + url, {
     breadcrumbs.push({label:tab==='detail'?'Batch Quality Record':'New Receipt',icon:'receipts'});
   }else if(tab==='report'){
     breadcrumbs.push({label:'Report',icon:'report',go:()=>{setReportSection('sample');navigateBreadcrumb('report');}});
-    const section=reportSection==='ilog'?{label:'iLog',icon:'report'}:reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
+    const section=reportSection==='ilog'?{label:'iLog',icon:'report'}:reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='tat-summary'?{label:'TAT Summary',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
     breadcrumbs.push(section);
   }else if(tab==='sqi'||tab==='attention'){
     const section=tab==='sqi'?sqiSection:attentionSection;
@@ -470,7 +471,7 @@ const r = await apiFetch(API + url, {
           </nav>}{k === "attention" && tab === "attention" && <nav className="sqiSidebarSubmenu" aria-label="Attention Engine submenu">
             <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}><SidebarIcon name="docs"/><span>Documents</span></button>
             <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}><SidebarIcon name="workbook"/><span>Workbook</span></button>
-          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["ilog","iLog"],["tat","TAT Report"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"?"tat":key==="supplier"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
+          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["ilog","iLog"],["tat","TAT Report"],["tat-summary","TAT Summary"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"||key==="tat-summary"?"tat":key==="supplier"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
         ))}
         <div className="asideFoot">
           FERRO ALLOY STORE
@@ -1727,7 +1728,7 @@ function ReportPage({section,...props}:any){
 }
 function AppReportPage({section,...props}:any){
  const scope=useReportScope('report-'+section,props.userId,API,apiFetch);
- return <>{scope.controls}{section==='sample'?<MaterialQualityReport {...props} scopeQuery={scope.query}/>:section==='supplier'?<SupplierPerformanceReport scopeQuery={scope.query} materials={props.materials} suppliers={props.suppliers}/>:<TatReport scopeQuery={scope.query} userId={props.userId} api={API} fetcher={apiFetch} materials={props.materials} suppliers={props.suppliers} openReceipt={props.openReceipt}/>}</>;
+ return <>{scope.controls}{section==='sample'?<MaterialQualityReport {...props} scopeQuery={scope.query}/>:section==='supplier'?<SupplierPerformanceReport scopeQuery={scope.query} materials={props.materials} suppliers={props.suppliers}/>:section==='tat-summary'?<TatSummaryReport scopeQuery={scope.query} userId={props.userId} api={API} fetcher={apiFetch} materials={props.materials} suppliers={props.suppliers} openReceipt={props.openReceipt}/>:<TatReport scopeQuery={scope.query} userId={props.userId} api={API} fetcher={apiFetch} materials={props.materials} suppliers={props.suppliers} openReceipt={props.openReceipt}/>}</>;
 }
 
 function MaterialQualityReport({ openReceipt, materials, suppliers, resample, scopeQuery }: any) {

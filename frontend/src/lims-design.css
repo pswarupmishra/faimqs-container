@@ -1,0 +1,583 @@
+/*
+ * LIMS Design 1.1 — original FA-IQM visual identity.
+ * The default and dark themes share the same dimensions, hierarchy, iconography,
+ * and selected self-hosted font. Legacy opt-in themes remain available.
+ * No hiding operational controls, altering charts' data, or changing business rules.
+ * Imported after the legacy sheets to map their existing semantic tokens.
+ */
+:root:is([data-app-theme=default],[data-app-theme=dark]) {
+  --lims-canvas: #F5F6F8;
+  --lims-surface: #FFFFFF;
+  --lims-subtle: #F7F8FA;
+  --lims-raised: #FFFFFF;
+  --lims-ink: #1A1D23;
+  --lims-secondary: #4E5968;
+  --lims-muted: #626D7C;
+  --lims-divider: #D8DEE6;
+  --lims-control: #838D9B;
+  --lims-hover: #EDF1F5;
+  --lims-accent: #145BC2;
+  --lims-solid: #145BC2;
+  --lims-on-accent: #FFFFFF;
+  --lims-accent-hover: #104B9F;
+  --lims-accent-soft: #E9F1FF;
+  --lims-focus: #145BC2;
+  --lims-success: #146B43;
+  --lims-success-soft: #EAF6EE;
+  --lims-warning: #855100;
+  --lims-warning-soft: #FFF3D9;
+  --lims-danger: #B12632;
+  --lims-danger-soft: #FCEBEC;
+  --lims-info: #185BA6;
+  --lims-info-soft: #EDF4FC;
+  --lims-overlay: rgba(15,23,42,.38);
+  --lims-shadow-low: 0 1px 2px rgba(16,24,40,.05);
+  --lims-shadow-medium: 0 4px 12px rgba(16,24,40,.08);
+  --lims-shadow-high: 0 12px 36px rgba(16,24,40,.13);
+  --lims-control-height: 36px;
+  --lims-row-height: 40px;
+  --lims-sidebar: 232px;
+  --lims-page-padding: 24px;
+  --lims-radius-sm: 6px;
+  --lims-radius-md: 8px;
+  --lims-radius-lg: 12px;
+  --lims-radius-xl: 16px;
+
+  /* Shared legacy token adapters: keep all existing component contracts. */
+  --ap-bg: var(--lims-canvas);
+  --ap-card: var(--lims-surface);
+  --ap-text: var(--lims-ink);
+  --ap-secondary: var(--lims-secondary);
+  --ap-divider: var(--lims-divider);
+  --ap-border-soft: var(--lims-divider);
+  --ap-blue: var(--lims-accent);
+  --ap-blue-hover: var(--lims-accent-hover);
+  --ap-blue-active: var(--lims-accent-hover);
+  --ap-blue-tint: var(--lims-accent-soft);
+  --ap-hover: var(--lims-hover);
+  --ap-grey-button: var(--lims-subtle);
+  --ap-shadow: var(--lims-shadow-low);
+  --ap-shadow-raised: var(--lims-shadow-high);
+  --ui-control-shadow: none;
+  --ui-focus: 0 0 0 2px var(--lims-accent-soft);
+  --faiqm-readable-label: var(--lims-secondary);
+  --theme-nav: var(--lims-surface);
+  --theme-nav-text: var(--lims-secondary);
+  --theme-radius: var(--lims-radius-lg);
+  --compact-radius: var(--lims-radius-md);
+  --compact-panel-radius: var(--lims-radius-lg);
+  --type-page: 28px;
+  --type-intro: 20px;
+  --type-section: 20px;
+  --type-subheading: 16px;
+  --type-body: 14px;
+  --type-label: 13px;
+  --type-caption: 12px;
+  --type-metric: 32px;
+  --type-metric-secondary: 22px;
+  --exec-muted: var(--lims-secondary);
+  --exec-line: var(--lims-divider);
+  color-scheme: light;
+  background: var(--lims-canvas);
+}
+:root[data-app-theme=dark] {
+  --lims-canvas: #101216;
+  --lims-surface: #181B20;
+  --lims-subtle: #20242A;
+  --lims-raised: #252A31;
+  --lims-ink: #F1F3F5;
+  --lims-secondary: #B2BAC6;
+  --lims-muted: #9CA6B4;
+  --lims-divider: #39414D;
+  --lims-control: #778391;
+  --lims-hover: #2B313A;
+  --lims-accent: #79B1FF;
+  --lims-solid: #286BCA;
+  --lims-accent-hover: #2059B1;
+  --lims-accent-soft: #172F4D;
+  --lims-focus: #9CC5FF;
+  --lims-success: #71D5A0;
+  --lims-success-soft: #173527;
+  --lims-warning: #FFC66D;
+  --lims-warning-soft: #3E2C13;
+  --lims-danger: #FF9BA3;
+  --lims-danger-soft: #442327;
+  --lims-info: #8CBFFF;
+  --lims-info-soft: #18314B;
+  --lims-overlay: rgba(0,0,0,.60);
+  --lims-shadow-low: 0 1px 2px rgba(0,0,0,.18);
+  --lims-shadow-medium: 0 4px 12px rgba(0,0,0,.28);
+  --lims-shadow-high: 0 12px 36px rgba(0,0,0,.36);
+  --dark-elevated: var(--lims-subtle);
+  color-scheme: dark;
+}
+
+/* The existing appearance store retains user-selected accessible text scale.
+   Inter is the default and loaded locally via the existing Fontsource package. */
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(body,.app,.loginPage) {
+  background: var(--lims-canvas);
+  color: var(--reading-ink,var(--lims-ink));
+  font-family: var(--ap-font);
+  font-size: calc(var(--type-body) * var(--ui-scale));
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(button,input,select,textarea,svg text) {
+  font-family: var(--ap-font);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(input,textarea)::placeholder {
+  color: var(--reading-label,var(--lims-muted));
+  opacity: 1;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline: 2px solid var(--lims-focus);
+  outline-offset: 2px;
+  scroll-margin-block: 12px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(input[type=checkbox],input[type=radio]) {
+  accent-color: var(--lims-solid);
+}
+
+/* Workbench shell: solid neutral rail, consistent sidebar navigation,
+   clear active state, actual JSW artwork, and a fluid content column. */
+@media (min-width: 851px) {
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app {
+    grid-template-columns: var(--lims-sidebar) minmax(0,1fr);
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    align-self: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside {
+  background: var(--lims-surface) !important;
+  color: var(--lims-secondary);
+  border-inline-end: 1px solid var(--lims-divider);
+  padding: 16px 12px;
+  gap: 4px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .brand {
+  border-bottom: 1px solid var(--lims-divider);
+  margin: 0 0 10px;
+  padding: 4px 8px 16px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .jswLogoPlate {
+  background: white;
+  border-radius: var(--lims-radius-md);
+  border: 1px solid var(--lims-divider);
+  box-shadow: none;
+  height: 54px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .brandProduct b {
+  font-size: calc(20px * var(--ui-scale));
+  font-weight: 600;
+  color: var(--lims-ink);
+  letter-spacing: -.02em;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside :is(.brandProduct small,.asideFoot) {
+  font-size: calc(12px * var(--ui-scale));
+  color: var(--lims-muted) !important;
+  letter-spacing: 0;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside button {
+  font-size: calc(14px * var(--ui-scale));
+  min-height: 36px;
+  height: auto;
+  line-height: 1.4;
+  font-weight: 500;
+  padding: 8px 12px;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--lims-radius-md);
+  text-align: start;
+  color: var(--lims-secondary);
+  background: transparent;
+  box-shadow: none;
+  letter-spacing: normal;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside button.active {
+  color: var(--lims-accent) !important;
+  background: var(--lims-accent-soft) !important;
+  box-shadow: inset 2px 0 var(--lims-accent);
+  font-weight: 600;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside button:not(.active):hover {
+  color: var(--lims-ink);
+  background: var(--lims-hover) !important;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .sidebarNavIcon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .sqiSidebarSubmenu {
+  border-color: var(--lims-divider);
+  margin-block: 2px 4px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .sqiSidebarSubmenu button {
+  font-size: calc(13px * var(--ui-scale));
+  min-height: 34px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > main {
+  padding: var(--lims-page-padding);
+  min-width: 0;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > main > header {
+  margin: 0 0 20px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--lims-divider);
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > main > header h1 {
+  color: var(--lims-ink);
+  font-size: calc(var(--type-page) * var(--ui-scale));
+  font-weight: 600;
+  line-height: 1.29;
+  letter-spacing: -.025em;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app > main > header p {
+  color: var(--lims-secondary);
+  font-size: calc(14px * var(--ui-scale));
+  line-height: 1.5;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .pageBreadcrumbItem[aria-current=page] {
+  background: var(--lims-accent-soft);
+  color: var(--lims-accent);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.pageBreadcrumb button,.pageBreadcrumbItem) {
+  border-radius: var(--lims-radius-sm);
+  min-height: 28px;
+}
+
+/* Flat primary surfaces; reserved elevation for dialogs and popovers.
+   Existing semantic severity/status colors are never recolored indiscriminately. */
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.panel,.card,.hero,.reportCard,.analysisChartCard,.alertsEntityPanel,.performancePanel,.contributorPanel,.dataActionCard,.dataManagementPanel,.selfServiceHero,.executiveLocationCard,.sqiKpi,.tatKpis article,.summaryResults,.executiveWaterfall) {
+  background-color: var(--lims-surface);
+  border: 1px solid var(--lims-divider);
+  border-radius: var(--lims-radius-lg);
+  box-shadow: var(--lims-shadow-low);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .panel {
+  padding: 20px;
+  margin-bottom: 16px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app main :is(.executiveLocationCard,.executiveCompactHeadline>div,.executiveWaterfall,.summaryResults) {
+  background: var(--lims-surface);
+  border-color: var(--lims-divider);
+  box-shadow: var(--lims-shadow-low);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.executiveLocationHeader,.executiveCompactHeadline>div,.executiveCompactTotals,.executiveCompactHeadline,.executiveFinalDisposition,.executiveCriticality) {
+  border-color: var(--lims-divider);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app main .executiveLocationHeader {
+  background: var(--lims-surface);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app main :is(h2,h3,h4) {
+  letter-spacing: -.015em;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app main :is(.summaryTotals strong,.executiveCompactHeadline>div>strong,.executiveCompactHeadline>div>b,.design4OverviewCards .batchInfoText strong,.executiveMetric strong,.sqiKpi strong,.alertsSeverityCard strong,.tatKpis strong,.card>strong) {
+  font-size: calc(var(--type-metric) * var(--ui-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.summaryTotals>div,.executiveCompactHeadline>div,.design4OverviewCards .batchInfoTile,.tatKpis article,.sqiKpi) {
+  border-radius: var(--lims-radius-lg);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .app main .overviewFilterCard.selected .batchInfoTile {
+  border-color: var(--lims-accent);
+  background: var(--lims-accent-soft);
+}
+
+/* Form controls and tables; native semantics preserved. */
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog,.analysisModal,.specModal,.loginCard) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=image],[type=hidden]),select,textarea) {
+  color: var(--reading-ink,var(--lims-ink));
+  background: var(--lims-surface);
+  border: 1px solid var(--lims-control);
+  border-radius: var(--lims-radius-md);
+  box-shadow: none;
+  min-height: var(--lims-control-height);
+  line-height: 1.45;
+  padding: 7px 10px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog,.analysisModal,.specModal,.loginCard) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=image],[type=hidden]),select,textarea):focus {
+  border-color: var(--lims-focus);
+  box-shadow: none;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog,.analysisModal,.specModal,.loginCard) :is(input,select,textarea):disabled {
+  color: var(--lims-muted);
+  background: var(--lims-subtle);
+  border-color: var(--lims-divider);
+  opacity: 1;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog,.loginCard,.analysisModal,.specModal) button.primary:not(.danger,.dangerAction,.rejectAction,.masterResetButton,.deviationAction) {
+  background: var(--lims-solid) !important;
+  border: 1px solid var(--lims-solid) !important;
+  color: var(--lims-on-accent) !important;
+  border-radius: var(--lims-radius-md);
+  box-shadow: none;
+  font-weight: 600;
+  min-height: var(--lims-control-height);
+  padding: 8px 14px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog,.loginCard,.analysisModal,.specModal) button.primary:not(.danger,.dangerAction,.rejectAction,.masterResetButton,.deviationAction):hover:not(:disabled) {
+  background: var(--lims-accent-hover) !important;
+  border-color: var(--lims-accent-hover) !important;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.dataGridExport,.overviewDownload) {
+  color: var(--lims-accent);
+  background: var(--lims-surface);
+  border: 1px solid var(--lims-control);
+  border-radius: var(--lims-radius-md);
+  box-shadow: none;
+  min-height: var(--lims-control-height);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog,.loginCard) button:disabled {
+  cursor: not-allowed;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.dataGridToolbar,.dataGridColumnFilters) {
+  background: var(--lims-subtle) !important;
+  border: 1px solid var(--lims-divider) !important;
+  border-radius: var(--lims-radius-md) !important;
+  box-shadow: none;
+  gap: 8px;
+  padding: 10px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.dataGridToolbar,.dataGridColumnFilters) :is(input,select) {
+  border-radius: var(--lims-radius-md) !important;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog) .tablewrap {
+  border: 1px solid var(--lims-divider);
+  border-radius: var(--lims-radius-md);
+  box-shadow: none;
+  max-width: 100%;
+  overflow-x: auto;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog) table {
+  font-variant-numeric: tabular-nums lining-nums;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog) table th {
+  color: var(--reading-label,var(--lims-secondary));
+  background: var(--lims-subtle) !important;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  padding: 10px 12px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog) table td {
+  padding-block: 9px;
+  border-bottom: 1px solid var(--lims-divider);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog) tbody tr {
+  min-height: var(--lims-row-height);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.app,dialog) tbody tr:hover {
+  background-color: var(--lims-hover);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.dataGridPager,.dataGridPagination) button {
+  min-height: 32px;
+  border-radius: var(--lims-radius-md);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.badge,.groupTag) {
+  border-radius: var(--lims-radius-sm);
+  letter-spacing: normal;
+  font-weight: 500;
+}
+
+/* Tabs, segmented controls and knowledge surfaces. */
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews,.labWorkbenchModes) {
+  background: var(--lims-subtle) !important;
+  border: 1px solid var(--lims-divider);
+  border-radius: var(--lims-radius-md);
+  box-shadow: none;
+  padding: 4px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews,.labWorkbenchModes) button {
+  min-height: 32px;
+  border-radius: var(--lims-radius-sm);
+  box-shadow: none;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews,.labWorkbenchModes) button:is(.active,[aria-pressed=true],[aria-selected=true]) {
+  background: var(--lims-accent-soft) !important;
+  color: var(--lims-accent) !important;
+  box-shadow: none;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.masterSidebar,.reportCard,.sqiRoot,.appearanceThemeGrid label) {
+  border-radius: var(--lims-radius-lg);
+}
+
+/* Dialogs use higher elevation. Preserve modal semantics and existing controls. */
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(dialog,.analysisModal,.specModal,.labWorkbench,.flowContribution,.executiveLocationPopover,.appearanceSettingsDialog,.batchRecordPreview,.executiveKpiDialog,.supplierSummaryDialog,.summaryChartSettings) {
+  background: var(--lims-raised);
+  border: 1px solid var(--lims-divider);
+  border-radius: var(--lims-radius-xl);
+  box-shadow: var(--lims-shadow-high);
+  max-width: calc(100vw - 24px);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) dialog::backdrop,
+:root:is([data-app-theme=default],[data-app-theme=dark]) .modalBackdrop {
+  background: var(--lims-overlay);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) :is(.summaryParetoTooltip,.topologyTooltip,.chartPointTooltip,[role=tooltip]) {
+  background: var(--lims-raised);
+  color: var(--lims-ink);
+  border: 1px solid var(--lims-divider);
+  border-radius: var(--lims-radius-md);
+  box-shadow: var(--lims-shadow-medium);
+}
+
+/* Sign-in uses existing product name, logo, labels, credits and form.
+   Neutral surfaces and the same operational type scale, no UI imitation. */
+:root:is([data-app-theme=default],[data-app-theme=dark]) .loginPage {
+  background: var(--lims-canvas);
+  color: var(--lims-ink);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .loginVisual {
+  background: var(--lims-canvas);
+  color: var(--lims-ink);
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .loginVisual .loginProductTitle {
+  font-size: calc(clamp(28px,3.1vw,40px) * var(--ui-scale));
+  font-weight: 600;
+  line-height: 1.19;
+  letter-spacing: -.025em;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .loginProductTitle > span {
+  color: var(--lims-secondary);
+  font-weight: 500;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .loginCard {
+  background: var(--lims-surface) !important;
+  color: var(--lims-ink);
+  border: 1px solid var(--lims-divider) !important;
+  border-radius: var(--lims-radius-xl);
+  box-shadow: var(--lims-shadow-low);
+  padding: 32px;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .loginCard h2 {
+  font-size: calc(28px * var(--ui-scale));
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+:root:is([data-app-theme=default],[data-app-theme=dark]) .loginCard :is(input,button.primary) {
+  min-height: 44px;
+  border-radius: var(--lims-radius-md);
+}
+
+/* Geometry follows the viewport and input method, never device brand. */
+@media (max-width: 1279px) {
+  :root:is([data-app-theme=default],[data-app-theme=dark]) {
+    --lims-page-padding: 20px;
+  }
+}
+@media (max-width: 850px) {
+  :root:is([data-app-theme=default],[data-app-theme=dark]) {
+    --lims-page-padding: 16px;
+    --type-page: 24px;
+    --type-metric: 28px;
+    --type-section: 18px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app {
+    grid-template-columns: minmax(0,1fr);
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside {
+    height: auto;
+    position: static;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--lims-divider);
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    align-items: stretch;
+    padding: 12px;
+    gap: 4px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside :is(.brand,.asideFoot,.sqiSidebarSubmenu) {
+    grid-column: 1 / -1;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 0 12px;
+    margin: 0 0 4px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .jswLogoPlate {
+    width: 88px;
+    height: 44px;
+    flex: 0 0 88px;
+    margin: 0;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside > button {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside .asideFoot {
+    margin: 6px 0 0;
+    padding: 0 8px 4px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > main > header {
+    margin-bottom: 16px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .panel {
+    padding: 16px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) :is(.formgrid,.detailgrid,.configMasterLayout) {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+@media (max-width: 480px) {
+  :root:is([data-app-theme=default],[data-app-theme=dark]) {
+    --lims-page-padding: 12px;
+    --type-page: 22px;
+    --type-metric: 26px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .loginCard {
+    padding: 24px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app main :is(.dataGridToolbar,.dataGridColumnFilters,.panelTitle,.reportHeader,.executiveFilters) {
+    flex-wrap: wrap;
+  }
+}
+@media (pointer: coarse) {
+  :root:is([data-app-theme=default],[data-app-theme=dark]) {
+    --lims-control-height: 44px;
+    --lims-row-height: 44px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=dark]) .app > aside button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:is([data-app-theme=default],[data-app-theme=dark]) :is(button,input,select,textarea,.panel,.card) {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto;
+  }
+}
+@media (forced-colors: active) {
+  :root:is([data-app-theme=default],[data-app-theme=dark]) :is(button,input,select,textarea,[tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

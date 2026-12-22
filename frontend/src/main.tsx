@@ -39,6 +39,7 @@ import "./analysis-workspace.css";
 import "./clean-headers.css";
 import "./apple-theme.css";
 import "./app-themes.css";
+import "./lims-design.css";
 import "./appearance";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";

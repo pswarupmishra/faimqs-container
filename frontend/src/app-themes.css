@@ -575,42 +575,154 @@
 }
 
 
-/* Compact Apple typography: use a restrained native sans-serif scale and
-   three intentional weights (400, 500, 600). Explicit alternate font choices
-   continue to resolve through --ap-font. Preserve font scaling and status labels. */
+/* Compact Apple typography system — one family, a consistent type hierarchy,
+   and tabular KPI numerals. Scoped to this theme; no application state or
+   component geometry is changed. Existing appearance scaling is respected. */
+:root[data-app-theme=default]{
+  --type-page:24px;
+  --type-intro:22px;
+  --type-section:18px;
+  --type-subheading:15px;
+  --type-body:13px;
+  --type-label:12px;
+  --type-caption:11px;
+  --type-metric:28px;
+  --type-metric-secondary:22px;
+  --type-medium:500;
+  --type-regular:400;
+  --type-strong:600;
+  --compact-body:var(--type-body);
+  --compact-title:var(--type-page);
+  --compact-section:var(--type-section);
+}
+:root[data-app-theme=default] :is(body,.app,dialog,.loginCard){
+  font-family:var(--ap-font);
+}
 :root[data-app-theme=default] .app>main>header h1{
-  font-size:calc(26px*var(--user-font-scale,1));font-weight:600;letter-spacing:-.02em;
+  font-family:var(--ap-font);font-size:calc(var(--type-page)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:-.025em;line-height:1.25;
 }
-:root[data-app-theme=default] .app>main :is(.panel h2,.panelTitle h2,.hero h2,.design4Heading,.design4ReportHeader h2,.batchInfoHeader h2){
-  font-weight:600;letter-spacing:-.015em;
+:root[data-app-theme=default] .app>main :is(.executiveIntro,.executiveTools,.summaryHeading,.alertsDashboardHeading,.bawHeader,.reportHeader,.wfConfigTitle) h2,
+:root[data-app-theme=default] :is(.executiveKpiDialogHeader,.supplierSummaryDialogHeader,.batchRecordPreview>header,.labWorkbenchHeader,.appearanceSettingsDialog header,.sqiBaselineHelpHeader,.flowPresentationTitle,.mrNetwork header) h2{
+  font-family:var(--ap-font);font-size:calc(var(--type-intro)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:-.02em;line-height:1.3;
 }
-:root[data-app-theme=default] .app>main :is(.executiveIntro h2,.executiveTools h2,.summaryHeading h2){
-  font-weight:600;letter-spacing:-.02em;
+:root[data-app-theme=default] .app>main :is(.panel h2,.panelTitle h2,.hero h2,.design4ReportHeader h2,.batchInfoHeader h2):not(.panel:has(.specAttrs)>.panelTitle h2),
+:root[data-app-theme=default] :is(.executiveLocationCard h3,.sqiHeading,.sampleAuditHeading h3,.bpmHeader h3,.tatChartHeading h3){
+  font-family:var(--ap-font);font-size:calc(var(--type-section)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:-.015em;line-height:1.35;
 }
-:root[data-app-theme=default] .app>main :is(.executivePlant,.executivePeriodContext,.executiveCompactHeadline small,.executiveFootnote,.summaryFootnote,.pageBreadcrumbItem){
-  font-weight:400;letter-spacing:0;
+/* Legacy section headings use !important in compact-theme.css. */
+:root[data-app-theme=default] .app main .design4Heading,
+:root[data-app-theme=default] :is(dialog,.analysisModal,.specModal) .design4Heading{
+  font-family:var(--ap-font);font-size:calc(var(--type-section)*var(--user-font-scale,1))!important;
+  font-weight:var(--type-medium)!important;letter-spacing:-.015em;
 }
-:root[data-app-theme=default] .app>aside button{font-weight:500;letter-spacing:0}
-:root[data-app-theme=default] .app>aside button.active{font-weight:600}
-:root[data-app-theme=default] .app table :is(th), 
-:root[data-app-theme=default] dialog table :is(th){
-  font-weight:500;letter-spacing:0;text-transform:none;
+:root[data-app-theme=default] .app>main :where(h2,h3,h4),
+:root[data-app-theme=default] dialog :where(h2,h3,h4){
+  font-family:var(--ap-font);font-weight:var(--type-medium);
 }
-:root[data-app-theme=default] :is(.formgrid,.inlineForm,.reportFilterGrid,.attributeForm,.specAttrs,.dataGridToolbar,.dataGridColumnFilters) label{
-  font-weight:500;letter-spacing:0;
+:root[data-app-theme=default] :is(.midHeading h4,.executiveDetailTitle h4,.bawSectionTitle h3,.bawTechnicalContext h3,.bawStatSummary h3,.executiveKpiDialogBody h3,.executiveFinalTitle h4,.wfInspector h3){
+  font-size:calc(var(--type-subheading)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:-.01em;line-height:1.4;
 }
-:root[data-app-theme=default] .executiveCompactHeadline>div>div>span{font-weight:500;letter-spacing:0}
-:root[data-app-theme=default] .executiveCompactHeadline>div>strong,
-:root[data-app-theme=default] .executiveCompactHeadline>div>b,
-:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow strong{
-  font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+:root[data-app-theme=default] .app>main>header p,
+:root[data-app-theme=default] :is(.executiveIntro,.executiveTools,.reportHeader,.alertsDashboardHeading,.bawHeader,.wfConfigTitle,.tatChartHeading,.supplierSummaryDialogHeader,.batchRecordPreview>header,.labWorkbenchHeader,.appearanceSettingsDialog header,.summaryChartSettings header) p{
+  font-family:var(--ap-font);font-size:calc(var(--type-body)*var(--user-font-scale,1));
+  font-weight:var(--reading-weight,var(--type-regular));letter-spacing:0;line-height:1.5;
 }
-:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode .midLabel{
-  font-weight:500;letter-spacing:0;
+:root[data-app-theme=default] .app main .analysisSectionHeader p.muted{
+  font-size:calc(var(--type-body)*var(--user-font-scale,1));
 }
-:root[data-app-theme=default] :is(.loginProductTitle,.loginCard h2,.appearanceSettingsDialog h2,.labWorkbenchHeader h2,.executiveKpiDialogHeader h2){
-  font-weight:600;letter-spacing:-.02em;
+:root[data-app-theme=default] :is(.executivePlant,.executivePeriodContext,.executiveFootnote,.summaryFootnote,.pageBreadcrumbItem,.executiveCompactHeadline small,.executiveCompactHeadline>p,.executiveMetric p,.tatKpis small,.alertsEvidenceMetrics small,.performanceKpi .design4MetricText>small:not(.design4CardHeading),.batchPreviewMetrics small,.supplierWaterfallHeadline p){
+  font-family:var(--ap-font);font-size:calc(var(--type-caption)*var(--user-font-scale,1));
+  font-weight:var(--reading-weight,var(--type-regular));letter-spacing:0;line-height:1.45;
+}
+/* Primary KPI labels and supporting numbers — Home, Overview, Summary,
+   Attention Engine, Supplier Quality, TAT and administrative summaries. */
+:root[data-app-theme=default] :is(.executiveCompactHeadline>div>div>span,.executiveMetric h4,.executiveMrMetric h4,.executiveMrSubmetric span,.summaryTotals span,.supplierWaterfallHeadline span,.supplierWaterfallOverlaps span,.tatKpis span,.sqiKpi>span,.performanceKpi span,.performanceKpi .design4MetricText>span,.severityCard .design4MetricText>small,.performanceKpi .design4MetricText>.design4CardHeading,.severityCard .design4MetricText>.design4CardHeading,.alertsPreviewMetrics small,.alertsEvidenceMetrics span,.batchPreviewMetrics span,.bawMetrics span,.dbSummaryCards span,.tatLogTotals span,.mbTotal span,.card>small,.batchInfoLabel,.batchInfoText>.design4CardHeading){
+  font-family:var(--ap-font);font-size:calc(var(--type-label)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:0;line-height:1.4;
+}
+:root[data-app-theme=default] :is(.executiveCompactHeadline>div>strong,.executiveCompactHeadline>div>b,.executiveMetric strong,.executiveMrMetric strong,.summaryTotals strong,.supplierWaterfallHeadline strong,.tatKpis strong,.sqiKpi strong,.performanceKpi .design4MetricText>strong,.performanceKpi strong,.severityCard .design4MetricText>strong,.alertsSeverityCard strong,.alertsEvidenceMetrics strong,.dbSummaryCards strong,.card>strong,.design4OverviewCards .batchInfoText strong,.overviewFilterCard .batchInfoText strong){
+  font-family:var(--ap-font);font-size:calc(var(--type-metric)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:-.025em;line-height:1.15;
+  font-variant-numeric:tabular-nums;
+}
+:root[data-app-theme=default] :is(.executiveMrSubmetric b,.alertsPreviewMetrics b,.batchPreviewMetrics b,.bawMetrics strong,.tatCompare strong,.tatLogTotals b,.mbTotal strong,.sqiCount strong){
+  font-family:var(--ap-font);font-size:calc(var(--type-metric-secondary)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:-.02em;line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+:root[data-app-theme=default] :is(.batchInfoText strong,.batchInfoHighlights .batchInfoText strong,.design4Tiles .batchInfoText strong,.reportMeta b,.spcStats b,.chartPointDetails b,.chartPointQuality b,.kv b,.versionSummary b){
+  font-family:var(--ap-font);font-weight:var(--type-medium);letter-spacing:0;
+}
+:root[data-app-theme=default] :is(.kv span,.versionSummary span,.reportMeta span,.spcStats span,.chartPointDetails span,.chartPointQuality span){
+  font-size:calc(var(--type-label)*var(--user-font-scale,1));font-weight:var(--type-regular);
+}
+/* Keep lifecycle diagram geometry and adaptive chart-specific sizes intact. */
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow strong,
+:root[data-app-theme=default] .flowPolished .midFlow strong{
+  font-family:var(--ap-font);font-weight:var(--type-medium);font-variant-numeric:tabular-nums;
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode .midLabel,
+:root[data-app-theme=default] .flowPolished .midFlow .midNode .midLabel{
+  font-family:var(--ap-font);font-weight:var(--type-medium);letter-spacing:0;
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midStages{
+  font-weight:var(--type-medium);
+}
+/* Grid typography, including filterable tables, drilldowns and dialogs.
+   Status badges, clickable links and comparison-result emphasis are untouched. */
+:root[data-app-theme=default] :is(.app,dialog) table{
+  font-family:var(--ap-font);font-size:calc(var(--type-body)*var(--user-font-scale,1));
+  font-variant-numeric:tabular-nums;
+}
+:root[data-app-theme=default] .app table th,
+:root[data-app-theme=default] dialog table th{
+  font-size:calc(var(--type-label)*var(--user-font-scale,1))!important;
+  font-weight:var(--type-medium);letter-spacing:0;text-transform:none;line-height:1.4;
+}
+:root[data-app-theme=default] .app table td,
+:root[data-app-theme=default] dialog table td{
+  font-size:calc(var(--type-body)*var(--user-font-scale,1))!important;
+  font-weight:var(--reading-weight,var(--type-regular));line-height:1.4;
+}
+:root[data-app-theme=default] :is(.app,dialog) table td small{
+  font-size:calc(var(--type-caption)*var(--user-font-scale,1));
+}
+:root[data-app-theme=default] :is(.app,dialog) table td b{
+  font-weight:var(--type-medium);
+}
+:root[data-app-theme=default] :is(.dataGridToolbar,.dataGridColumnFilters) label{
+  font-size:calc(var(--type-label)*var(--user-font-scale,1))!important;
+  font-weight:var(--type-medium)!important;letter-spacing:0;
+}
+:root[data-app-theme=default] :is(.dataGridToolbar,.dataGridColumnFilters) :is(input,select){
+  font-family:var(--ap-font);font-size:calc(var(--type-body)*var(--user-font-scale,1))!important;
+  font-weight:var(--type-regular);
+}
+:root[data-app-theme=default] :is(.dataGridPager button,.dataGridPager span,.dataGridCount,.dataGridPagination,.dataGridPagination button,.gridHeaderFilterEditor small,.gridHeaderFilterStatus){
+  font-size:calc(var(--type-label)*var(--user-font-scale,1));font-weight:var(--type-medium);
+}
+:root[data-app-theme=default] :is(.formgrid,.inlineForm,.reportFilterGrid,.attributeForm,.specAttrs,.analysisFilters,.performanceFilters,.tatFilters,.tatTopActions,.summaryDates,.summaryResultsHeading,.executiveFilters,.bawToolbar,.alertsDashboardTools,.alertsHistoryTools,.alertsDeviationFilters,.sqiRoot,.ilogFilters,.reportScope,.elementChartTools,.elementPopulationOptions,.wfInspector,.supplierDetailsHeading,.loginCard,.userCreateForm) label,
+:root[data-app-theme=default] :is(.executiveFilters label>span,.executiveLocationPickerLabel,.groupNameField,.specModal>label){
+  font-size:calc(var(--type-label)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:0;line-height:1.4;
+}
+:root[data-app-theme=default] :is(.formgrid,.inlineForm,.reportFilterGrid,.attributeForm,.specAttrs,.analysisFilters,.performanceFilters,.tatFilters,.summaryDates,.executiveFilters,.bawToolbar,.alertsDashboardTools,.alertsHistoryTools,.sqiRoot,.ilogFilters,.reportScope,.wfInspector,.loginCard,.userCreateForm) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){
+  font-family:var(--ap-font);font-size:calc(var(--type-body)*var(--user-font-scale,1));
+  font-weight:var(--type-regular);
+}
+:root[data-app-theme=default] :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews,.labWorkbenchModes) button{
+  font-family:var(--ap-font);font-size:calc(var(--type-label)*var(--user-font-scale,1));
+  font-weight:var(--type-medium);letter-spacing:0;
+}
+:root[data-app-theme=default] .app>aside button{font-weight:var(--type-medium);letter-spacing:0}
+:root[data-app-theme=default] .app>aside button.active{font-weight:var(--type-strong)}
+:root[data-app-theme=default] :is(.loginProductTitle,.loginCard h2){
+  font-family:var(--ap-font);font-weight:var(--type-medium);letter-spacing:-.025em;
 }
 @media(max-width:850px){
- :root[data-app-theme=default] .app>main>header h1{font-size:calc(23px*var(--user-font-scale,1))}
+  :root[data-app-theme=default]{--type-page:22px;--type-metric:25px;--type-metric-secondary:20px}
 }

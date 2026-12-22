@@ -111,8 +111,11 @@ const BASES = [
   },
 ];
 
-async function downloadFlowchartPack() {
-  const { default: pdfBase64 } = await import("./system-flow-pdf");
+async function downloadEmbeddedPdf(
+  load: () => Promise<{ default: string }>,
+  filename: string,
+) {
+  const { default: pdfBase64 } = await load();
   const binary = atob(pdfBase64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
@@ -123,9 +126,23 @@ async function downloadFlowchartPack() {
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = "FAIQMS-MID-MR-Sample-Flowcharts-JSW-Steel.pdf";
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadFlowchartPack() {
+  return downloadEmbeddedPdf(
+    () => import("./system-flow-pdf"),
+    "FAIQMS-MID-MR-Sample-Flowcharts-JSW-Steel.pdf",
+  );
+}
+
+function downloadIllustration() {
+  return downloadEmbeddedPdf(
+    () => import("./system-flow-illustration-pdf"),
+    "FAIQMS-Stages-States-Flags-Illustration.pdf",
+  );
 }
 
 export default function SystemFlowDocumentation() {
@@ -152,17 +169,31 @@ export default function SystemFlowDocumentation() {
             Release set only at disposition
           </span>
         </div>
-        <div className="systemFlowDownload">
-          <div>
-            <strong>Flowchart pack — JSW Steel colours</strong>
-            <p>
-              4 pages: school flowchart, business flowchart, BCG view and
-              this decision matrix, as a printable PDF.
-            </p>
+        <div className="systemFlowDownloads">
+          <div className="systemFlowDownload">
+            <div>
+              <strong>Flowchart pack — JSW Steel colours</strong>
+              <p>
+                4 pages: school flowchart, business flowchart, BCG view and
+                this decision matrix, as a printable PDF.
+              </p>
+            </div>
+            <button type="button" onClick={downloadFlowchartPack}>
+              Download PDF ↓
+            </button>
           </div>
-          <button type="button" onClick={downloadFlowchartPack}>
-            Download PDF ↓
-          </button>
+          <div className="systemFlowDownload">
+            <div>
+              <strong>Stages, states &amp; flags illustration</strong>
+              <p>
+                One-page graphical view: eleven stages, MID / MR / Sample /
+                Results swimlanes and every gating flag, as a printable PDF.
+              </p>
+            </div>
+            <button type="button" onClick={downloadIllustration}>
+              Download PDF ↓
+            </button>
+          </div>
         </div>
       </div>
 

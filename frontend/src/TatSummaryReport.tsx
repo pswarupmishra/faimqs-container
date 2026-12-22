@@ -239,11 +239,11 @@ export default function TatSummaryReport({ api, fetcher, materials, suppliers, o
             ? <div className="tatEmpty"><h3>No final-marked MIDs match these filters</h3>
                 <p>Every sampling sequence must have approved samples and a completed disposition, and the latest sequence must have a sample marked final.</p></div>
             : <div className="tablewrap tatSummaryWrap">
-                <FilterableTable>
+                <FilterableTable className="tatSummaryTable">
                   <thead><tr>
-                    <th>MID</th><th>MR</th><th>Sample ID</th><th>Samples</th><th>Supplier</th><th>Material</th>
-                    {processes.map(p => <th key={p.name} className="tatProcessColumn">{p.name}</th>)}
-                    <th>{mode === 'avg' ? 'Avg MID TAT / sample' : 'Total MID TAT'} · {unit}</th><th>Outcome</th>
+                    <th>MID</th><th>MR</th><th>Sample ID</th><th className="tatNumericColumn">Samples</th><th>Supplier</th><th>Material</th>
+                    {processes.map(p => <th key={p.name} className="tatProcessColumn tatNumericColumn">{p.name}</th>)}
+                    <th className="tatNumericColumn">{mode === 'avg' ? 'Avg MID TAT / sample' : 'Total MID TAT'} · {unit}</th><th>Outcome</th>
                   </tr></thead>
                   <tbody>
                     {data.rows.map((row: Obj) => (
@@ -256,13 +256,13 @@ export default function TatSummaryReport({ api, fetcher, materials, suppliers, o
                         </td>
                         <td>{row.sample_id || '—'}</td>
                         <td className="tatProcessValue" title="All samples from initial to final across every sequence">{row.sample_count}</td>
-                        <td>{row.supplier}</td>
-                        <td>{row.material}</td>
+                        <td className="tatNameCell">{row.supplier}</td>
+                        <td className="tatNameCell">{row.material}</td>
                         {processes.map(p => (
                           <td key={p.name} className="tatProcessValue">{value(cellHours(row, row.process_hours[p.name]))}</td>
                         ))}
                         <td className="tatProcessValue"><b>{value(cellHours(row, row.total_hours))}</b></td>
-                        <td>{String(row.disposition).replace(/_/g, ' ')}</td>
+                        <td><span className="badge" data-status={row.disposition}>{String(row.disposition).replace(/_/g, ' ')}</span></td>
                       </tr>
                     ))}
                   </tbody>

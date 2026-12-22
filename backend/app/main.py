@@ -38,6 +38,7 @@ from .reporting.provision import provision as provision_reporting
 from .database_configuration import router as database_configuration_router
 from .deployment_topology import router as deployment_topology_router
 from .tat_report import router as tat_report_router
+from .calendar_report import router as calendar_report_router
 from .executive_resampling import router as executive_resampling_router
 from . import executive_drilldown
 from .alerts import router as alerts_router, seed_defaults as seed_alert_defaults
@@ -65,6 +66,7 @@ app = FastAPI(title="FA-IQM API", version="0.1.0", lifespan=lifespan)
 app.include_router(attention_router)
 app.include_router(alerts_router)
 app.include_router(tat_report_router)
+app.include_router(calendar_report_router)
 app.include_router(executive_resampling_router)
 app.include_router(database_configuration_router)
 app.include_router(deployment_topology_router)

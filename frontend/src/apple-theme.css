@@ -1,9 +1,9 @@
 /*
- * Apple-style theme for FA-IQM.
+ * Shared tokens and opt-in spacious theme for FA-IQM.
  *
  * Presentation only: this file restyles existing markup and must never be
- * relied on for behaviour. It is imported last in main.tsx so these rules
- * override the base, compact, analysis and clean-header stylesheets.
+ * relied on for behaviour. The spacious overrides are scoped away from the default compact theme.
+ * Semantic status colours and later shared component styles remain available to all themes.
  * Quality/status colours (pass, fail, blocked, severity, ...) are
  * deliberately left alone so dispositions stay distinguishable.
  */
@@ -30,7 +30,7 @@
 
 /* ------------------------------------------------------------------ base */
 
-body {
+:where(:root[data-app-theme]:not([data-app-theme=default])) body {
   background: var(--ap-bg);
   color: var(--ap-text);
   font-family: var(--ap-font);
@@ -38,53 +38,53 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button,
-input,
-select,
-textarea {
+:where(:root[data-app-theme]:not([data-app-theme=default])) button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) textarea {
   font-family: var(--ap-font);
 }
 
-a {
+:where(:root[data-app-theme]:not([data-app-theme=default])) a {
   color: var(--ap-blue);
 }
 
-a:hover {
+:where(:root[data-app-theme]:not([data-app-theme=default])) a:hover {
   text-decoration: underline;
 }
 
-::selection {
+:where(:root[data-app-theme]:not([data-app-theme=default])) ::selection {
   background: var(--ap-blue-tint);
 }
 
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+:where(:root[data-app-theme]:not([data-app-theme=default])) button:focus-visible,
+:where(:root[data-app-theme]:not([data-app-theme=default])) a:focus-visible,
+:where(:root[data-app-theme]:not([data-app-theme=default])) input:focus-visible,
+:where(:root[data-app-theme]:not([data-app-theme=default])) select:focus-visible,
+:where(:root[data-app-theme]:not([data-app-theme=default])) textarea:focus-visible {
   outline: 2px solid var(--ap-blue);
   outline-offset: 2px;
 }
 
-.muted,
-header p,
-.hero p,
-.eyebrow {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .muted,
+:where(:root[data-app-theme]:not([data-app-theme=default])) header p,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .hero p,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .eyebrow {
   color: var(--ap-secondary);
 }
 
-.eyebrow {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .eyebrow {
   letter-spacing: 0.04em;
   font-weight: 600;
 }
 
 /* --------------------------------------------------------------- sidebar */
 
-.app {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app {
   background: var(--ap-bg);
 }
 
-.app > aside {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside {
   background: var(--ap-card);
   color: var(--ap-text);
   box-shadow: var(--ap-shadow);
@@ -92,30 +92,30 @@ header p,
   gap: 2px;
 }
 
-.brand {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brand {
   border-bottom: 1px solid var(--ap-border-soft);
   padding: 4px 8px 16px;
   margin-bottom: 12px;
 }
 
-.brand .jswLogoPlate {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brand .jswLogoPlate {
   background: var(--ap-card);
   border-radius: 8px;
 }
 
-.brand b,
-.brandProduct b {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brand b,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brandProduct b {
   color: var(--ap-blue);
   letter-spacing: -0.02em;
   font-weight: 700;
 }
 
-.brand small,
-.brandProduct small {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brand small,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brandProduct small {
   color: var(--ap-secondary);
 }
 
-.app > aside button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside button {
   background: transparent;
   color: var(--ap-text);
   border: 0;
@@ -127,49 +127,49 @@ header p,
   transition: background-color 0.15s ease;
 }
 
-.app > aside button:hover {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside button:hover {
   background: var(--ap-hover);
   color: var(--ap-text);
   border-left-color: transparent;
 }
 
-.app > aside button.active {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside button.active {
   background: var(--ap-blue-tint);
   color: var(--ap-blue);
   border-left-color: transparent;
   font-weight: 600;
 }
 
-.sqiSidebarSubmenu {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiSidebarSubmenu {
   border-left: 1px solid var(--ap-divider);
 }
 
-.app > aside .sqiSidebarSubmenu button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside .sqiSidebarSubmenu button {
   font-size: calc(14px * var(--user-font-scale, 1));
   color: var(--ap-secondary);
 }
 
-.app > aside .sqiSidebarSubmenu button.active {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside .sqiSidebarSubmenu button.active {
   color: var(--ap-blue);
 }
 
-.asideFoot {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .asideFoot {
   color: var(--ap-secondary);
   border-top: 1px solid var(--ap-border-soft);
   padding-top: 14px;
 }
 
-.asideFoot span {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .asideFoot span {
   color: var(--ap-secondary);
 }
 
 /* ---------------------------------------------------------------- header */
 
-main {
+:where(:root[data-app-theme]:not([data-app-theme=default])) main {
   background: var(--ap-bg);
 }
 
-main > header {
+:where(:root[data-app-theme]:not([data-app-theme=default])) main > header {
   background: var(--ap-card);
   border-radius: 8px;
   box-shadow: var(--ap-shadow);
@@ -178,90 +178,90 @@ main > header {
   align-items: center;
 }
 
-main > header h1 {
+:where(:root[data-app-theme]:not([data-app-theme=default])) main > header h1 {
   color: var(--ap-text);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
-main > header p {
+:where(:root[data-app-theme]:not([data-app-theme=default])) main > header p {
   color: var(--ap-secondary);
 }
 
-.userMenu {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userMenu {
   color: var(--ap-text);
 }
 
-.userMenu small {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userMenu small {
   color: var(--ap-secondary);
 }
 
-.readingControls {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .readingControls {
   background: var(--ap-hover);
   border-color: transparent;
   border-radius: 20px;
 }
 
-.readingControls button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .readingControls button {
   color: var(--ap-secondary);
   border-radius: 20px;
 }
 
-.readingControls button:hover {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .readingControls button:hover {
   background: var(--ap-grey-button);
 }
 
-.readingControls select {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .readingControls select {
   background: transparent;
   color: var(--ap-secondary);
 }
 
 /* ------------------------------------------------- cards, panels, heroes */
 
-.card,
-.panel,
-.hero,
-.reportCard,
-.analysisChartCard,
-.alertsEntityPanel,
-.alertsSeverityCard,
-.performancePanel,
-.contributorPanel,
-.dataActionCard,
-.dataManagementPanel,
-.bawChart,
-.bawTechnicalContext,
-.bawStatSummary,
-.bawCalculation,
-.bawMetrics article,
-.selfServiceHero,
-.dbSummaryCards > *,
-.attentionCards > *,
-.wikiCards > *,
-.erdEntity {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .card,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .panel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .hero,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .reportCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisChartCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsEntityPanel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsSeverityCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performancePanel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .contributorPanel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataActionCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataManagementPanel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawChart,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawTechnicalContext,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawStatSummary,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawCalculation,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawMetrics article,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceHero,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dbSummaryCards > *,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionCards > *,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiCards > *,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .erdEntity {
   background: var(--ap-card);
   border: 1px solid rgba(0, 0, 0, 0.05);
   border-radius: 8px;
   box-shadow: var(--ap-shadow);
 }
 
-.panel {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .panel {
   margin-bottom: 16px;
 }
 
-.panel h2,
-.panel h3,
-.hero h2,
-.design4Heading,
-.design4ReportHeader h2,
-.batchInfoHeader h2,
-.alertsDashboardHeading h2 {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .panel h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .panel h3,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .hero h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4Heading,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4ReportHeader h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoHeader h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsDashboardHeading h2 {
   color: var(--ap-text);
   font-weight: 600;
 }
 
 /* Section headings that older themes painted as dark/gradient bars. */
-:root .app main :is(
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main :is(
     .panel > .design4Heading,
     .panel > .panelTitle:has(.design4Heading),
     .design4ReportHeader,
@@ -273,11 +273,11 @@ main > header p {
   box-shadow: none;
 }
 
-:root .app main :is(.design4Heading, .design4ReportHeader h2, .batchInfoHeader h2) {
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main :is(.design4Heading, .design4ReportHeader h2, .batchInfoHeader h2) {
   color: var(--ap-text) !important;
 }
 
-:root .app main :is(.attentionHero, .supplierPerformanceHero) {
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main :is(.attentionHero, .supplierPerformanceHero) {
   background: var(--ap-card) !important;
   color: var(--ap-text);
   border: 1px solid rgba(0, 0, 0, 0.05);
@@ -285,26 +285,26 @@ main > header p {
   box-shadow: var(--ap-shadow);
 }
 
-:root .app main .attentionHero :is(h2, p, .eyebrow),
-.app main .attentionHero h2 {
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main .attentionHero :is(h2, p, .eyebrow),
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app main .attentionHero h2 {
   color: var(--ap-text) !important;
 }
 
-.card small,
-.batchInfoLabel {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .card small,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoLabel {
   color: var(--ap-secondary);
   text-transform: none;
   letter-spacing: 0;
 }
 
-.card strong,
-.batchInfoText strong {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .card strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoText strong {
   color: var(--ap-text);
   font-weight: 700;
 }
 
 /* Overview / metric tiles: white grouped tiles, blue ring when selected. */
-.overviewFilterCard {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .overviewFilterCard {
   background: var(--ap-card);
   border: 1px solid rgba(0, 0, 0, 0.05);
   border-radius: 8px;
@@ -312,22 +312,22 @@ main > header p {
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.overviewFilterCard:hover {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .overviewFilterCard:hover {
   background: var(--ap-hover);
   border-color: rgba(0, 0, 0, 0.05);
 }
 
-.overviewFilterCard.selected {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .overviewFilterCard.selected {
   background: var(--ap-blue-tint);
   border-color: var(--ap-blue);
   box-shadow: 0 0 0 1px var(--ap-blue);
 }
 
-.overviewFilterCard .batchInfoTile,
-.design4Tiles > .batchInfoTile,
-.design4OverviewCards > .batchInfoTile,
-.batchInfoHighlights .batchInfoTile,
-.batchInfoTile {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .overviewFilterCard .batchInfoTile,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4Tiles > .batchInfoTile,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4OverviewCards > .batchInfoTile,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoHighlights .batchInfoTile,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoTile {
   background: transparent;
   border: 0;
   border-left: 0;
@@ -335,14 +335,14 @@ main > header p {
   box-shadow: none;
 }
 
-.design4Tiles > .batchInfoTile,
-.design4OverviewCards > .batchInfoTile {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4Tiles > .batchInfoTile,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4OverviewCards > .batchInfoTile {
   background: var(--ap-card);
   box-shadow: var(--ap-shadow);
 }
 
-.batchInfoTile .design4RuleIcon,
-.design4RuleIcon {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoTile .design4RuleIcon,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4RuleIcon {
   background: var(--ap-blue-tint);
   color: var(--ap-blue);
   border-radius: 50%;
@@ -350,7 +350,7 @@ main > header p {
 
 /* --------------------------------------------------------------- buttons */
 
-button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) button {
   background: var(--ap-grey-button);
   border: 1px solid transparent;
   border-radius: 6px;
@@ -360,99 +360,99 @@ button {
   transition: background-color 0.15s ease;
 }
 
-button:hover:not(:disabled) {
+:where(:root[data-app-theme]:not([data-app-theme=default])) button:hover:not(:disabled) {
   background: var(--ap-grey-button-hover);
 }
 
-button:disabled {
+:where(:root[data-app-theme]:not([data-app-theme=default])) button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.primary,
-button.primary,
-.dataGridExport,
-.perspectiveSwitch button.active,
-.metricSwitch button.active {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .primary,
+:where(:root[data-app-theme]:not([data-app-theme=default])) button.primary,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridExport,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .perspectiveSwitch button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .metricSwitch button.active {
   background: var(--ap-blue);
   border-color: var(--ap-blue);
   color: #ffffff;
 }
 
-.primary:hover:not(:disabled),
-button.primary:hover:not(:disabled),
-.dataGridExport:hover:not(:disabled) {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .primary:hover:not(:disabled),
+:where(:root[data-app-theme]:not([data-app-theme=default])) button.primary:hover:not(:disabled),
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridExport:hover:not(:disabled) {
   background: var(--ap-blue-hover);
 }
 
-.primary:active:not(:disabled),
-button.primary:active:not(:disabled),
-.dataGridExport:active:not(:disabled) {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .primary:active:not(:disabled),
+:where(:root[data-app-theme]:not([data-app-theme=default])) button.primary:active:not(:disabled),
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridExport:active:not(:disabled) {
   background: var(--ap-blue-active);
 }
 
-.wikiStep > span,
-.erdEntity h3 {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiStep > span,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .erdEntity h3 {
   background: var(--ap-blue);
   color: #ffffff;
 }
 
 /* Destructive / caution actions keep their warning colours. */
-.danger,
-.dangerAction,
-.rejectAction,
-.masterResetButton {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .danger,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dangerAction,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .rejectAction,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterResetButton {
   background: #ffebe9;
   border-color: transparent;
   color: #c13515;
 }
 
-.danger:hover:not(:disabled),
-.dangerAction:hover:not(:disabled),
-.rejectAction:hover:not(:disabled) {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .danger:hover:not(:disabled),
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dangerAction:hover:not(:disabled),
+:where(:root[data-app-theme]:not([data-app-theme=default])) .rejectAction:hover:not(:disabled) {
   background: #ffdcd6;
   border-color: transparent;
 }
 
-.deviationAction {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .deviationAction {
   border-radius: 6px;
 }
 
-.link,
-td.link {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .link,
+:where(:root[data-app-theme]:not([data-app-theme=default])) td.link {
   color: var(--ap-blue);
   font-weight: 600;
 }
 
 /* ---------------------------------------------------------------- inputs */
 
-input,
-select,
-textarea,
-.formgrid input,
-.formgrid select,
-.formgrid textarea,
-.inlineForm input,
-.inlineForm select,
-.attributeForm input,
-.attributeForm select,
-.specRow input,
-.specRow select,
-.specAttrs input,
-.specAttrs select,
-.lab input,
-.loginCard input,
-.userCreateForm input,
-.userCreateForm select,
-.groupNameField input,
-.userTable input,
-.userTable select,
-.specModal > label select,
-.reportFilterGrid input,
-.reportFilterGrid select,
-.performanceFilters input,
-.performanceFilters select,
-.bawToolbar select {
+:where(:root[data-app-theme]:not([data-app-theme=default])) input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) textarea,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .formgrid input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .formgrid select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .formgrid textarea,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .inlineForm input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .inlineForm select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attributeForm input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attributeForm select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specRow input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specRow select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specAttrs input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specAttrs select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .lab input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userCreateForm input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userCreateForm select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .groupNameField input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userTable input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userTable select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specModal > label select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .reportFilterGrid input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .reportFilterGrid select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceFilters input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceFilters select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawToolbar select {
   background: var(--ap-card);
   border: 1px solid var(--ap-divider);
   border-radius: 6px;
@@ -460,32 +460,32 @@ textarea,
   caret-color: var(--ap-blue);
 }
 
-input::placeholder,
-textarea::placeholder {
+:where(:root[data-app-theme]:not([data-app-theme=default])) input::placeholder,
+:where(:root[data-app-theme]:not([data-app-theme=default])) textarea::placeholder {
   color: var(--ap-secondary);
 }
 
-input:focus,
-select:focus,
-textarea:focus {
+:where(:root[data-app-theme]:not([data-app-theme=default])) input:focus,
+:where(:root[data-app-theme]:not([data-app-theme=default])) select:focus,
+:where(:root[data-app-theme]:not([data-app-theme=default])) textarea:focus {
   border-color: var(--ap-blue);
   box-shadow: 0 0 0 2px var(--ap-blue-tint);
   outline: none;
 }
 
-input[type="checkbox"],
-input[type="radio"] {
+:where(:root[data-app-theme]:not([data-app-theme=default])) input[type="checkbox"],
+:where(:root[data-app-theme]:not([data-app-theme=default])) input[type="radio"] {
   accent-color: var(--ap-blue);
   box-shadow: none;
 }
 
-.formgrid label,
-.inlineForm label,
-.specAttrs label,
-.attributeForm label,
-.loginCard label,
-.userCreateForm label,
-.groupNameField {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .formgrid label,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .inlineForm label,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specAttrs label,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attributeForm label,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard label,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userCreateForm label,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .groupNameField {
   color: var(--ap-secondary);
   text-transform: none;
   letter-spacing: 0;
@@ -493,78 +493,78 @@ input[type="radio"] {
 }
 
 /* Search / filter bars: light-grey pills, like the Apple search field. */
-.dataGridToolbar,
-.dataGridColumnFilters {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridToolbar,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridColumnFilters {
   background: var(--ap-card);
   border: 1px solid rgba(0, 0, 0, 0.05) !important;
   border-radius: 8px !important;
   box-shadow: var(--ap-shadow);
 }
 
-.dataGridToolbar input,
-.dataGridColumnFilters input {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridToolbar input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridColumnFilters input {
   background: var(--ap-hover);
   border: 1px solid transparent;
   border-radius: 20px !important;
   padding: 8px 14px !important;
 }
 
-.dataGridToolbar select {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridToolbar select {
   background: var(--ap-hover);
   border: 1px solid transparent;
   border-radius: 20px !important;
   padding: 8px 12px !important;
 }
 
-.dataGridToolbar input:focus,
-.dataGridColumnFilters input:focus,
-.dataGridToolbar select:focus {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridToolbar input:focus,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridColumnFilters input:focus,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridToolbar select:focus {
   background: var(--ap-card);
   border-color: var(--ap-blue);
 }
 
-.dataGridPager button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridPager button {
   border-radius: 6px;
 }
 
 /* ---------------------------------------------------------------- tables */
 
-.tablewrap {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tablewrap {
   border: 1px solid var(--ap-border-soft);
   border-radius: 8px;
   background: var(--ap-card);
 }
 
-table {
+:where(:root[data-app-theme]:not([data-app-theme=default])) table {
   color: var(--ap-text);
 }
 
-.app table th,
-dialog table th,
-th {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app table th,
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog table th,
+:where(:root[data-app-theme]:not([data-app-theme=default])) th {
   background: var(--ap-hover) !important;
   color: var(--ap-secondary);
   border-bottom: 1px solid var(--ap-border-soft);
   font-weight: 600;
 }
 
-.app table td,
-dialog table td,
-td {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app table td,
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog table td,
+:where(:root[data-app-theme]:not([data-app-theme=default])) td {
   border-bottom-color: var(--ap-border-soft);
 }
 
-tbody tr:hover,
-.app table tbody tr:hover,
-dialog table tbody tr:hover {
+:where(:root[data-app-theme]:not([data-app-theme=default])) tbody tr:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app table tbody tr:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog table tbody tr:hover {
   background: #f5f6f7;
 }
 
 /* ---------------------------------------------------------------- badges */
 
-.badge,
-.groupTag,
-.samplingSequence {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .badge,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .groupTag,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .samplingSequence {
   background: var(--ap-hover);
   border: 1px solid transparent;
   border-radius: 20px;
@@ -657,39 +657,39 @@ dialog table tbody tr:hover {
  * pass/fail/blocked/severity hues from the base themes are not recoloured
  * to blue.
  */
-.pass,
-.fail,
-.pending,
-.good,
-.critical,
-.high,
-.medium,
-.low,
-.caution,
-.comparisonPass,
-.comparisonFail,
-.comparisonPending,
-.bawStatus {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .pass,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .fail,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .pending,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .good,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .critical,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .high,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .medium,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .low,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .caution,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .comparisonPass,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .comparisonFail,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .comparisonPending,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawStatus {
   border-radius: 20px;
 }
 
 /* ------------------------------------------------------------------ tabs */
 
-.configTabs,
-.configPrimaryTabs,
-.attentionTabs,
-.analysisTabs,
-.performanceTrendTabs,
-.chartPointTabs {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configPrimaryTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceTrendTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .chartPointTabs {
   border-bottom: 1px solid var(--ap-border-soft);
   background: transparent;
 }
 
-.configTabs button,
-.configPrimaryTabs button,
-.attentionTabs button,
-.analysisTabs button,
-.bawTabs button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configPrimaryTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawTabs button {
   background: transparent;
   border: 0;
   border-bottom: 3px solid transparent;
@@ -698,34 +698,34 @@ dialog table tbody tr:hover {
   font-weight: 600;
 }
 
-.configTabs button:hover,
-.configPrimaryTabs button:hover,
-.attentionTabs button:hover,
-.analysisTabs button:hover,
-.bawTabs button:hover {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configTabs button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configPrimaryTabs button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionTabs button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisTabs button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawTabs button:hover {
   background: var(--ap-hover);
   color: var(--ap-text);
 }
 
-.configTabs button.active,
-.configPrimaryTabs button.active,
-.attentionTabs button.active,
-.analysisTabs button.active,
-.bawTabs button[aria-selected="true"] {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configTabs button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configPrimaryTabs button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionTabs button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisTabs button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawTabs button[aria-selected="true"] {
   background: transparent;
   border-bottom-color: var(--ap-blue);
   color: var(--ap-blue);
 }
 
-.bawViewSwitch,
-.metricSwitch,
-.perspectiveSwitch {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawViewSwitch,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .metricSwitch,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .perspectiveSwitch {
   background: var(--ap-hover);
   border-color: transparent;
   border-radius: 8px;
 }
 
-.bawViewSwitch button[aria-pressed="true"] {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawViewSwitch button[aria-pressed="true"] {
   background: var(--ap-card);
   color: var(--ap-blue);
   border-radius: 6px;
@@ -734,45 +734,45 @@ dialog table tbody tr:hover {
 
 /* ------------------------------------------------------ messages & notes */
 
-.message,
-.groupNotice,
-.resampleNotice,
-.labWorkbenchNotice,
-.dataSafetyNote {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .message,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .groupNotice,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .resampleNotice,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchNotice,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataSafetyNote {
   background: var(--ap-blue-tint);
   border: 1px solid transparent;
   border-radius: 8px;
   color: var(--ap-text);
 }
 
-.loginError,
-.labWorkbenchError {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginError,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchError {
   background: #ffebe9;
   border: 1px solid transparent;
   border-radius: 8px;
   color: #c13515;
 }
 
-.empty,
-.smallEmpty {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .empty,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .smallEmpty {
   color: var(--ap-secondary);
 }
 
 /* --------------------------------------------------------------- modals */
 
-.modalBackdrop {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .modalBackdrop {
   background: rgba(244, 244, 244, 0.65);
 }
 
-dialog,
-.specModal,
-.analysisModal,
-.comparisonModal,
-.performanceTrendModal,
-.samplingMatrixModal,
-.batchAnalysisWorkspace,
-.labWorkbench,
-.alertsEvidenceDialog {
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .comparisonModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceTrendModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .samplingMatrixModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchAnalysisWorkspace,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbench,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsEvidenceDialog {
   background: var(--ap-card);
   border: 1px solid rgba(0, 0, 0, 0.05);
   border-radius: 12px;
@@ -780,45 +780,45 @@ dialog,
   color: var(--ap-text);
 }
 
-dialog::backdrop,
-.batchAnalysisWorkspace::backdrop {
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog::backdrop,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchAnalysisWorkspace::backdrop {
   background: rgba(244, 244, 244, 0.65);
   backdrop-filter: none;
 }
 
-.bawHeader,
-.bawTabs,
-.bawFooter,
-.labWorkbenchHeader,
-.labWorkbenchFooter,
-.sqiBaselineHelpHeader {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawHeader,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawFooter,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchHeader,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchFooter,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiBaselineHelpHeader {
   background: var(--ap-card);
   border-color: var(--ap-border-soft);
 }
 
-.bawBody {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawBody {
   background: var(--ap-bg);
 }
 
-.bawHeader h2,
-.labWorkbenchHeader h2 {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawHeader h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchHeader h2 {
   color: var(--ap-text);
 }
 
-:root :is(.specModal, .analysisModal) > .panelTitle,
-:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) {
+:root:where([data-app-theme]:not([data-app-theme=default])) :is(.specModal, .analysisModal) > .panelTitle,
+:root:where([data-app-theme]:not([data-app-theme=default])) :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) {
   background: var(--ap-card) !important;
   color: var(--ap-text) !important;
   border-bottom: 1px solid var(--ap-border-soft) !important;
 }
 
-:root :is(.specModal, .analysisModal) > .panelTitle :is(h2, h3, .design4Heading),
-:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) h2 {
+:root:where([data-app-theme]:not([data-app-theme=default])) :is(.specModal, .analysisModal) > .panelTitle :is(h2, h3, .design4Heading),
+:root:where([data-app-theme]:not([data-app-theme=default])) :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) h2 {
   color: var(--ap-text) !important;
 }
 
-:root :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) > button,
-:root :is(.specModal, .analysisModal) > .panelTitle > button {
+:root:where([data-app-theme]:not([data-app-theme=default])) :is(.sqiBaselineHelpHeader, .labWorkbenchHeader) > button,
+:root:where([data-app-theme]:not([data-app-theme=default])) :is(.specModal, .analysisModal) > .panelTitle > button {
   background: var(--ap-grey-button) !important;
   color: var(--ap-secondary) !important;
   border-color: transparent !important;
@@ -827,67 +827,67 @@ dialog::backdrop,
 
 /* ----------------------------------------------------------------- login */
 
-.loginPage {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginPage {
   background: var(--ap-bg);
 }
 
-.loginVisual {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginVisual {
   background: transparent;
   color: var(--ap-text);
 }
 
-.loginVisual .eyebrow {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginVisual .eyebrow {
   color: var(--ap-blue);
 }
 
-.loginVisual h1 {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginVisual h1 {
   color: var(--ap-text);
   letter-spacing: -0.03em;
 }
 
-.loginVisual p {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginVisual p {
   color: var(--ap-secondary);
 }
 
-.loginVisual small {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginVisual small {
   color: var(--ap-secondary);
 }
 
-.loginBrand span {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginBrand span {
   color: var(--ap-blue);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
-.loginCard {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard {
   background: var(--ap-card);
   border: 1px solid rgba(0, 0, 0, 0.05);
   border-radius: 8px;
   box-shadow: var(--ap-shadow-raised);
 }
 
-.loginCard h2 {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard h2 {
   color: var(--ap-text);
   font-weight: 700;
 }
 
-.loginCard p {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard p {
   color: var(--ap-secondary);
 }
 
-.loginCard input {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard input {
   border-radius: 6px;
   padding: 14px 16px;
   font-size: calc(17px * var(--user-font-scale, 1));
 }
 
-.loginCard button.primary {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard button.primary {
   border-radius: 6px;
   padding: 12px 16px;
   font-size: calc(17px * var(--user-font-scale, 1));
 }
 
-.authLoading {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .authLoading {
   background: var(--ap-bg);
   color: var(--ap-blue);
   font-family: var(--ap-font);
@@ -896,114 +896,114 @@ dialog::backdrop,
 
 /* ------------------------------------------- SQI / alerts / TAT surfaces */
 
-.alertsDashboard,
-.sqiWiki,
-.wikiLayout,
-.tatReportPlaceholder,
-.selfServiceReporting,
-.databaseConfiguration {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsDashboard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWiki,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiLayout,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatReportPlaceholder,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceReporting,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .databaseConfiguration {
   color: var(--ap-text);
 }
 
-.alertsEntityIcon {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsEntityIcon {
   background: var(--ap-blue-tint);
   color: var(--ap-blue);
   border-radius: 50%;
 }
 
-.alertsSeverityCard strong,
-.performanceKpi strong,
-.bawMetrics strong {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsSeverityCard strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawMetrics strong {
   color: var(--ap-text);
 }
 
-.specAttrs,
-.dbActive,
-.selfServiceNote,
-.bawCalculation,
-.weRuleCard {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specAttrs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dbActive,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceNote,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawCalculation,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .weRuleCard {
   background: var(--ap-hover);
   border: 1px solid transparent;
   border-radius: 8px;
 }
 
-.masterSidebar,
-.wikiNav {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterSidebar,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNav {
   background: var(--ap-card);
   border-radius: 8px;
   box-shadow: var(--ap-shadow);
 }
 
-.masterSidebar button,
-.wikiNav button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterSidebar button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNav button {
   background: transparent;
   color: var(--ap-text);
   border-radius: 8px;
 }
 
-.masterSidebar button:hover,
-.wikiNav button:hover {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterSidebar button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNav button:hover {
   background: var(--ap-hover);
 }
 
-.masterSidebar button.active,
-.wikiNav button.active {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterSidebar button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNav button.active {
   background: var(--ap-blue-tint);
   color: var(--ap-blue);
 }
 
-.kv span,
-.limsOverline,
-.bawOverline {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .kv span,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsOverline,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawOverline {
   color: var(--ap-secondary);
   text-transform: none;
   letter-spacing: 0.02em;
 }
 
-.kv b {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .kv b {
   color: var(--ap-text);
 }
 
-.workflow .badge,
-.ruleChecks .check {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .workflow .badge,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .ruleChecks .check {
   background: var(--ap-hover);
   border-radius: 20px;
 }
 
-code {
+:where(:root[data-app-theme]:not([data-app-theme=default])) code {
   background: var(--ap-hover);
   border-radius: 4px;
 }
 
 /* -------------------------------------------------------------- scrollbars */
 
-* {
+:where(:root[data-app-theme]:not([data-app-theme=default])) * {
   scrollbar-color: #bcc0c4 transparent;
 }
 
-*::-webkit-scrollbar {
+:where(:root[data-app-theme]:not([data-app-theme=default])) *::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
-*::-webkit-scrollbar-thumb {
+:where(:root[data-app-theme]:not([data-app-theme=default])) *::-webkit-scrollbar-thumb {
   background: #bcc0c4;
   border-radius: 20px;
   border: 2px solid var(--ap-bg);
 }
 
-*::-webkit-scrollbar-track {
+:where(:root[data-app-theme]:not([data-app-theme=default])) *::-webkit-scrollbar-track {
   background: transparent;
 }
 
 /* ------------------------------------------------------------- responsive */
 
 @media (max-width: 850px) {
-  main > header {
+  :where(:root[data-app-theme]:not([data-app-theme=default])) main > header {
     padding: 14px 16px;
   }
 
-  .loginPage {
+  :where(:root[data-app-theme]:not([data-app-theme=default])) .loginPage {
     background: var(--ap-bg);
   }
 }
@@ -1014,13 +1014,13 @@ code {
    on top of the shared surface coverage above.
    ====================================================================== */
 
-body {
+:where(:root[data-app-theme]:not([data-app-theme=default])) body {
   letter-spacing: -0.011em;
   line-height: 1.45;
 }
 
 /* Frosted sidebar, like macOS/iPadOS source list */
-.app > aside {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside {
   background: rgba(246, 246, 248, 0.82);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
@@ -1028,113 +1028,164 @@ body {
   box-shadow: none;
   padding: 22px 14px;
 }
-.brand { border-bottom: 0; padding: 2px 10px 20px; }
-.brand .jswLogoPlate { border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
-.brand b, .brandProduct b { color: var(--ap-text); font-size: calc(24px * var(--user-font-scale, 1)); }
-.app > aside button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brand { border-bottom: 0; padding: 2px 10px 20px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brand .jswLogoPlate { border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brand b,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .brandProduct b { color: var(--ap-text); font-size: calc(24px * var(--user-font-scale, 1)); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside button {
   border-radius: 10px;
   padding: 9px 12px;
   font-weight: 500;
   color: #3a3a3c;
 }
-.app > aside button:hover { background: rgba(0,0,0,.045); }
-.app > aside button.active {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside button:hover { background: rgba(0,0,0,.045); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app > aside button.active {
   background: rgba(0, 113, 227, 0.12);
   color: var(--ap-blue);
   font-weight: 600;
 }
-.sqiSidebarSubmenu { border-left: 0; margin-left: 12px; }
-.asideFoot { border-top: 0; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiSidebarSubmenu { border-left: 0; margin-left: 12px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .asideFoot { border-top: 0; }
 
 /* Large title header, no card chrome */
-main { padding: 34px 40px; }
-main > header {
+:where(:root[data-app-theme]:not([data-app-theme=default])) main { padding: 34px 40px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) main > header {
   background: transparent;
   box-shadow: none;
   border-radius: 0;
   padding: 4px 2px 10px;
   margin-bottom: 18px;
 }
-main > header h1 {
+:where(:root[data-app-theme]:not([data-app-theme=default])) main > header h1 {
   font-size: calc(34px * var(--user-font-scale, 1));
   font-weight: 700;
   letter-spacing: -0.028em;
   line-height: 1.12;
 }
-main > header p { font-size: calc(15px * var(--user-font-scale, 1)); margin-top: 5px; }
-.readingControls { background: rgba(118,118,128,.12); border-radius: 980px; padding: 3px; }
-.readingControls button { border-radius: 980px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) main > header p { font-size: calc(15px * var(--user-font-scale, 1)); margin-top: 5px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .readingControls { background: rgba(118,118,128,.12); border-radius: 980px; padding: 3px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .readingControls button { border-radius: 980px; }
 
 /* Grouped white cards, generous radius */
-.card, .panel, .hero, .reportCard, .analysisChartCard, .alertsEntityPanel,
-.alertsSeverityCard, .performancePanel, .contributorPanel, .dataActionCard,
-.dataManagementPanel, .selfServiceHero, .tatKpis article, .sqiKpi {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .card,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .panel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .hero,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .reportCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisChartCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsEntityPanel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsSeverityCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performancePanel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .contributorPanel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataActionCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataManagementPanel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceHero,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatKpis article,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiKpi {
   border: 0;
   border-radius: 18px;
   box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
 }
-.panel { padding: 26px 28px; margin-bottom: 20px; }
-.panel h2, .hero h2, .design4Heading {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .panel { padding: 26px 28px; margin-bottom: 20px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .panel h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .hero h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4Heading {
   font-size: calc(21px * var(--user-font-scale, 1));
   font-weight: 700;
   letter-spacing: -0.022em;
 }
-.card strong, .tatKpis strong, .batchInfoText strong {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .card strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatKpis strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoText strong {
   letter-spacing: -0.03em;
   font-weight: 700;
 }
-.overviewFilterCard { border: 0; border-radius: 16px; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
-.overviewFilterCard .batchInfoTile { border-left: 0; border-radius: 16px; padding: 16px; }
-.overviewFilterCard:hover { background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.07); }
-.overviewFilterCard.selected { box-shadow: inset 0 0 0 2px var(--ap-blue), 0 8px 32px rgba(0,0,0,.06); background: #fff; }
-.batchInfoTile { border-radius: 16px; }
-.batchInfoTile .design4RuleIcon, .design4RuleIcon, .alertsEntityIcon {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .overviewFilterCard { border: 0; border-radius: 16px; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .overviewFilterCard .batchInfoTile { border-left: 0; border-radius: 16px; padding: 16px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .overviewFilterCard:hover { background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .overviewFilterCard.selected { box-shadow: inset 0 0 0 2px var(--ap-blue), 0 8px 32px rgba(0,0,0,.06); background: #fff; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoTile { border-radius: 16px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoTile .design4RuleIcon,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .design4RuleIcon,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsEntityIcon {
   background: rgba(0,113,227,.1); color: var(--ap-blue); border-radius: 12px;
 }
 
 /* Pill buttons */
-button { border-radius: 980px; padding: 9px 18px; font-weight: 500; letter-spacing: -0.01em; }
-button:active:not(:disabled) { transform: scale(.98); }
-.primary, button.primary, .dataGridExport { font-weight: 600; }
-.danger, .dangerAction, .rejectAction, .masterResetButton {
+:where(:root[data-app-theme]:not([data-app-theme=default])) button { border-radius: 980px; padding: 9px 18px; font-weight: 500; letter-spacing: -0.01em; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) button:active:not(:disabled) { transform: scale(.98); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .primary,
+:where(:root[data-app-theme]:not([data-app-theme=default])) button.primary,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridExport { font-weight: 600; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .danger,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dangerAction,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .rejectAction,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterResetButton {
   background: rgba(255,59,48,.1); color: #d70015; border-radius: 980px;
 }
-.deviationAction { border-radius: 980px; }
-.dataGridPager button { border-radius: 980px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .deviationAction { border-radius: 980px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridPager button { border-radius: 980px; }
 
 /* Grey-fill rounded fields with blue focus ring */
-input, select, textarea,
-.formgrid input, .formgrid select, .formgrid textarea,
-.inlineForm input, .inlineForm select, .attributeForm input, .attributeForm select,
-.specRow input, .specRow select, .specAttrs input, .specAttrs select,
-.lab input, .loginCard input, .userCreateForm input, .userCreateForm select,
-.groupNameField input, .userTable input, .userTable select,
-.reportFilterGrid input, .reportFilterGrid select,
-.performanceFilters input, .performanceFilters select, .bawToolbar select,
-.tatFilters select, .tatFilters input, .tatTopActions select,
-.labWorkbench input, .labWorkbench select {
+:where(:root[data-app-theme]:not([data-app-theme=default])) input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) textarea,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .formgrid input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .formgrid select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .formgrid textarea,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .inlineForm input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .inlineForm select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attributeForm input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attributeForm select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specRow input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specRow select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specAttrs input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specAttrs select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .lab input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userCreateForm input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userCreateForm select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .groupNameField input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userTable input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .userTable select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .reportFilterGrid input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .reportFilterGrid select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceFilters input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceFilters select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawToolbar select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatFilters select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatFilters input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatTopActions select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbench input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbench select {
   background: rgba(118,118,128,.1);
   border: 1px solid transparent;
   border-radius: 12px;
   padding: 10px 14px;
 }
-input:focus, select:focus, textarea:focus,
-.labWorkbench input:focus, .labWorkbench select:focus {
+:where(:root[data-app-theme]:not([data-app-theme=default])) input:focus,
+:where(:root[data-app-theme]:not([data-app-theme=default])) select:focus,
+:where(:root[data-app-theme]:not([data-app-theme=default])) textarea:focus,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbench input:focus,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbench select:focus {
   background: #fff;
   border-color: var(--ap-blue);
   box-shadow: 0 0 0 4px rgba(0,113,227,.18);
   outline: none;
 }
-.dataGridToolbar, .dataGridColumnFilters {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridToolbar,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridColumnFilters {
   border: 0 !important; border-radius: 16px !important;
   box-shadow: 0 4px 24px rgba(0,0,0,.04);
 }
-.dataGridToolbar input, .dataGridColumnFilters input,
-.dataGridToolbar select { border-radius: 980px !important; background: rgba(118,118,128,.12); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridToolbar input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridColumnFilters input,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataGridToolbar select { border-radius: 980px !important; background: rgba(118,118,128,.12); }
 
 /* Minimal tables, hairline separators */
-.tablewrap { border: 0; border-radius: 14px; }
-.app table th, dialog table th, th {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tablewrap { border: 0; border-radius: 14px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app table th,
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog table th,
+:where(:root[data-app-theme]:not([data-app-theme=default])) th {
   background: transparent !important;
   color: var(--ap-secondary);
   font-size: calc(12px * var(--user-font-scale, 1));
@@ -1144,16 +1195,28 @@ input:focus, select:focus, textarea:focus,
   border-bottom: 1px solid rgba(0,0,0,.1);
   padding: 12px 14px;
 }
-.app table td, dialog table td, td {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app table td,
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog table td,
+:where(:root[data-app-theme]:not([data-app-theme=default])) td {
   border-bottom: 1px solid rgba(0,0,0,.055);
   padding: 13px 14px;
 }
-tbody tr:hover, .app table tbody tr:hover, dialog table tbody tr:hover { background: rgba(0,113,227,.035); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) tbody tr:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app table tbody tr:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog table tbody tr:hover { background: rgba(0,113,227,.035); }
 
 /* Segmented controls for tabs and mode switches */
-.configTabs, .configPrimaryTabs, .attentionTabs, .analysisTabs,
-.performanceTrendTabs, .chartPointTabs, .bawTabs,
-.labWorkbenchModes [role="tablist"], .metricSwitch, .perspectiveSwitch, .bawViewSwitch {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configPrimaryTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceTrendTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .chartPointTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawTabs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchModes [role="tablist"],
+:where(:root[data-app-theme]:not([data-app-theme=default])) .metricSwitch,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .perspectiveSwitch,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawViewSwitch {
   display: inline-flex;
   gap: 2px;
   background: rgba(118,118,128,.14);
@@ -1161,10 +1224,15 @@ tbody tr:hover, .app table tbody tr:hover, dialog table tbody tr:hover { backgro
   border-radius: 980px;
   padding: 3px;
 }
-.configTabs button, .configPrimaryTabs button, .attentionTabs button,
-.analysisTabs button, .bawTabs button, .metricSwitch button,
-.perspectiveSwitch button, .bawViewSwitch button,
-.labWorkbenchModes [role="tab"] {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configPrimaryTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawTabs button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .metricSwitch button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .perspectiveSwitch button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawViewSwitch button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchModes [role="tab"] {
   background: transparent;
   border: 0;
   border-bottom: 0;
@@ -1173,14 +1241,20 @@ tbody tr:hover, .app table tbody tr:hover, dialog table tbody tr:hover { backgro
   font-weight: 500;
   padding: 7px 16px;
 }
-.configTabs button:hover, .configPrimaryTabs button:hover,
-.attentionTabs button:hover, .analysisTabs button:hover,
-.labWorkbenchModes [role="tab"]:hover { background: transparent; color: var(--ap-text); }
-.configTabs button.active, .configPrimaryTabs button.active,
-.attentionTabs button.active, .analysisTabs button.active,
-.bawTabs button[aria-selected="true"], .metricSwitch button.active,
-.perspectiveSwitch button.active, .bawViewSwitch button[aria-pressed="true"],
-.labWorkbenchModes [aria-selected="true"] {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configTabs button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configPrimaryTabs button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionTabs button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisTabs button:hover,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchModes [role="tab"]:hover { background: transparent; color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configTabs button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .configPrimaryTabs button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionTabs button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisTabs button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawTabs button[aria-selected="true"],
+:where(:root[data-app-theme]:not([data-app-theme=default])) .metricSwitch button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .perspectiveSwitch button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawViewSwitch button[aria-pressed="true"],
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchModes [aria-selected="true"] {
   background: #fff;
   color: var(--ap-text);
   border-bottom: 0;
@@ -1189,72 +1263,107 @@ tbody tr:hover, .app table tbody tr:hover, dialog table tbody tr:hover { backgro
 }
 
 /* Messages, notes */
-.message, .groupNotice, .resampleNotice, .labWorkbenchNotice, .dataSafetyNote {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .message,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .groupNotice,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .resampleNotice,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchNotice,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dataSafetyNote {
   border-radius: 14px; background: rgba(0,113,227,.08);
 }
-.loginError, .labWorkbenchError { border-radius: 14px; background: rgba(255,59,48,.09); color: #d70015; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginError,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchError { border-radius: 14px; background: rgba(255,59,48,.09); color: #d70015; }
 
 /* Frosted sheets / modals */
-.modalBackdrop, dialog::backdrop, .batchAnalysisWorkspace::backdrop, .labWorkbench::backdrop {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .modalBackdrop,
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog::backdrop,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchAnalysisWorkspace::backdrop,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbench::backdrop {
   background: rgba(60,60,67,.32);
   -webkit-backdrop-filter: saturate(160%) blur(14px);
   backdrop-filter: saturate(160%) blur(14px);
 }
-dialog, .specModal, .analysisModal, .comparisonModal, .performanceTrendModal,
-.samplingMatrixModal, .batchAnalysisWorkspace, .labWorkbench, .alertsEvidenceDialog {
+:where(:root[data-app-theme]:not([data-app-theme=default])) dialog,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .analysisModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .comparisonModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceTrendModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .samplingMatrixModal,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchAnalysisWorkspace,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbench,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsEvidenceDialog {
   border: 0;
   border-radius: 22px;
   box-shadow: 0 24px 70px rgba(0,0,0,.22), 0 4px 18px rgba(0,0,0,.1);
 }
-.labWorkbenchHeader { padding: 28px 32px 18px; border-bottom: 0; }
-.labWorkbenchHeader h2 {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchHeader { padding: 28px 32px 18px; border-bottom: 0; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchHeader h2 {
   font-size: calc(28px * var(--user-font-scale, 1));
   font-weight: 700; letter-spacing: -0.026em; color: var(--ap-text);
 }
-.labWorkbenchContext { background: transparent; border-bottom: 1px solid rgba(0,0,0,.06); padding: 10px 32px; }
-.labWorkbenchModes { padding: 18px 32px 8px; }
-.labWorkbenchBody { padding: 8px 32px 26px; }
-.labWorkbenchFooter { background: transparent; border-top: 1px solid rgba(0,0,0,.06); padding: 18px 32px 24px; }
-.labStandardTable, .labSheet { border: 1px solid rgba(0,0,0,.06); border-radius: 16px; overflow: hidden; }
-.labEvaluation { border-radius: 980px; padding: 4px 10px; font-weight: 600; }
-.labEvaluation.pass { background: rgba(52,199,89,.14); color: #187a35; }
-.labEvaluation.fail { background: rgba(255,59,48,.12); color: #d70015; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchContext { background: transparent; border-bottom: 1px solid rgba(0,0,0,.06); padding: 10px 32px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchModes { padding: 18px 32px 8px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchBody { padding: 8px 32px 26px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchFooter { background: transparent; border-top: 1px solid rgba(0,0,0,.06); padding: 18px 32px 24px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labStandardTable,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labSheet { border: 1px solid rgba(0,0,0,.06); border-radius: 16px; overflow: hidden; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labEvaluation { border-radius: 980px; padding: 4px 10px; font-weight: 600; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labEvaluation.pass { background: rgba(52,199,89,.14); color: #187a35; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labEvaluation.fail { background: rgba(255,59,48,.12); color: #d70015; }
 
 /* Reports: TAT, analysis, SQI */
-.tatTop h2 { font-size: calc(28px * var(--user-font-scale, 1)); letter-spacing: -0.026em; }
-.tatKpis { gap: 16px; }
-.tatKpis article { padding: 22px 24px; }
-.tatKpis strong { font-size: calc(34px * var(--user-font-scale, 1)); }
-.tatBarRow, .tatActivityRow { border-radius: 12px; }
-.tatBars i, .tatActivities i { border-radius: 980px; }
-.tatReceiptLink { color: var(--ap-blue); font-weight: 600; background: transparent; padding: 0; }
-.masterSidebar, .wikiNav { border-radius: 18px; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
-.masterSidebar button, .wikiNav button { border-radius: 10px; }
-.masterSidebar button.active, .wikiNav button.active { background: rgba(0,113,227,.12); color: var(--ap-blue); }
-.specAttrs, .dbActive, .selfServiceNote, .bawCalculation, .weRuleCard {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatTop h2 { font-size: calc(28px * var(--user-font-scale, 1)); letter-spacing: -0.026em; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatKpis { gap: 16px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatKpis article { padding: 22px 24px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatKpis strong { font-size: calc(34px * var(--user-font-scale, 1)); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatBarRow,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatActivityRow { border-radius: 12px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatBars i,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatActivities i { border-radius: 980px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatReceiptLink { color: var(--ap-blue); font-weight: 600; background: transparent; padding: 0; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterSidebar,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNav { border-radius: 18px; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterSidebar button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNav button { border-radius: 10px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .masterSidebar button.active,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNav button.active { background: rgba(0,113,227,.12); color: var(--ap-blue); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .specAttrs,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .dbActive,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceNote,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawCalculation,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .weRuleCard {
   background: rgba(118,118,128,.08); border-radius: 14px;
 }
 
 /* Login */
-.loginCard { border: 0; border-radius: 24px; padding: 36px; }
-.loginCard input { border-radius: 14px; }
-.loginCard button.primary { border-radius: 980px; padding: 14px 20px; }
-.loginVisual h1 { letter-spacing: -0.032em; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard { border: 0; border-radius: 24px; padding: 36px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard input { border-radius: 14px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginCard button.primary { border-radius: 980px; padding: 14px 20px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .loginVisual h1 { letter-spacing: -0.032em; }
 
 @media (max-width: 850px) {
-  main { padding: 22px 18px; }
-  main > header h1 { font-size: calc(28px * var(--user-font-scale, 1)); }
-  .panel { padding: 20px; border-radius: 16px; }
+  :where(:root[data-app-theme]:not([data-app-theme=default])) main { padding: 22px 18px; }
+  :where(:root[data-app-theme]:not([data-app-theme=default])) main > header h1 { font-size: calc(28px * var(--user-font-scale, 1)); }
+  :where(:root[data-app-theme]:not([data-app-theme=default])) .panel { padding: 20px; border-radius: 16px; }
 }
 
 /* KPI numerals in primary text colour, Apple Health/Fitness style */
-.tatKpis strong, .tatCompare strong, .card strong,
-.batchInfoText strong, .performanceKpi strong, .sqiKpi strong,
-.alertsSeverityCard strong, .bawMetrics strong { color: var(--ap-text); }
-.tatKpis span, .tatKpis small, .tatCompare span, .tatCompare small,
-.card small, .batchInfoLabel { color: var(--ap-secondary); }
-.labWorkbench button, .labWorkbenchFooter button { border-radius: 980px; padding: 10px 20px; }
-:root .labWorkbenchHeader > button { border-radius: 980px !important; padding: 8px 16px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatKpis strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatCompare strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .card strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoText strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiKpi strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsSeverityCard strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .bawMetrics strong { color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatKpis span,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatKpis small,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatCompare span,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .tatCompare small,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .card small,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoLabel { color: var(--ap-secondary); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbench button,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .labWorkbenchFooter button { border-radius: 980px; padding: 10px 20px; }
+:root:where([data-app-theme]:not([data-app-theme=default])) .labWorkbenchHeader > button { border-radius: 980px !important; padding: 8px 16px; }
 
 /* ==========================================================================
  * Polish pass: retained pre-theme accents found in the full preview review
@@ -1264,24 +1373,24 @@ dialog, .specModal, .analysisModal, .comparisonModal, .performanceTrendModal,
  *    pill-button chrome created an oversized grey oval around the badge.
  *    Strip the button back to a plain click target so the badge itself is
  *    the pill, consistent with badges elsewhere. */
-td button:has(> .badge),
-button:has(> .badge) {
+:where(:root[data-app-theme]:not([data-app-theme=default])) td button:has(> .badge),
+:where(:root[data-app-theme]:not([data-app-theme=default])) button:has(> .badge) {
   background: transparent;
   border: 0;
   border-radius: 980px;
   box-shadow: none;
   padding: 0;
 }
-td button:has(> .badge):hover:not(:disabled),
-button:has(> .badge):hover:not(:disabled) {
+:where(:root[data-app-theme]:not([data-app-theme=default])) td button:has(> .badge):hover:not(:disabled),
+:where(:root[data-app-theme]:not([data-app-theme=default])) button:has(> .badge):hover:not(:disabled) {
   background: transparent;
   box-shadow: none;
 }
-td button:has(> .badge):active:not(:disabled),
-button:has(> .badge):active:not(:disabled) {
+:where(:root[data-app-theme]:not([data-app-theme=default])) td button:has(> .badge):active:not(:disabled),
+:where(:root[data-app-theme]:not([data-app-theme=default])) button:has(> .badge):active:not(:disabled) {
   transform: none;
 }
-td button:has(> .badge) .badge { display: inline-block; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) td button:has(> .badge) .badge { display: inline-block; }
 
 /* Severity badges: distinguish HIGH (orange) from MEDIUM (amber) and
  * WATCH (blue-grey); CRITICAL already red above. */
@@ -1289,72 +1398,89 @@ td button:has(> .badge) .badge { display: inline-block; }
 .badge[data-status="WATCH"] { background: #e8f0fe; color: #174ea6; }
 
 /* 2. Documentation / wiki: black Apple titles, grouped white article card. */
-.wikiArticle, .sqiWikiArticle {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiArticle,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiArticle {
   background: #fff;
   border: 0;
   border-radius: 18px;
   box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
 }
-.wikiHero h2, .wikiSection h2, .wikiSection h3,
-.sqiWikiHero h2, .sqiWikiArticle h2, .sqiWikiArticle h3,
-.wikiCard h3, .wikiStep h3, .wikiNote > b {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiHero h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiSection h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiSection h3,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiHero h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiArticle h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiArticle h3,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiCard h3,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiStep h3,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNote > b {
   color: var(--ap-text);
   letter-spacing: -0.02em;
 }
-.wikiHero h2, .sqiWikiHero h2 { letter-spacing: -0.026em; }
-.wikiSection p, .wikiSection li, .sqiWikiArticle p, .sqiWikiArticle li {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiHero h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiHero h2 { letter-spacing: -0.026em; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiSection p,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiSection li,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiArticle p,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiArticle li {
   color: #3a3a3c;
 }
-.wikiCard, .sqiWikiContents {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiContents {
   background: #fff;
   border: 0;
   border-radius: 16px;
   box-shadow: 0 4px 24px rgba(0,0,0,.04);
 }
-.sqiWikiContents b { color: var(--ap-text); }
-.sqiWikiContents a { color: var(--ap-blue); border-radius: 8px; }
-.wikiNote, .sqiWikiNote {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiContents b { color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiContents a { color: var(--ap-blue); border-radius: 8px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiNote,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiWikiNote {
   background: rgba(118,118,128,.08);
   border-left: 0;
   border-radius: 14px;
   color: #3a3a3c;
 }
-.logicFlow, .wikiArticle code {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .logicFlow,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiArticle code {
   background: rgba(118,118,128,.1);
   border: 0;
   border-radius: 12px;
   color: var(--ap-text);
 }
-.wikiArticle code { border-radius: 6px; padding: 2px 6px; }
-.apiLink { border: 0; border-radius: 980px; background: var(--ap-grey-button); color: var(--ap-text); }
-.apiLink.primary { background: var(--ap-blue); color: #fff; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .wikiArticle code { border-radius: 6px; padding: 2px 6px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .apiLink { border: 0; border-radius: 980px; background: var(--ap-grey-button); color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .apiLink.primary { background: var(--ap-blue); color: #fff; }
 
 /* 3. SQI Analysis Filters: give the supplier multi-select two grid columns
  *    so full supplier names show; Apple grey-fill fields to match. */
-.sqiFilters .sqiSupplierSelect { grid-column: span 2; min-width: 0; }
-.sqiRoot .sqiSupplierSelect select[multiple] {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiFilters .sqiSupplierSelect { grid-column: span 2; min-width: 0; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiRoot .sqiSupplierSelect select[multiple] {
   width: 100%;
   min-height: 96px;
 }
-.sqiRoot select, .sqiRoot input:not([type="checkbox"]), .sqiRoot textarea {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiRoot select,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiRoot input:not([type="checkbox"]),
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiRoot textarea {
   background: rgba(118,118,128,.1);
   border: 1px solid transparent;
   border-radius: 12px;
   color: var(--ap-text);
   padding: 10px 12px;
 }
-.sqiRoot select[multiple] option { padding: 4px 8px; border-radius: 6px; }
-.sqiRoot label { color: var(--ap-secondary); }
-.sqiHeading, .sqiRoot h3 { color: var(--ap-text); letter-spacing: -0.018em; }
-.sqiHeading svg { color: var(--ap-blue); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiRoot select[multiple] option { padding: 4px 8px; border-radius: 6px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiRoot label { color: var(--ap-secondary); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiHeading,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiRoot h3 { color: var(--ap-text); letter-spacing: -0.018em; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiHeading svg { color: var(--ap-blue); }
 @media (max-width: 560px) {
-  .sqiFilters .sqiSupplierSelect { grid-column: span 1; }
+  :where(:root[data-app-theme]:not([data-app-theme=default])) .sqiFilters .sqiSupplierSelect { grid-column: span 1; }
 }
 
 /* SQI extras: no blue top rule on the hero, segmented-style tabs,
  * rounded summary groups and count chips. */
-.sqiHero { border-top: 0; }
-.sqiTabs {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiHero { border-top: 0; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiTabs {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -1362,7 +1488,7 @@ td button:has(> .badge) .badge { display: inline-block; }
   border-radius: 980px;
   padding: 3px;
 }
-.sqiTabs button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiTabs button {
   background: transparent;
   border: 0;
   border-radius: 980px;
@@ -1370,50 +1496,52 @@ td button:has(> .badge) .badge { display: inline-block; }
   font-weight: 500;
   padding: 7px 16px;
 }
-.sqiTabs button:hover:not(:disabled) { background: transparent; color: var(--ap-text); }
-.sqiTabs button.active {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiTabs button:hover:not(:disabled) { background: transparent; color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiTabs button.active {
   background: #fff;
   border: 0;
   color: var(--ap-text);
   font-weight: 600;
   box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
 }
-.sqiSummaryGroup {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiSummaryGroup {
   background: rgba(118,118,128,.06);
   border: 0;
   border-radius: 16px;
   padding: 16px;
 }
-.sqiCount { border: 0; border-radius: 980px; padding: 5px 12px; font-weight: 600; }
-.sqiKpi { background: #fff; border: 0; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
-.sqiBaselineNote, .sqiInsight {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiCount { border: 0; border-radius: 980px; padding: 5px 12px; font-weight: 600; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiKpi { background: #fff; border: 0; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiBaselineNote,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiInsight {
   background: rgba(118,118,128,.08);
   border-left: 0;
   border-radius: 14px;
 }
-.sqiTableWrap { border: 0; border-radius: 14px; }
-.sqiRoot .sqiTableWrap th { background: transparent; color: var(--ap-secondary); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiTableWrap { border: 0; border-radius: 14px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiRoot .sqiTableWrap th { background: transparent; color: var(--ap-secondary); }
 
 /* 4a. Alerts: remove heavy blue top border from supplier panels,
  *     black headings, softer selected severity card. */
-.app main .alertsEntityPanel.panel { border-top: 0; border-radius: 18px; }
-.alertsDashboardTools h2, .alertsEntityIdentity h3,
-.alertsDashboardHeading h2 { color: var(--ap-text); letter-spacing: -0.02em; }
-.alertsEntityIdentity .eyebrow { color: var(--ap-secondary); }
-.alertsSeverityCard {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .app main .alertsEntityPanel.panel { border-top: 0; border-radius: 18px; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsDashboardTools h2,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsEntityIdentity h3,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsDashboardHeading h2 { color: var(--ap-text); letter-spacing: -0.02em; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsEntityIdentity .eyebrow { color: var(--ap-secondary); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsSeverityCard {
   background: #fff;
   border: 0;
   border-radius: 18px;
   box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
   color: var(--ap-text);
 }
-.alertsSeverityCard:hover { box-shadow: 0 8px 32px rgba(0,0,0,.07); }
-.alertsSeverityCard.selected {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsSeverityCard:hover { box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsSeverityCard.selected {
   background: #fff;
   border: 0;
   box-shadow: inset 0 0 0 2px var(--ap-blue), 0 8px 32px rgba(0,0,0,.06);
 }
-.alertsCalculationSlot {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsCalculationSlot {
   background: rgba(118,118,128,.06);
   border: 0;
   border-radius: 14px;
@@ -1422,7 +1550,8 @@ td button:has(> .badge) .badge { display: inline-block; }
 
 /* 4b. Attention severity cards + Supplier Performance KPI cards:
  *     plain white Apple cards; meaning carried by label/icon colour. */
-.attentionCards .severityCard, .performanceKpi {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionCards .severityCard,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi {
   background: #fff;
   border: 0;
   border-left: 0;
@@ -1430,113 +1559,120 @@ td button:has(> .badge) .badge { display: inline-block; }
   border-radius: 18px;
   box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
 }
-.attentionCards .severityCard.critical,
-.attentionCards .severityCard.high,
-.attentionCards .severityCard.medium,
-.attentionCards .severityCard.watch,
-.performanceKpi.accepted,
-.performanceKpi.accepted_with_deviation,
-.performanceKpi.rejected,
-.performanceKpi.other {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionCards .severityCard.critical,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionCards .severityCard.high,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionCards .severityCard.medium,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionCards .severityCard.watch,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.accepted,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.accepted_with_deviation,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.rejected,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.other {
   border-left: 0;
   border-top: 0;
 }
-.performanceKpi:hover:not(:disabled) { background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.07); }
-.performanceKpi.selected {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi:hover:not(:disabled) { background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.07); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.selected {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--ap-blue), 0 8px 32px rgba(0,0,0,.06);
 }
-.severityCard.critical .design4CardHeading { color: #d70015; }
-.severityCard.high .design4CardHeading { color: #c93400; }
-.severityCard.medium .design4CardHeading { color: #7a4d00; }
-.severityCard.watch .design4CardHeading { color: #174ea6; }
-.performanceKpi.accepted .design4CardHeading { color: #187a35; }
-.performanceKpi.accepted_with_deviation .design4CardHeading { color: #7a4d00; }
-.performanceKpi.rejected .design4CardHeading { color: #d70015; }
-.performanceKpi.other .design4CardHeading { color: var(--ap-secondary); }
-.severityCard .design4MetricText > strong,
-.performanceKpi .design4MetricText > strong { color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .severityCard.critical .design4CardHeading { color: #d70015; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .severityCard.high .design4CardHeading { color: #c93400; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .severityCard.medium .design4CardHeading { color: #7a4d00; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .severityCard.watch .design4CardHeading { color: #174ea6; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.accepted .design4CardHeading { color: #187a35; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.accepted_with_deviation .design4CardHeading { color: #7a4d00; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.rejected .design4CardHeading { color: #d70015; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi.other .design4CardHeading { color: var(--ap-secondary); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .severityCard .design4MetricText > strong,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceKpi .design4MetricText > strong { color: var(--ap-text); }
 
 /* Supplier Performance extras: flat hero, segmented metric switch,
  * grey compare pill, black bar labels. */
-.supplierPerformanceHero, .attentionHero {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .supplierPerformanceHero,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .attentionHero {
   background: #fff;
   border: 0;
   border-top: 0;
   border-radius: 18px;
   box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
 }
-.metricSwitch button.active {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .metricSwitch button.active {
   background: #fff;
   border: 0;
   color: var(--ap-text);
   box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
 }
-.samplingCompareAction button {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .samplingCompareAction button {
   background: var(--ap-grey-button);
   border: 0;
   color: var(--ap-text);
 }
-.performanceBarLabel b { color: var(--ap-text); }
-.contributorPanel { border-top: 0; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .performanceBarLabel b { color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .contributorPanel { border-top: 0; }
 
 /* 5. Batch detail: Sample Identification panel matches neighbouring
  *    rounded white panels; inner chips/boxes softened to match. */
-.limsIdentityPanel.panel, .batchInfoPanel.panel {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsIdentityPanel.panel,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .batchInfoPanel.panel {
   background: #fff;
   border: 0;
   border-radius: 18px;
   box-shadow: 0 4px 24px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.04);
   overflow: hidden;
 }
-.limsCardHeader, .limsEssentialFields, .limsAdditional { border-color: rgba(0,0,0,.06); }
-.limsStateRow > span {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsCardHeader,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsEssentialFields,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsAdditional { border-color: rgba(0,0,0,.06); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsStateRow > span {
   background: rgba(118,118,128,.1);
   border: 0;
   border-radius: 980px;
   color: #3a3a3c;
   padding: 4px 10px;
 }
-.limsTraceability {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsTraceability {
   background: rgba(118,118,128,.07);
   border: 0;
   border-radius: 14px;
 }
-.limsTraceability code { color: #3a3a3c; }
-.limsField dd { color: var(--ap-text); }
-.limsField dt, .limsOverline { color: var(--ap-secondary); }
-.limsQr { border: 0; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.05); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsTraceability code { color: #3a3a3c; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsField dd { color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsField dt,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsOverline { color: var(--ap-secondary); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .limsQr { border: 0; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.05); }
 
 /* Polish extras from the same review */
-:root .app main :is(.supplierPerformanceHero, .attentionHero) {
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main :is(.supplierPerformanceHero, .attentionHero) {
   border: 0;
   border-radius: 18px;
 }
-:root .app main .severityCard .design4CardHeading > svg,
-:root .app main .performanceKpi .design4CardHeading > svg { color: inherit; }
-.sqiSummaryGroup > :is(b, strong, h3) { color: var(--ap-text); }
-.alertsDashboardTools label { color: var(--ap-secondary); }
-.alertsDashboardTools input {
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main .severityCard .design4CardHeading > svg,
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main .performanceKpi .design4CardHeading > svg { color: inherit; }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .sqiSummaryGroup > :is(b, strong, h3) { color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsDashboardTools label { color: var(--ap-secondary); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .alertsDashboardTools input {
   background: rgba(118,118,128,.1);
   border: 1px solid transparent;
   border-radius: 980px;
   padding: 10px 16px;
 }
-.comparisonAction {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .comparisonAction {
   background: var(--ap-grey-button);
   border: 0;
   color: var(--ap-text);
 }
-.selfServiceHero {
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceHero {
   background: rgba(118,118,128,.06);
   border: 0;
   border-radius: 18px;
 }
-.selfServiceHero h3, .selfServiceNote h3, .selfServiceHero dd { color: var(--ap-text); }
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceHero h3,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceNote h3,
+:where(:root[data-app-theme]:not([data-app-theme=default])) .selfServiceHero dd { color: var(--ap-text); }
 
 /* Header mode controls share the Apple tab treatment, overriding legacy
    report-header active buttons without affecting report calculations. */
-:root .app main .metricSwitch button {
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main .metricSwitch button {
   background: transparent;
   color: #3a3a3c;
   border: 0;
@@ -1544,17 +1680,19 @@ td button:has(> .badge) .badge { display: inline-block; }
   font-size: calc(13px * var(--user-font-scale, 1));
   white-space: nowrap;
 }
-:root .app main .metricSwitch button.active {
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main .metricSwitch button.active {
   background: #fff;
   color: var(--ap-text);
   border: 0;
   box-shadow: 0 3px 10px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
 }
-:root .app main .metricSwitch button:focus-visible {
+:root:where([data-app-theme]:not([data-app-theme=default])) .app main .metricSwitch button:focus-visible {
   outline: 2px solid var(--ap-blue);
   outline-offset: 2px;
 }
 
+
+/* Shared newer component styles — available in every theme. */
 .demoLoadMetadata { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid #e5e5ea; font-size: calc(12px * var(--user-font-scale,1)); }
 .demoLoadMetadata > div { margin-bottom: 9px; }
 .demoLoadMetadata dt { color: #86868b; font-size: calc(11px * var(--user-font-scale,1)); }

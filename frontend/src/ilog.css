@@ -27,7 +27,7 @@
 }
 .ilogToolbar button.ilogCreate:hover {background:#0057b8}
 .ilogScope input {width:17px;height:17px;accent-color:#0071e3}
-.ilogPageCount {margin-right:auto;opacity:.8}
+.ilogPageCount {margin-right:auto;opacity:var(--faiqm-label-opacity, .8)}
 .ilogPager {
   display:inline-flex;
   align-items:center;

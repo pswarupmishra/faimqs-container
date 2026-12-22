@@ -480,7 +480,7 @@
 :where(:root[data-app-theme=default]) :is(input,select,textarea):disabled{
   color:#72747c;background:#e9eaee;box-shadow:none
 }
-:where(:root[data-app-theme=default]) :is(input,textarea)::placeholder{color:#777981;opacity:1}
+:where(:root[data-app-theme=default]) :is(input,textarea)::placeholder{color:var(--faiqm-readable-label, #777981);opacity:1}
 :where(:root[data-app-theme=default]) button.primary:not(:disabled):not(.danger,.dangerAction,.rejectAction,.masterResetButton,.deviationAction),
 :where(:root[data-app-theme=default]) .dataGridExport:not(:disabled),
 :where(:root[data-app-theme=default]) .overviewDownload:not(:disabled){
@@ -575,156 +575,160 @@
 }
 
 
-/* Compact Apple typography system — one family, a consistent type hierarchy,
-   and tabular KPI numerals. Scoped to this theme; no application state or
-   component geometry is changed. Existing appearance scaling is respected. */
-:root[data-app-theme=default]{
+/* Shared typography for all FA-IQM themes. Apply the user scale once. */
+:root[data-app-theme]{
+  --ui-scale:var(--user-font-scale,1);
+  --ui-body:calc(var(--type-body) * var(--ui-scale));
+  --ui-label:calc(var(--type-label) * var(--ui-scale));
+  --ui-note:calc(var(--type-caption) * var(--ui-scale));
   --type-page:24px;
   --type-intro:22px;
   --type-section:18px;
   --type-subheading:15px;
-  --type-body:13px;
-  --type-label:12px;
-  --type-caption:11px;
+  --type-body:14px;
+  --type-label:13px;
+  --type-caption:12px;
   --type-metric:28px;
   --type-metric-secondary:22px;
   --type-medium:500;
   --type-regular:400;
   --type-strong:600;
+}
+:root[data-app-theme=default]{
   --compact-body:var(--type-body);
   --compact-title:var(--type-page);
   --compact-section:var(--type-section);
 }
-:root[data-app-theme=default] :is(body,.app,dialog,.loginCard){
+:root[data-app-theme] :is(body,.app,dialog,.loginCard){
   font-family:var(--ap-font);
 }
-:root[data-app-theme=default] .app>main>header h1{
+:root[data-app-theme] .app>main>header h1{
   font-family:var(--ap-font);font-size:calc(var(--type-page)*var(--user-font-scale,1));
-  font-weight:var(--type-medium);letter-spacing:-.025em;line-height:1.25;
+  font-weight:var(--type-strong);letter-spacing:-.025em;line-height:1.25;
 }
-:root[data-app-theme=default] .app>main :is(.executiveIntro,.executiveTools,.summaryHeading,.alertsDashboardHeading,.bawHeader,.reportHeader,.wfConfigTitle) h2,
-:root[data-app-theme=default] :is(.executiveKpiDialogHeader,.supplierSummaryDialogHeader,.batchRecordPreview>header,.labWorkbenchHeader,.appearanceSettingsDialog header,.sqiBaselineHelpHeader,.flowPresentationTitle,.mrNetwork header) h2{
+:root[data-app-theme] .app>main :is(.executiveIntro,.executiveTools,.summaryHeading,.alertsDashboardHeading,.bawHeader,.reportHeader,.wfConfigTitle) h2,
+:root[data-app-theme] :is(.executiveKpiDialogHeader,.supplierSummaryDialogHeader,.batchRecordPreview>header,.labWorkbenchHeader,.appearanceSettingsDialog header,.sqiBaselineHelpHeader,.flowPresentationTitle,.mrNetwork header) h2{
   font-family:var(--ap-font);font-size:calc(var(--type-intro)*var(--user-font-scale,1));
-  font-weight:var(--type-medium);letter-spacing:-.02em;line-height:1.3;
+  font-weight:var(--type-strong);letter-spacing:-.02em;line-height:1.3;
 }
-:root[data-app-theme=default] .app>main :is(.panel h2,.panelTitle h2,.hero h2,.design4ReportHeader h2,.batchInfoHeader h2):not(.panel:has(.specAttrs)>.panelTitle h2),
-:root[data-app-theme=default] :is(.executiveLocationCard h3,.sqiHeading,.sampleAuditHeading h3,.bpmHeader h3,.tatChartHeading h3){
+:root[data-app-theme] .app>main :is(.panel h2,.panelTitle h2,.hero h2,.design4ReportHeader h2,.batchInfoHeader h2):not(.panel:has(.specAttrs)>.panelTitle h2),
+:root[data-app-theme] :is(.executiveLocationCard h3,.sqiHeading,.sampleAuditHeading h3,.bpmHeader h3,.tatChartHeading h3){
   font-family:var(--ap-font);font-size:calc(var(--type-section)*var(--user-font-scale,1));
-  font-weight:var(--type-medium);letter-spacing:-.015em;line-height:1.35;
+  font-weight:var(--type-strong);letter-spacing:-.015em;line-height:1.35;
 }
 /* Legacy section headings use !important in compact-theme.css. */
-:root[data-app-theme=default] .app main .design4Heading,
-:root[data-app-theme=default] :is(dialog,.analysisModal,.specModal) .design4Heading{
+:root[data-app-theme] .app main .design4Heading,
+:root[data-app-theme] :is(dialog,.analysisModal,.specModal) .design4Heading{
   font-family:var(--ap-font);font-size:calc(var(--type-section)*var(--user-font-scale,1))!important;
-  font-weight:var(--type-medium)!important;letter-spacing:-.015em;
+  font-weight:var(--type-strong)!important;letter-spacing:-.015em;
 }
-:root[data-app-theme=default] .app>main :where(h2,h3,h4),
-:root[data-app-theme=default] dialog :where(h2,h3,h4){
-  font-family:var(--ap-font);font-weight:var(--type-medium);
+:root[data-app-theme] .app>main :where(h2,h3,h4),
+:root[data-app-theme] dialog :where(h2,h3,h4){
+  font-family:var(--ap-font);font-weight:var(--type-strong);
 }
-:root[data-app-theme=default] :is(.midHeading h4,.executiveDetailTitle h4,.bawSectionTitle h3,.bawTechnicalContext h3,.bawStatSummary h3,.executiveKpiDialogBody h3,.executiveFinalTitle h4,.wfInspector h3){
+:root[data-app-theme] :is(.midHeading h4,.executiveDetailTitle h4,.bawSectionTitle h3,.bawTechnicalContext h3,.bawStatSummary h3,.executiveKpiDialogBody h3,.executiveFinalTitle h4,.wfInspector h3){
   font-size:calc(var(--type-subheading)*var(--user-font-scale,1));
-  font-weight:var(--type-medium);letter-spacing:-.01em;line-height:1.4;
+  font-weight:var(--type-strong);letter-spacing:-.01em;line-height:1.4;
 }
-:root[data-app-theme=default] .app>main>header p,
-:root[data-app-theme=default] :is(.executiveIntro,.executiveTools,.reportHeader,.alertsDashboardHeading,.bawHeader,.wfConfigTitle,.tatChartHeading,.supplierSummaryDialogHeader,.batchRecordPreview>header,.labWorkbenchHeader,.appearanceSettingsDialog header,.summaryChartSettings header) p{
+:root[data-app-theme] .app>main>header p,
+:root[data-app-theme] :is(.executiveIntro,.executiveTools,.reportHeader,.alertsDashboardHeading,.bawHeader,.wfConfigTitle,.tatChartHeading,.supplierSummaryDialogHeader,.batchRecordPreview>header,.labWorkbenchHeader,.appearanceSettingsDialog header,.summaryChartSettings header) p{
   font-family:var(--ap-font);font-size:calc(var(--type-body)*var(--user-font-scale,1));
   font-weight:var(--reading-weight,var(--type-regular));letter-spacing:0;line-height:1.5;
 }
-:root[data-app-theme=default] .app main .analysisSectionHeader p.muted{
+:root[data-app-theme] .app main .analysisSectionHeader p.muted{
   font-size:calc(var(--type-body)*var(--user-font-scale,1));
 }
-:root[data-app-theme=default] :is(.executivePlant,.executivePeriodContext,.executiveFootnote,.summaryFootnote,.pageBreadcrumbItem,.executiveCompactHeadline small,.executiveCompactHeadline>p,.executiveMetric p,.tatKpis small,.alertsEvidenceMetrics small,.performanceKpi .design4MetricText>small:not(.design4CardHeading),.batchPreviewMetrics small,.supplierWaterfallHeadline p){
+:root[data-app-theme] :is(.executivePlant,.executivePeriodContext,.executiveFootnote,.summaryFootnote,.pageBreadcrumbItem,.executiveCompactHeadline small,.executiveCompactHeadline>p,.executiveMetric p,.tatKpis small,.alertsEvidenceMetrics small,.performanceKpi .design4MetricText>small:not(.design4CardHeading),.batchPreviewMetrics small,.supplierWaterfallHeadline p){
   font-family:var(--ap-font);font-size:calc(var(--type-caption)*var(--user-font-scale,1));
   font-weight:var(--reading-weight,var(--type-regular));letter-spacing:0;line-height:1.45;
 }
 /* Primary KPI labels and supporting numbers — Home, Overview, Summary,
    Attention Engine, Supplier Quality, TAT and administrative summaries. */
-:root[data-app-theme=default] :is(.executiveCompactHeadline>div>div>span,.executiveMetric h4,.executiveMrMetric h4,.executiveMrSubmetric span,.summaryTotals span,.supplierWaterfallHeadline span,.supplierWaterfallOverlaps span,.tatKpis span,.sqiKpi>span,.performanceKpi span,.performanceKpi .design4MetricText>span,.severityCard .design4MetricText>small,.performanceKpi .design4MetricText>.design4CardHeading,.severityCard .design4MetricText>.design4CardHeading,.alertsPreviewMetrics small,.alertsEvidenceMetrics span,.batchPreviewMetrics span,.bawMetrics span,.dbSummaryCards span,.tatLogTotals span,.mbTotal span,.card>small,.batchInfoLabel,.batchInfoText>.design4CardHeading){
+:root[data-app-theme] :is(.executiveCompactHeadline>div>div>span,.executiveMetric h4,.executiveMrMetric h4,.executiveMrSubmetric span,.summaryTotals span,.supplierWaterfallHeadline span,.supplierWaterfallOverlaps span,.tatKpis span,.sqiKpi>span,.performanceKpi span,.performanceKpi .design4MetricText>span,.severityCard .design4MetricText>small,.performanceKpi .design4MetricText>.design4CardHeading,.severityCard .design4MetricText>.design4CardHeading,.alertsPreviewMetrics small,.alertsEvidenceMetrics span,.batchPreviewMetrics span,.bawMetrics span,.dbSummaryCards span,.tatLogTotals span,.mbTotal span,.card>small,.batchInfoLabel,.batchInfoText>.design4CardHeading){
   font-family:var(--ap-font);font-size:calc(var(--type-label)*var(--user-font-scale,1));
   font-weight:var(--type-medium);letter-spacing:0;line-height:1.4;
 }
-:root[data-app-theme=default] :is(.executiveCompactHeadline>div>strong,.executiveCompactHeadline>div>b,.executiveMetric strong,.executiveMrMetric strong,.summaryTotals strong,.supplierWaterfallHeadline strong,.tatKpis strong,.sqiKpi strong,.performanceKpi .design4MetricText>strong,.performanceKpi strong,.severityCard .design4MetricText>strong,.alertsSeverityCard strong,.alertsEvidenceMetrics strong,.dbSummaryCards strong,.card>strong,.design4OverviewCards .batchInfoText strong,.overviewFilterCard .batchInfoText strong){
+:root[data-app-theme] :is(.executiveCompactHeadline>div>strong,.executiveCompactHeadline>div>b,.executiveMetric strong,.executiveMrMetric strong,.summaryTotals strong,.supplierWaterfallHeadline strong,.tatKpis strong,.sqiKpi strong,.performanceKpi .design4MetricText>strong,.performanceKpi strong,.severityCard .design4MetricText>strong,.alertsSeverityCard strong,.alertsEvidenceMetrics strong,.dbSummaryCards strong,.card>strong,.design4OverviewCards .batchInfoText strong,.overviewFilterCard .batchInfoText strong){
   font-family:var(--ap-font);font-size:calc(var(--type-metric)*var(--user-font-scale,1));
-  font-weight:var(--type-medium);letter-spacing:-.025em;line-height:1.15;
+  font-weight:var(--type-strong);letter-spacing:-.025em;line-height:1.15;
   font-variant-numeric:tabular-nums;
 }
-:root[data-app-theme=default] :is(.executiveMrSubmetric b,.alertsPreviewMetrics b,.batchPreviewMetrics b,.bawMetrics strong,.tatCompare strong,.tatLogTotals b,.mbTotal strong,.sqiCount strong){
+:root[data-app-theme] :is(.executiveMrSubmetric b,.alertsPreviewMetrics b,.batchPreviewMetrics b,.bawMetrics strong,.tatCompare strong,.tatLogTotals b,.mbTotal strong,.sqiCount strong){
   font-family:var(--ap-font);font-size:calc(var(--type-metric-secondary)*var(--user-font-scale,1));
-  font-weight:var(--type-medium);letter-spacing:-.02em;line-height:1.2;
+  font-weight:var(--type-strong);letter-spacing:-.02em;line-height:1.2;
   font-variant-numeric:tabular-nums;
 }
-:root[data-app-theme=default] :is(.batchInfoText strong,.batchInfoHighlights .batchInfoText strong,.design4Tiles .batchInfoText strong,.reportMeta b,.spcStats b,.chartPointDetails b,.chartPointQuality b,.kv b,.versionSummary b){
+:root[data-app-theme] :is(.batchInfoText strong,.batchInfoHighlights .batchInfoText strong,.design4Tiles .batchInfoText strong,.reportMeta b,.spcStats b,.chartPointDetails b,.chartPointQuality b,.kv b,.versionSummary b){
   font-family:var(--ap-font);font-weight:var(--type-medium);letter-spacing:0;
 }
-:root[data-app-theme=default] :is(.kv span,.versionSummary span,.reportMeta span,.spcStats span,.chartPointDetails span,.chartPointQuality span){
+:root[data-app-theme] :is(.kv span,.versionSummary span,.reportMeta span,.spcStats span,.chartPointDetails span,.chartPointQuality span){
   font-size:calc(var(--type-label)*var(--user-font-scale,1));font-weight:var(--type-regular);
 }
 /* Keep lifecycle diagram geometry and adaptive chart-specific sizes intact. */
-:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow strong,
-:root[data-app-theme=default] .flowPolished .midFlow strong{
+:root[data-app-theme] .midSankey:not(.flowPresentation *) .flowPolished .midFlow strong,
+:root[data-app-theme] .flowPolished .midFlow strong{
   font-family:var(--ap-font);font-weight:var(--type-medium);font-variant-numeric:tabular-nums;
 }
-:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode .midLabel,
-:root[data-app-theme=default] .flowPolished .midFlow .midNode .midLabel{
+:root[data-app-theme] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode .midLabel,
+:root[data-app-theme] .flowPolished .midFlow .midNode .midLabel{
   font-family:var(--ap-font);font-weight:var(--type-medium);letter-spacing:0;
 }
-:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midStages{
+:root[data-app-theme] .midSankey:not(.flowPresentation *) .flowPolished .midStages{
   font-weight:var(--type-medium);
 }
 /* Grid typography, including filterable tables, drilldowns and dialogs.
    Status badges, clickable links and comparison-result emphasis are untouched. */
-:root[data-app-theme=default] :is(.app,dialog) table{
+:root[data-app-theme] :is(.app,dialog) table{
   font-family:var(--ap-font);font-size:calc(var(--type-body)*var(--user-font-scale,1));
   font-variant-numeric:tabular-nums;
 }
-:root[data-app-theme=default] .app table th,
-:root[data-app-theme=default] dialog table th{
+:root[data-app-theme] .app table th,
+:root[data-app-theme] dialog table th{
   font-size:calc(var(--type-label)*var(--user-font-scale,1))!important;
   font-weight:var(--type-medium);letter-spacing:0;text-transform:none;line-height:1.4;
 }
-:root[data-app-theme=default] .app table td,
-:root[data-app-theme=default] dialog table td{
+:root[data-app-theme] .app table td,
+:root[data-app-theme] dialog table td{
   font-size:calc(var(--type-body)*var(--user-font-scale,1))!important;
   font-weight:var(--reading-weight,var(--type-regular));line-height:1.4;
 }
-:root[data-app-theme=default] :is(.app,dialog) table td small{
+:root[data-app-theme] :is(.app,dialog) table td small{
   font-size:calc(var(--type-caption)*var(--user-font-scale,1));
 }
-:root[data-app-theme=default] :is(.app,dialog) table td b{
+:root[data-app-theme] :is(.app,dialog) table td b{
   font-weight:var(--type-medium);
 }
-:root[data-app-theme=default] :is(.dataGridToolbar,.dataGridColumnFilters) label{
+:root[data-app-theme] :is(.dataGridToolbar,.dataGridColumnFilters) label{
   font-size:calc(var(--type-label)*var(--user-font-scale,1))!important;
   font-weight:var(--type-medium)!important;letter-spacing:0;
 }
-:root[data-app-theme=default] :is(.dataGridToolbar,.dataGridColumnFilters) :is(input,select){
+:root[data-app-theme] :is(.dataGridToolbar,.dataGridColumnFilters) :is(input,select){
   font-family:var(--ap-font);font-size:calc(var(--type-body)*var(--user-font-scale,1))!important;
   font-weight:var(--type-regular);
 }
-:root[data-app-theme=default] :is(.dataGridPager button,.dataGridPager span,.dataGridCount,.dataGridPagination,.dataGridPagination button,.gridHeaderFilterEditor small,.gridHeaderFilterStatus){
+:root[data-app-theme] :is(.dataGridPager button,.dataGridPager span,.dataGridCount,.dataGridPagination,.dataGridPagination button,.gridHeaderFilterEditor small,.gridHeaderFilterStatus){
   font-size:calc(var(--type-label)*var(--user-font-scale,1));font-weight:var(--type-medium);
 }
-:root[data-app-theme=default] :is(.formgrid,.inlineForm,.reportFilterGrid,.attributeForm,.specAttrs,.analysisFilters,.performanceFilters,.tatFilters,.tatTopActions,.summaryDates,.summaryResultsHeading,.executiveFilters,.bawToolbar,.alertsDashboardTools,.alertsHistoryTools,.alertsDeviationFilters,.sqiRoot,.ilogFilters,.reportScope,.elementChartTools,.elementPopulationOptions,.wfInspector,.supplierDetailsHeading,.loginCard,.userCreateForm) label,
-:root[data-app-theme=default] :is(.executiveFilters label>span,.executiveLocationPickerLabel,.groupNameField,.specModal>label){
+:root[data-app-theme] :is(.formgrid,.inlineForm,.reportFilterGrid,.attributeForm,.specAttrs,.analysisFilters,.performanceFilters,.tatFilters,.tatTopActions,.summaryDates,.summaryResultsHeading,.executiveFilters,.bawToolbar,.alertsDashboardTools,.alertsHistoryTools,.alertsDeviationFilters,.sqiRoot,.ilogFilters,.reportScope,.elementChartTools,.elementPopulationOptions,.wfInspector,.supplierDetailsHeading,.loginCard,.userCreateForm) label,
+:root[data-app-theme] :is(.executiveFilters label>span,.executiveLocationPickerLabel,.groupNameField,.specModal>label){
   font-size:calc(var(--type-label)*var(--user-font-scale,1));
   font-weight:var(--type-medium);letter-spacing:0;line-height:1.4;
 }
-:root[data-app-theme=default] :is(.formgrid,.inlineForm,.reportFilterGrid,.attributeForm,.specAttrs,.analysisFilters,.performanceFilters,.tatFilters,.summaryDates,.executiveFilters,.bawToolbar,.alertsDashboardTools,.alertsHistoryTools,.sqiRoot,.ilogFilters,.reportScope,.wfInspector,.loginCard,.userCreateForm) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){
+:root[data-app-theme] :is(.formgrid,.inlineForm,.reportFilterGrid,.attributeForm,.specAttrs,.analysisFilters,.performanceFilters,.tatFilters,.summaryDates,.executiveFilters,.bawToolbar,.alertsDashboardTools,.alertsHistoryTools,.sqiRoot,.ilogFilters,.reportScope,.wfInspector,.loginCard,.userCreateForm) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){
   font-family:var(--ap-font);font-size:calc(var(--type-body)*var(--user-font-scale,1));
   font-weight:var(--type-regular);
 }
-:root[data-app-theme=default] :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews,.labWorkbenchModes) button{
+:root[data-app-theme] :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews,.labWorkbenchModes) button{
   font-family:var(--ap-font);font-size:calc(var(--type-label)*var(--user-font-scale,1));
   font-weight:var(--type-medium);letter-spacing:0;
 }
-:root[data-app-theme=default] .app>aside button{font-weight:var(--type-medium);letter-spacing:0}
-:root[data-app-theme=default] .app>aside button.active{font-weight:var(--type-strong)}
-:root[data-app-theme=default] :is(.loginProductTitle,.loginCard h2){
-  font-family:var(--ap-font);font-weight:var(--type-medium);letter-spacing:-.025em;
+:root[data-app-theme] .app>aside button{font-weight:var(--type-medium);letter-spacing:0}
+:root[data-app-theme] .app>aside button.active{font-weight:var(--type-strong)}
+:root[data-app-theme] :is(.loginProductTitle,.loginCard h2){
+  font-family:var(--ap-font);font-weight:var(--type-strong);letter-spacing:-.025em;
 }
 @media(max-width:850px){
-  :root[data-app-theme=default]{--type-page:22px;--type-metric:25px;--type-metric-secondary:20px}
+  :root[data-app-theme]{--type-page:22px;--type-metric:25px;--type-metric-secondary:20px}
 }
 
 /* One family across themes and page/component boundaries. This overrides
@@ -735,4 +739,138 @@
 }
 :root[data-app-font] :where(.app table,.executiveCompactHeadline strong,.executiveCompactHeadline b,.summaryTotals strong,.tatKpis strong,.sqiKpi strong,.performanceKpi strong,.executiveMetric strong,.alertsEvidenceMetrics strong){
   font-variant-numeric:tabular-nums;
+}
+
+/* Faded labels only. Keep the existing dark palette and reading controls. */
+:root:not([data-app-theme=dark]) {
+  --faiqm-readable-label: #34465d;
+  --faiqm-label-opacity: 1;
+}
+
+/* Text roles shared by navigation, sign-in, reports and dialogs. */
+:root[data-app-theme] :is(body,.app,dialog,.loginCard) {
+  font-size:var(--ui-body);
+}
+:root[data-app-theme] :is(.app>aside>button,.app>aside .sqiSidebarSubmenu button,.sidebarNavText,.userMenu,.pageBreadcrumb button) {
+  font-size:var(--ui-label);line-height:1.4;font-weight:500;letter-spacing:normal;
+}
+:root[data-app-theme] .app>aside button.active .sidebarNavText {font-weight:600}
+:root[data-app-theme] .sidebarNavText {white-space:normal;overflow-wrap:anywhere}
+:root[data-app-theme] :is(.app main,dialog,.loginCard,.analysisModal,.specModal) :is(.panelTitle,.hero,.reportHeader,.bpmHeader,.sampleAuditHeading,.alertsDashboardTools,.analysisSectionHeader,.wfConfigTitle,.sqiHero,.appearanceSettingsBody,.supplierSummaryDialogHeader,.tatTop,.dataActionCard,.wikiCard,.wikiStep,.labWorkbenchHeader)>p,
+:root[data-app-theme] :is(.message,.loginError,.loginCard>p,.panel>p.muted,.empty,.sqiEmpty,.tatNoData,.tatEmpty p,.reportMeta b,.workflowLogNote,.batchInfoText strong,.limsField dd,.alertsEvidenceSubtitle,.specExcelNotice,.specExcelDialog header p,.analysisNoData) {
+  font-size:var(--ui-body);line-height:1.5;
+}
+:root[data-app-theme] :is(.app main,dialog,.loginCard) :is(.muted,.hint,.eyebrow,.badge,.pageBreadcrumbItem,.reportFooter,.summaryLegend,.summaryCode,.summaryScope,.summaryUnit,.summaryBasisBar small,.summaryPassBadges>span,.summaryFinalBadge,.summaryAiExplain,.summaryChartSettings small,.summaryChartSettings footer p,.dataGridCount,.tatChartFoot,.tatChartHeading>span,.tatBarRow small,.tatCompare small,.tatDetails td small,.tatMappingProcess small,.analysisChartTitle small,.elementChartNote,.elementChartLegend,.alertsSeverityHint,.alertsSeverityCard small,.alertsEvidenceMeta,.alertsEntityIdentity .eyebrow,.wfInspectorCode,.wfStageNode p,.wfStageNode>span,.sqiMuted,.sqiRoot small,.sqiLegend,.ilogPageCount,.appearanceSettingsDialog small,.loginCredits small,.docScreenshot figcaption,.demoLoadMetadata dt,.dbSummaryCards span,.specExcelVersions small,.specExcelVersions em,.labEvaluation,.labWorkbenchHint,.labWorkbench td small,.labWorkbenchFooter>span,.labResultInput>span) {
+  font-size:var(--ui-note);line-height:1.45;
+}
+:root[data-app-theme] :is(.app main,dialog,.loginCard) :is(.dataGridToolbar button,.panelTitleActions button,.reportFilterGrid button,.summaryDates button,.executiveFilters button,.tatTopActions button,.alertsDashboardTools label,.alertsDeviationFilters label,.supplierDetailsPagination,.supplierDetailsPagination button,.tatBarRow,.wfInspector label,.labWorkbenchModes>span,.labWorkbench label,.configurationTabs button,.summaryLegend,.specExcelDialog footer button,.userIdentity>small,.appearanceSettingsDialog label,.appearanceSettingsDialog select,.appearanceSettingsDialog footer button,.appearanceZoom output,.sqiWorkbenchHead p,.specExcelVersions span,.wikiNavTitle) {
+  font-size:var(--ui-label);line-height:1.4;
+}
+:root[data-app-theme] :is(.app main,dialog,.loginCard) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=image]),textarea,select) {
+  font-size:var(--ui-body);font-weight:400;line-height:1.35;
+}
+:root[data-app-theme] :is(.app main,dialog) :is(.dataGridToolbar,.dataGridColumnFilters,.formgrid,.inlineForm,.specAttrs,.wfInspector,.reportFilterGrid,.attributeForm) label{
+  font-size:var(--ui-label)!important;font-weight:500!important;letter-spacing:normal;
+}
+:root[data-app-theme] :is(.app main,dialog) :is(.panelTitle,.alertsDashboardTools,.summaryResultsHeading,.tatChartHeading,.midHeading,.dataGridToolbar,.dataGridPager,.panelTitleActions,.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.bawTabs,.labWorkbenchModes,.executiveDispositionSwitch,.performanceTrendTabs,.alertsDeviationFilters){
+  flex-wrap:wrap;row-gap:8px;
+}
+:root[data-app-theme] :is(.app main,dialog) :is(h1,h2,h3,h4,.alertsEntityIdentity>div,.batchInfoText,.executiveMetric,.wfInspector label,.limsField dd,.bpmNodeLabel,.sampleAuditActor,.summaryTotals>div,.tatKpis>div){
+  min-width:0;overflow-wrap:anywhere;
+}
+:root[data-app-theme] :is(.app main,dialog) :is(.alertsDashboardTools h2,.alertsEntityIdentity h3,.tatChartHeading h3,.wfInspector h3,.sampleAuditHeading h3,.bpmHeader h3,.executiveLocationCard h3,.labWorkbenchHeader h3,.summaryResultsHeading h2,.specExcelDialog header h2,.elementInsight header h2,.summaryChartSettings h2,.waterfallDetailsDialog h2,.reconcileBody h2){
+  font-size:calc(var(--type-section)*var(--ui-scale));font-weight:600;line-height:1.35;
+}
+:root[data-app-theme] :is(.app main,dialog) :is(.executiveWaterfall h4,.midHeading h4,.executiveFinalTitle h4,.bpmPhaseHeader h4,.sampleAuditGroup h4,.supplierWaterfallHeadline h3,.appearanceSettingsBody h3,.sqiLegend h4,.wfStageNode h4,.elementInsight h3,.bawSectionTitle h3){
+  font-size:calc(var(--type-subheading)*var(--ui-scale));font-weight:600;line-height:1.4;
+}
+
+/* The data itself stays at body size. Explanatory labels have a separate
+   baseline, including those inside nested drill-downs and table headers. */
+:root[data-app-theme] :is(.app,dialog) :is(.tablewrap,.waterfallDetailsTable,.supplierDetailsGrid,.labWorkbench,.summaryResults,.dataGridToolbar) {
+  min-width:0;max-width:100%;
+}
+:root[data-app-theme] :is(.app,dialog) :is(.tablewrap,.waterfallDetailsTable,.supplierDetailsGrid) {overflow-x:auto}
+:root[data-app-theme] :is(.app,dialog) :is(.filterableTable th button,.gridHeaderFilterEditor,.dataGridPager button,.dataGridCount,.executiveDispositionSwitch button,.waterfallDetailsPagination button,.waterfallDetailsPagination,.waterfallDetailsTools>span,.executiveWaterfallMath,.supplierWaterfallEquation,.executiveLocationTrigger,.executiveTreeBranches summary,.executiveTreeAll,.bpmNodeLabel,.bpmProgress,.bpmLegend,.bpmAuditTitle button,.sampleAuditGroup summary,.limsField dt,.batchInfoLabel,.batchInfoText>span,.batchInfoText small,.sampleAuditChangeRows del,.bawToolbar label,.bawContext,.bawTechnicalContext dt,.bawMetrics span,.specExcelDialog label,.reconcileBody p,.midStages,.midValues>span) {
+  font-size:var(--ui-label);line-height:1.4;
+}
+:root[data-app-theme] :is(.app,dialog) :is(.executiveWaterfall>small,.executiveWaterfallMath span,.executiveDimension dt,.executiveCompactNote,.executiveCompactTotals small,.executiveReceiptRef,.executiveBaselineUsed,.executiveFinalLegend dd small,.executiveFinalCoverage,.executiveLocationCard footer,.executiveTreeBranches summary small,.executiveTreeAll small,.executiveHelpScope,.executiveClassificationList small,.midSankey>small,.midSankey>p,.flowContribution small,.waterfallBatchDetails dt,.waterfallStage,.waterfallDetailsTable small,.supplierDetailsGrid small,.supplierWaterfallOverlaps p,.bpmEyebrow,.bpmPhaseHeader p,.bpmNodeLabel small,.bpmLegend small,.bpmFootnote,.bpmAuditMeta,.bpmChanges dt,.bpmAuditFact small,.bpmChangeActor>span,.bpmChangeTime>span,.bpmChangeActor small,.workflowLogTime,.workflowLogSample,.sampleAuditSamples small,.sampleAuditActor small,.sampleAuditEventTop time,.sampleAuditChangeRows small,.sampleAuditChangeRows time,.sampleAuditFoot,.bawFooter span,.bawNote,.bawSectionTitle>span,.chartPointDetails span,.chartPointQuality span,.limsQr figcaption,.limsOverline,.limsTraceability span,.elementPointHeading small,.topologyDetails dt,.topologyNode small,.specRow small) {
+  font-size:var(--ui-note)!important;line-height:1.4;
+}
+:root[data-app-theme] :is(.app,dialog) :is(.executiveReceiptRef,.waterfallBatchDetails dd,.sampleAuditChangeRows small,.bpmNodeLabel small) {
+  white-space:normal;overflow-wrap:anywhere;height:auto;
+}
+:root[data-app-theme] :is(.app,dialog) :is(.bpmPhaseHeader p,.bpmPhase li:not(.done,.current) .bpmNodeLabel,.bpmPhase li:not(.done,.current) .bpmNodeLabel small,.workflowLogTime,.executiveWaterfall>small,.executiveWaterfallMath,.tatChartFoot,.summaryScope,.waterfallBatchDetails dt,.alertsSeverityHint) {
+  color:var(--reading-label,var(--faiqm-readable-label,var(--ap-secondary)));
+}
+:root[data-app-theme] :is(.app,dialog) :is(.executiveWaterfallMath,.supplierWaterfallEquation,.summaryTotals,.alertsSeverityCard,.waterfallBatchDetails dd,.bpmChangeTime,.sampleAuditEventTop time,.labWorkbench input,.tatBarRow) {
+  font-variant-numeric:tabular-nums;
+}
+:root[data-app-theme] :is(.waterfallBatchDetails dd,.reconcileBody table,.flowContribution p,.sampleAuditActor,.bawTechnicalContext dd,.supplierMathBody,.topologyDetails dd,.sqiWorkbenchHead p) {font-size:var(--ui-body);line-height:1.5}
+:root[data-app-theme] :is(.summaryParetoTooltip,.topologyTooltip,.chartPointTooltip,[role=tooltip]) {
+  font-size:var(--ui-label);line-height:1.45;overflow-wrap:anywhere;
+}
+:root[data-app-theme] :is(.summaryParetoTooltip,.topologyTooltip,.chartPointTooltip,[role=tooltip]) :is(dt,dd,p,small,span){
+  font-size:var(--ui-note);line-height:1.45;
+}
+:root[data-app-theme] .summaryParetoTooltip {width:min(calc(280px * var(--ui-scale)), 100vw - 24px)}
+:root[data-app-theme] :is(.executiveCompactHeadline,.summaryTotals,.alertsSeveritySummary,.tatKpis,.alertsEvidenceMetrics,.batchPreviewMetrics)>*{min-width:0}
+:root[data-app-theme] :is(.executiveCompactHeadline,.summaryTotals,.alertsSeveritySummary,.tatKpis,.alertsEvidenceMetrics,.batchPreviewMetrics) :is(strong,small,span){
+  max-width:100%;white-space:normal;overflow-wrap:break-word;
+}
+
+/* SVG text shares the same font family. Size small chart viewports with
+   the preference so glyphs and their available slots grow together. */
+:root[data-app-theme] .summaryResults .summaryPareto {
+  width:calc(168px * var(--ui-scale));min-width:calc(168px * var(--ui-scale));
+}
+:root[data-app-theme] .summaryResults .summaryPareto svg {width:100%;height:auto}
+:root[data-app-theme] .summaryResults .summaryPareto svg g text {font-size:11px;font-weight:500}
+:root[data-app-theme] .summaryResults .summaryPareto svg>text[y="7"] {font-size:10px;transform:translateY(-2px)}
+:root[data-app-theme] .summaryResults .summaryPareto svg>text[y="33"] {font-size:9px}
+:root[data-app-theme] .summaryResults .summaryPareto svg>text[y="43"] {font-size:8px}
+:root[data-app-theme] :is(.executiveWaterfallScroll,.supplierSummaryDialogBody) {max-width:100%;overflow-x:auto}
+:root[data-app-theme] .executiveWaterfallScroll svg {min-width:calc(960px * var(--ui-scale))}
+:root[data-app-theme] .executiveWaterfallScroll svg:has(.executiveWaterfallBar:nth-of-type(n+10)){min-width:calc(1390px * var(--ui-scale))}
+:root[data-app-theme] .executiveWaterfallBar>text:first-of-type {font-size:13px;font-weight:600}
+:root[data-app-theme] .executiveWaterfallBar>text:last-of-type {font-size:12px;font-weight:500}
+:root[data-app-theme] .supplierWaterfallSvg {min-width:calc(900px * var(--ui-scale))}
+:root[data-app-theme] .supplierWaterfallSvg text {font-size:12px}
+:root[data-app-theme] .supplierWaterfallSvg text[font-weight="600"] {font-size:14px}
+:root[data-app-theme] :is(.tatTrend,.elementChart svg) text,:root[data-app-theme] .chartAxisText {font-size:var(--ui-note)}
+:root[data-app-theme] .waterfallCompact button {font-size:var(--ui-label);line-height:1.4}
+
+/* Keep numeric columns aligned and let KPI rows reflow as type grows. */
+:root[data-app-theme] .summaryResults .summaryTotals {
+  grid-template-columns:repeat(7,minmax(0,1fr));
+}
+:root[data-app-theme] .summaryTotals>div {display:flex;flex-direction:column;gap:6px}
+:root[data-app-theme] .summaryTotals>div>strong {margin-top:auto;white-space:nowrap}
+:root[data-app-theme] .summaryResults .tablewrap table :is(th,td):not(:first-child) {text-align:right}
+:root[data-app-theme] .summaryResults .tablewrap table td:has(.summaryPareto){text-align:center}
+:root[data-app-theme] .summaryResults .summaryPassBadges {justify-content:flex-end}
+:root[data-app-theme] .summaryResults .summaryFinalBadge {margin-inline-start:auto}
+:root[data-app-theme] .summaryResults .tablewrap td:first-child {white-space:normal;min-width:14em;overflow-wrap:anywhere}
+:root[data-app-theme] :is(.app main,dialog) :is(.dateBasisControl>span,.dateBasisTrigger,.masterSidebar button,.executivePhase,.executiveLocationPickerLabel,.overviewDownload,.reportScope label,.readingControls output,.appearanceSettingsBody label,.reportTabs button,.workflowLogCount,.sampleAuditCount) {
+  font-size:var(--ui-label);line-height:1.4;
+}
+:root[data-app-theme] .app main .executiveTools {flex-wrap:wrap;row-gap:12px}
+:root[data-app-theme] .app main .executiveTools>div:first-child {flex:1 0 min(250px,100%)}
+:root[data-app-theme] .app main .executiveTools h2 {font-size:calc(var(--type-section)*var(--ui-scale));font-weight:600}
+:root[data-app-theme] .app main .executiveTools p {font-size:var(--ui-note)}
+:root[data-app-theme] .app main .executiveFilters {max-width:100%;flex-wrap:wrap}
+:root[data-app-theme] .app main .executiveFilters :is(label,.dateBasisControl){min-width:0}
+:root[data-app-theme] .app main .alertsSeverityCard strong {margin-top:auto}
+:root[data-app-theme] .app main .alertsSeverityCard small {font-size:var(--ui-note)}
+:root[data-app-theme] .app main .alertsDashboardTools label {min-width:min(280px,100%)}
+/* Keep the last KPI with its peers at laptop widths and large text sizes. */
+:root[data-app-theme] .summaryResults {container:summary-size / inline-size;font-size:var(--ui-body)}
+@container summary-size (max-width:70em) {
+  :root[data-app-theme] .summaryResults .summaryTotals {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container summary-size (max-width:40em) {
+  :root[data-app-theme] .summaryResults .summaryTotals {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container summary-size (max-width:18em) {
+  :root[data-app-theme] .summaryResults .summaryTotals {grid-template-columns:1fr}
 }

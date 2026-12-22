@@ -210,30 +210,33 @@
   --ap-bg:#f5f5f7;
   --ap-card:#fff;
   --ap-text:#1d1d1f;
-  --ap-secondary:#626269;
+  --ap-secondary:#62646b;
   --ap-divider:#d2d2d7;
-  --ap-border-soft:#e2e2e7;
-  --ap-shadow:0 1px 3px #1d1d1f0b,0 4px 16px #1d1d1f05;
-  --compact-body:13px;--compact-title:26px;--compact-section:17px;
-  --compact-radius:9px;--compact-panel-radius:12px;
+  --ap-border-soft:#e3e4e8;
+  --ap-shadow:0 1px 2px rgba(25,28,35,.035),0 4px 12px rgba(25,28,35,.045),0 12px 32px rgba(25,28,35,.025);
+  --ap-shadow-raised:0 2px 8px rgba(25,28,35,.06),0 14px 48px rgba(25,28,35,.13);
+  --ui-control-shadow:0 1px 2px rgba(25,28,35,.04);
+  --ui-focus:0 0 0 3px rgba(0,113,227,.16);
+  --compact-body:14px;--compact-title:27px;--compact-section:18px;
+  --compact-radius:9px;--compact-panel-radius:14px;
 }
 :root[data-app-theme=default][data-app-font=system],
 :root[data-app-theme=default]:not([data-app-font]){
-  --ap-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,"Helvetica Neue",Arial,sans-serif;
+  --ap-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,"Helvetica Neue",Arial,sans-serif;
 }
 :where(:root[data-app-theme=default]) body{
   font-size:calc(var(--compact-body)*var(--user-font-scale,1));
-  line-height:1.45;letter-spacing:normal;
+  line-height:1.47;letter-spacing:-.008em;text-rendering:optimizeLegibility;
 }
 :where(:root[data-app-theme=default]) :is(button,input,select,textarea){
   font-family:var(--ap-font);font-size:calc(12px*var(--user-font-scale,1));line-height:1.4;
 }
 :where(:root[data-app-theme=default]) .app>aside{
-  background:#f2f2f5;backdrop-filter:none;-webkit-backdrop-filter:none;
-  border-right:1px solid var(--ap-border-soft);padding:16px 12px;gap:3px;
+  background:linear-gradient(180deg,#f8f8fa 0%,#f1f2f5 100%);backdrop-filter:none;-webkit-backdrop-filter:none;
+  border-right:1px solid #e2e4e9;padding:16px 12px;gap:3px;
 }
 :where(:root[data-app-theme=default]) .brand{padding:0 8px 14px;margin-bottom:8px;border-bottom:1px solid var(--ap-border-soft)}
-:where(:root[data-app-theme=default]) .brand .jswLogoPlate{height:54px;border-radius:10px;box-shadow:var(--ap-shadow)}
+:where(:root[data-app-theme=default]) .brand .jswLogoPlate{height:54px;border:1px solid #e9e9ed;border-radius:10px;box-shadow:var(--ui-control-shadow)}
 :where(:root[data-app-theme=default]) .brand .jswLogoPlate img{width:84px;height:auto}
 :where(:root[data-app-theme=default]) .brandProduct{padding:10px 2px 0}
 :where(:root[data-app-theme=default]) .brandProduct b{font-size:calc(20px*var(--user-font-scale,1));font-weight:650;letter-spacing:-.025em}
@@ -241,13 +244,13 @@
 :where(:root[data-app-theme=default]) .app>aside button{
   border-radius:7px;padding:7px 10px;gap:8px;font-size:calc(13px*var(--user-font-scale,1));line-height:1.35;
 }
-:where(:root[data-app-theme=default]) .app>aside button.active{background:#dfeaf9;color:#005fbe;font-weight:600}
+:where(:root[data-app-theme=default]) .app>aside button.active{background:#e1ecfa;color:#005bb7;font-weight:600;box-shadow:0 1px 2px #0b66c40b}
 :where(:root[data-app-theme=default]) .app>aside .sqiSidebarSubmenu button{font-size:calc(12px*var(--user-font-scale,1));padding:6px 9px;gap:6px}
 :where(:root[data-app-theme=default]) .app>aside .sidebarNavIcon{width:16px;height:16px;flex-basis:16px}
 :where(:root[data-app-theme=default]) .app>main{padding:22px 26px}
 :where(:root[data-app-theme=default]) .app>main>header{padding:0 0 8px;margin-bottom:14px;gap:12px;align-items:flex-start}
 :where(:root[data-app-theme=default]) .app>main>header h1{
-  font-size:calc(var(--compact-title)*var(--user-font-scale,1));font-weight:650;letter-spacing:-.025em;line-height:1.2;
+  font-size:calc(var(--compact-title)*var(--user-font-scale,1));font-weight:650;letter-spacing:-.034em;line-height:1.2;
 }
 :where(:root[data-app-theme=default]) .app>main>header p{font-size:calc(12px*var(--user-font-scale,1));margin:4px 0 0}
 :where(:root[data-app-theme=default]) .pageHeaderIdentity{min-width:0}
@@ -255,10 +258,10 @@
 :where(:root[data-app-theme=default]) .pageBreadcrumb ol{padding:0;border:0;background:transparent;box-shadow:none;gap:2px}
 :where(:root[data-app-theme=default]) :is(.pageBreadcrumb button,.pageBreadcrumbItem){min-height:23px;padding:3px 5px;border-radius:5px;font-size:calc(11px*var(--user-font-scale,1))}
 :where(:root[data-app-theme=default]) :is(.card,.panel,.hero,.reportCard,.analysisChartCard,.alertsEntityPanel,.alertsSeverityCard,.performancePanel,.contributorPanel,.dataActionCard,.dataManagementPanel,.selfServiceHero,.tatKpis article,.sqiKpi){
-  border:1px solid var(--ap-border-soft);border-radius:var(--compact-panel-radius);box-shadow:var(--ap-shadow);
+  border:1px solid rgba(30,35,45,.075);border-radius:var(--compact-panel-radius);box-shadow:var(--ap-shadow);
 }
-:where(:root[data-app-theme=default]) .panel{padding:16px 18px;margin-bottom:14px}
-:where(:root[data-app-theme=default]) .card{padding:14px}
+:where(:root[data-app-theme=default]) .panel{padding:17px 19px;margin-bottom:15px}
+:where(:root[data-app-theme=default]) .card{padding:15px}
 :where(:root[data-app-theme=default]) :is(.panel h2,.hero h2,.design4Heading){
   font-size:calc(var(--compact-section)*var(--user-font-scale,1));font-weight:650;letter-spacing:-.012em;
 }
@@ -338,7 +341,7 @@
 :root[data-app-theme=default] .executiveLocationGrid{gap:16px}
 :root[data-app-theme=default] .executiveLocationCard{
   --panel-inset:clamp(14px,1.35cqi,22px);
-  border-radius:12px;border-color:var(--ap-border-soft);box-shadow:var(--ap-shadow)
+  border-radius:14px;border-color:rgba(30,35,45,.07);box-shadow:var(--ap-shadow)
 }
 :root[data-app-theme=default] .app main .executiveLocationHeader{
   padding:12px var(--panel-inset);gap:10px
@@ -358,16 +361,16 @@
 }
 :root[data-app-theme=default] .executiveCompactCard{padding:14px var(--panel-inset)}
 :root[data-app-theme=default] .executiveCompactHeadline{
-  gap:8px 12px;padding-bottom:10px;margin-bottom:12px
+  gap:8px 10px;padding-bottom:12px;margin-bottom:14px
 }
-:root[data-app-theme=default] .executiveCompactHeadline .executiveCompactPending{padding-left:12px}
+:root[data-app-theme=default] .executiveCompactHeadline .executiveCompactPending{padding-left:12px;border-left:0}
 :root[data-app-theme=default] .executiveCompactHeadline>div>div{gap:5px;align-items:center;flex-wrap:wrap}
 :root[data-app-theme=default] .executiveCompactHeadline>div>div>span{
-  font-size:calc(12px*var(--user-font-scale,1));font-weight:550;color:var(--ap-text);line-height:1.35
+  font-size:calc(12px*var(--user-font-scale,1));font-weight:550;color:#45474d;line-height:1.35
 }
 :root[data-app-theme=default] .executiveCompactHeadline>div>strong,
 :root[data-app-theme=default] .executiveCompactHeadline>div>b{
-  font-size:calc(27px*var(--user-font-scale,1));font-weight:650;
+  font-size:calc(29px*var(--user-font-scale,1));font-weight:650;
   line-height:1.12;letter-spacing:-.035em;margin:5px 0 4px;font-variant-numeric:tabular-nums
 }
 :root[data-app-theme=default] .executiveCompactHeadline small{
@@ -406,7 +409,7 @@
 :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode{margin:2px 0}
 :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode>.midCard{
   padding:6px 8px 6px 10px;min-height:4.4em;border-radius:9px;gap:3px;
-  box-shadow:0 1px 3px #1d1d1f0c
+  box-shadow:0 1px 2px rgba(25,28,35,.055),0 4px 12px rgba(25,28,35,.045)
 }
 :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode .midLabel{
   font-size:1em;font-weight:550;letter-spacing:normal;line-height:1.2
@@ -427,4 +430,146 @@
   :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode>.midCard{
     min-height:6.2em;padding:6px 5px 6px 9px
   }
+}
+
+
+/* Refined surfaces and typography: Compact Apple only.
+   Original MES layout, semantic status colours and interaction states remain intact. */
+:root[data-app-theme=default] .app{
+  background:var(--ap-bg);color:var(--ap-text);font-family:var(--ap-font);
+}
+:root[data-app-theme=default] .app>aside button{
+  letter-spacing:-.012em;font-weight:500;line-height:1.4
+}
+:root[data-app-theme=default] .app>aside button.active{font-weight:600}
+:root[data-app-theme=default] .app>aside button:not(.active):hover{
+  background:#e8eaee;color:#25272d
+}
+:root[data-app-theme=default] .app>aside .brandProduct small{color:#62646b}
+:root[data-app-theme=default] .app>main>header{
+  border-bottom:1px solid rgba(30,35,45,.07);padding-bottom:12px;margin-bottom:17px
+}
+:root[data-app-theme=default] .app>main>header h1,
+:root[data-app-theme=default] .app>main :is(.panelTitle h2,.executiveIntro h2,.executiveTools h2,.summaryHeading h2){
+  font-family:var(--ap-font)
+}
+:root[data-app-theme=default] .app>main>header p{
+  color:var(--ap-secondary);font-weight:400;letter-spacing:0
+}
+:root[data-app-theme=default] .pageBreadcrumbItem[aria-current=page]{
+  color:#305f91;background:#e9eff8;font-weight:550
+}
+:root[data-app-theme=default] :is(.panelTitle,.design4ReportHeader,.batchInfoHeader){
+  letter-spacing:-.01em
+}
+:where(:root[data-app-theme=default]) :is(.panel,.card,.hero,.reportCard,.analysisChartCard,.dataManagementPanel,.selfServiceHero){
+  background:var(--ap-card)
+}
+:where(:root[data-app-theme=default]) :is(.panel h2,.hero h2,.design4Heading){
+  letter-spacing:-.021em
+}
+:where(:root[data-app-theme=default]) :is(.formgrid,.inlineForm,.attributeForm,.specAttrs,.reportFilterGrid) label{
+  color:#51545c;line-height:1.35;letter-spacing:0
+}
+:where(:root[data-app-theme=default]) :is(.formgrid,.inlineForm,.attributeForm,.specAttrs,.specRow,.labWorkbench,.reportFilterGrid,.performanceFilters,.tatFilters,.summaryDates,.executiveFilters) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){
+  background:#f9f9fb;border-color:#dbdce1;border-radius:9px;box-shadow:var(--ui-control-shadow)
+}
+:where(:root[data-app-theme=default]) :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus{
+  background:#fff;border-color:var(--ap-blue);box-shadow:var(--ui-focus)
+}
+:where(:root[data-app-theme=default]) :is(input,select,textarea):disabled{
+  color:#72747c;background:#e9eaee;box-shadow:none
+}
+:where(:root[data-app-theme=default]) :is(input,textarea)::placeholder{color:#777981;opacity:1}
+:where(:root[data-app-theme=default]) button.primary:not(:disabled):not(.danger,.dangerAction,.rejectAction,.masterResetButton,.deviationAction),
+:where(:root[data-app-theme=default]) .dataGridExport:not(:disabled),
+:where(:root[data-app-theme=default]) .overviewDownload:not(:disabled){
+  background:var(--ap-blue);border-color:var(--ap-blue);color:white;
+  box-shadow:0 1px 2px rgba(0,73,158,.12),0 3px 7px rgba(0,113,227,.10);
+  font-weight:600;letter-spacing:-.01em
+}
+:where(:root[data-app-theme=default]) button.primary:not(:disabled):not(.danger,.dangerAction,.rejectAction,.masterResetButton,.deviationAction):hover,
+:where(:root[data-app-theme=default]) .dataGridExport:not(:disabled):hover,
+:where(:root[data-app-theme=default]) .overviewDownload:not(:disabled):hover{
+  background:var(--ap-blue-hover);border-color:var(--ap-blue-hover)
+}
+:where(:root[data-app-theme=default]) :is(button,a,input,select,textarea):focus-visible{
+  outline:2px solid var(--ap-blue);outline-offset:2px
+}
+:where(:root[data-app-theme=default]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews){
+  background:#ebedf1;box-shadow:inset 0 1px 2px rgba(25,28,35,.035)
+}
+:where(:root[data-app-theme=default]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews) button:is(.active,[aria-pressed=true],[aria-selected=true]){
+  background:#fff;color:var(--ap-blue);box-shadow:0 1px 2px #20232a12,0 2px 6px #20232a09
+}
+:root[data-app-theme=default] :is(.dataGridToolbar,.dataGridColumnFilters){
+  background:#f8f9fb;border-color:#e7e8ec!important;box-shadow:none
+}
+:where(:root[data-app-theme=default]) .tablewrap{
+  border-color:#e5e6ea;box-shadow:0 1px 2px #20232a04
+}
+:where(:root[data-app-theme=default]) .app table th,
+:where(:root[data-app-theme=default]) dialog table th{
+  background:#f5f6f8!important;color:#53565e;font-weight:600;letter-spacing:0
+}
+:where(:root[data-app-theme=default]) .app table tbody tr:hover,
+:where(:root[data-app-theme=default]) dialog table tbody tr:hover{
+  background:#f4f7fb
+}
+:root[data-app-theme=default] :is(.executiveIntro,.executiveTools,.summaryHeading) h2{
+  font-size:calc(21px*var(--user-font-scale,1));font-weight:650;letter-spacing:-.026em
+}
+:root[data-app-theme=default] .executiveEyebrow{
+  font-size:calc(11px*var(--user-font-scale,1));letter-spacing:.075em;color:#686b74
+}
+:root[data-app-theme=default] .executivePeriodContext{font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary)}
+:root[data-app-theme=default] .executiveFilters label>span,
+:root[data-app-theme=default] .executiveLocationPickerLabel{
+  font-size:calc(11px*var(--user-font-scale,1));font-weight:550;color:var(--ap-secondary)
+}
+:root[data-app-theme=default] .executiveCompactHeadline>div{
+  min-width:0;padding:10px 12px;border:1px solid rgba(40,45,55,.065);
+  border-radius:10px;background:linear-gradient(160deg,#fff,#fafafc);
+  box-shadow:0 1px 2px #20232a07,0 3px 10px #20232a04
+}
+:root[data-app-theme=default] .executiveCompactHeadline .executiveCompactPending{
+  border-left:1px solid rgba(40,45,55,.065);padding-left:12px
+}
+:root[data-app-theme=default] .executiveCompactHeadline>div>strong,
+:root[data-app-theme=default] .executiveCompactHeadline>div>b{
+  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
+  letter-spacing:-.04em
+}
+:root[data-app-theme=default] .executiveCompactHeadline small{color:#646770}
+:root[data-app-theme=default] .executiveCompactHeadline>p{
+  padding:0 1px;color:#676a72
+}
+:root[data-app-theme=default] .executiveWaterfall{
+  border-color:#e8e9ed
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode>.midCard{
+  border-color:color-mix(in srgb,var(--node-color,#69717d) 15%,#e6e7eb);
+  border-radius:10px
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode:is(:hover,:focus-within)>.midCard{
+  border-color:var(--node-color);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--node-color) 14%,transparent),0 4px 12px #20232a0d
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midNode:has([aria-pressed=true])>.midCard{
+  border-color:var(--node-color);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--node-color) 18%,transparent)
+}
+:root[data-app-theme=default] :is(.flowContribution,.executiveLocationPopover,.appearanceSettingsDialog,.executiveKpiDialog,.supplierSummaryDialog,.summaryChartSettings,.labWorkbench,.analysisModal,.specModal){
+  border-color:rgba(30,35,45,.085);box-shadow:var(--ap-shadow-raised)
+}
+:root[data-app-theme=default] .loginCard{border-radius:18px;box-shadow:var(--ap-shadow-raised)}
+@container location (max-width:650px){
+ :root[data-app-theme=default] .executiveCompactHeadline>div{padding:9px 10px}
+ :root[data-app-theme=default] .executiveCompactHeadline .executiveCompactPending{padding-left:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-app-theme=default] .app>aside button,
+ :where(:root[data-app-theme=default]) button.primary{
+   transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease
+ }
 }

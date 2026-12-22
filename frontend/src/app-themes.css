@@ -222,11 +222,11 @@
 }
 :root[data-app-theme=default][data-app-font=system],
 :root[data-app-theme=default]:not([data-app-font]){
-  --ap-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,"Helvetica Neue",Arial,sans-serif;
+  --ap-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI","Helvetica Neue",Arial,sans-serif;
 }
 :where(:root[data-app-theme=default]) body{
   font-size:calc(var(--compact-body)*var(--user-font-scale,1));
-  line-height:1.47;letter-spacing:-.008em;text-rendering:optimizeLegibility;
+  line-height:1.5;letter-spacing:0;font-weight:400;text-rendering:optimizeLegibility;
 }
 :where(:root[data-app-theme=default]) :is(button,input,select,textarea){
   font-family:var(--ap-font);font-size:calc(12px*var(--user-font-scale,1));line-height:1.4;
@@ -239,7 +239,7 @@
 :where(:root[data-app-theme=default]) .brand .jswLogoPlate{height:54px;border:1px solid #e9e9ed;border-radius:10px;box-shadow:var(--ui-control-shadow)}
 :where(:root[data-app-theme=default]) .brand .jswLogoPlate img{width:84px;height:auto}
 :where(:root[data-app-theme=default]) .brandProduct{padding:10px 2px 0}
-:where(:root[data-app-theme=default]) .brandProduct b{font-size:calc(20px*var(--user-font-scale,1));font-weight:650;letter-spacing:-.025em}
+:where(:root[data-app-theme=default]) .brandProduct b{font-size:calc(20px*var(--user-font-scale,1));font-weight:600;letter-spacing:-.02em}
 :where(:root[data-app-theme=default]) .brandProduct small{font-size:calc(11px*var(--user-font-scale,1));line-height:1.4}
 :where(:root[data-app-theme=default]) .app>aside button{
   border-radius:7px;padding:7px 10px;gap:8px;font-size:calc(13px*var(--user-font-scale,1));line-height:1.35;
@@ -250,7 +250,7 @@
 :where(:root[data-app-theme=default]) .app>main{padding:22px 26px}
 :where(:root[data-app-theme=default]) .app>main>header{padding:0 0 8px;margin-bottom:14px;gap:12px;align-items:flex-start}
 :where(:root[data-app-theme=default]) .app>main>header h1{
-  font-size:calc(var(--compact-title)*var(--user-font-scale,1));font-weight:650;letter-spacing:-.034em;line-height:1.2;
+  font-size:calc(var(--compact-title)*var(--user-font-scale,1));font-weight:600;letter-spacing:-.02em;line-height:1.2;
 }
 :where(:root[data-app-theme=default]) .app>main>header p{font-size:calc(12px*var(--user-font-scale,1));margin:4px 0 0}
 :where(:root[data-app-theme=default]) .pageHeaderIdentity{min-width:0}
@@ -263,12 +263,12 @@
 :where(:root[data-app-theme=default]) .panel{padding:17px 19px;margin-bottom:15px}
 :where(:root[data-app-theme=default]) .card{padding:15px}
 :where(:root[data-app-theme=default]) :is(.panel h2,.hero h2,.design4Heading){
-  font-size:calc(var(--compact-section)*var(--user-font-scale,1));font-weight:650;letter-spacing:-.012em;
+  font-size:calc(var(--compact-section)*var(--user-font-scale,1));font-weight:600;letter-spacing:-.012em;
 }
 :where(:root[data-app-theme=default]) .overviewFilterCard,
 :where(:root[data-app-theme=default]) .overviewFilterCard .batchInfoTile{border-radius:10px}
 :where(:root[data-app-theme=default]) .overviewFilterCard .batchInfoTile{padding:10px 12px}
-:where(:root[data-app-theme=default]) button{border-radius:8px;padding:7px 12px;font-weight:550;letter-spacing:normal}
+:where(:root[data-app-theme=default]) button{border-radius:8px;padding:7px 12px;font-weight:500;letter-spacing:normal}
 :where(:root[data-app-theme=default]) :is(button.primary,.dataGridExport){font-weight:600;border-radius:8px}
 :where(:root[data-app-theme=default]) :is(input,select,textarea){
   background:#fafafb;border:1px solid #d6d6dd;border-radius:8px;color:var(--ap-text);padding:7px 10px;
@@ -283,7 +283,7 @@
   background:#e9e9ed;color:#77777f;border-color:#d7d7dd;cursor:not-allowed;opacity:1;
 }
 :where(:root[data-app-theme=default]) :is(.formgrid,.inlineForm,.specAttrs,.reportFilterGrid) label{
-  font-size:calc(11px*var(--user-font-scale,1));font-weight:550;letter-spacing:normal;
+  font-size:calc(11px*var(--user-font-scale,1));font-weight:500;letter-spacing:normal;
 }
 :where(:root[data-app-theme=default]) :is(.dataGridToolbar,.dataGridColumnFilters){
   margin:8px 0;padding:7px 9px;gap:7px;border:1px solid #e5e5ea!important;border-radius:9px!important;box-shadow:none;background:#fafafb;
@@ -299,7 +299,7 @@
 :where(:root[data-app-theme=default]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch){border-radius:9px;padding:3px;gap:2px;flex-wrap:wrap}
 :where(:root[data-app-theme=default]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.chartPointTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch) button{border-radius:6px;padding:5px 10px;font-size:calc(12px*var(--user-font-scale,1))}
 :where(:root[data-app-theme=default]) :is(.executiveIntro,.summaryToolbar){gap:12px;margin:8px 0 16px}
-:where(:root[data-app-theme=default]) :is(.executiveIntro,.executiveTools,.summaryHeading) h2{font-size:calc(20px*var(--user-font-scale,1));font-weight:650;letter-spacing:-.015em;margin:5px 0}
+:where(:root[data-app-theme=default]) :is(.executiveIntro,.executiveTools,.summaryHeading) h2{font-size:calc(20px*var(--user-font-scale,1));font-weight:600;letter-spacing:-.015em;margin:5px 0}
 :where(:root[data-app-theme=default]) .summaryWorkspace{gap:14px}
 :where(:root[data-app-theme=default]) :is(.summaryDates input,.summaryDates select,.executiveFilters input,.executiveFilters select){min-height:32px}
 :where(:root[data-app-theme=default]) :is(.executiveLocationCard,.executiveCompactCard,.summaryTotals>div,.summaryScope){border-radius:12px;box-shadow:var(--ap-shadow)}
@@ -353,7 +353,7 @@
   font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary);margin:0 0 3px
 }
 :root[data-app-theme=default] .executiveLocationCard h3{
-  font-size:calc(18px*var(--user-font-scale,1));font-weight:650;letter-spacing:-.02em
+  font-size:calc(18px*var(--user-font-scale,1));font-weight:600;letter-spacing:-.02em
 }
 :root[data-app-theme=default] .executiveConfigured{
   font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary);
@@ -366,12 +366,12 @@
 :root[data-app-theme=default] .executiveCompactHeadline .executiveCompactPending{padding-left:12px;border-left:0}
 :root[data-app-theme=default] .executiveCompactHeadline>div>div{gap:5px;align-items:center;flex-wrap:wrap}
 :root[data-app-theme=default] .executiveCompactHeadline>div>div>span{
-  font-size:calc(12px*var(--user-font-scale,1));font-weight:550;color:#45474d;line-height:1.35
+  font-size:calc(12px*var(--user-font-scale,1));font-weight:500;color:#45474d;line-height:1.35
 }
 :root[data-app-theme=default] .executiveCompactHeadline>div>strong,
 :root[data-app-theme=default] .executiveCompactHeadline>div>b{
-  font-size:calc(29px*var(--user-font-scale,1));font-weight:650;
-  line-height:1.12;letter-spacing:-.035em;margin:5px 0 4px;font-variant-numeric:tabular-nums
+  font-size:calc(28px*var(--user-font-scale,1));font-weight:600;
+  line-height:1.12;letter-spacing:-.02em;margin:5px 0 4px;font-variant-numeric:tabular-nums
 }
 :root[data-app-theme=default] .executiveCompactHeadline small{
   font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary);line-height:1.4
@@ -388,7 +388,7 @@
   font-size:calc(13px*var(--user-font-scale,1));line-height:1.35
 }
 :root[data-app-theme=default] .midHeading h4{
-  font-size:calc(16px*var(--user-font-scale,1));font-weight:650;color:var(--ap-text)
+  font-size:calc(16px*var(--user-font-scale,1));font-weight:600;color:var(--ap-text)
 }
 :root[data-app-theme=default] .midSankey:not(.flowPresentation *)>p,
 :root[data-app-theme=default] .midSankey:not(.flowPresentation *)>small{
@@ -412,10 +412,10 @@
   box-shadow:0 1px 2px rgba(25,28,35,.055),0 4px 12px rgba(25,28,35,.045)
 }
 :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode .midLabel{
-  font-size:1em;font-weight:550;letter-spacing:normal;line-height:1.2
+  font-size:1em;font-weight:500;letter-spacing:normal;line-height:1.2
 }
 :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow strong{
-  font-size:1.5em;font-weight:650;letter-spacing:-.025em
+  font-size:1.5em;font-weight:600;letter-spacing:-.02em
 }
 :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midValues>span{
   font-size:.93em;color:var(--ap-secondary);opacity:1
@@ -457,7 +457,7 @@
   color:var(--ap-secondary);font-weight:400;letter-spacing:0
 }
 :root[data-app-theme=default] .pageBreadcrumbItem[aria-current=page]{
-  color:#305f91;background:#e9eff8;font-weight:550
+  color:#305f91;background:#e9eff8;font-weight:500
 }
 :root[data-app-theme=default] :is(.panelTitle,.design4ReportHeader,.batchInfoHeader){
   letter-spacing:-.01em
@@ -517,15 +517,15 @@
   background:#f4f7fb
 }
 :root[data-app-theme=default] :is(.executiveIntro,.executiveTools,.summaryHeading) h2{
-  font-size:calc(21px*var(--user-font-scale,1));font-weight:650;letter-spacing:-.026em
+  font-size:calc(21px*var(--user-font-scale,1));font-weight:600;letter-spacing:-.02em
 }
 :root[data-app-theme=default] .executiveEyebrow{
-  font-size:calc(11px*var(--user-font-scale,1));letter-spacing:.075em;color:#686b74
+  font-size:calc(11px*var(--user-font-scale,1));letter-spacing:.045em;color:#686b74
 }
 :root[data-app-theme=default] .executivePeriodContext{font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary)}
 :root[data-app-theme=default] .executiveFilters label>span,
 :root[data-app-theme=default] .executiveLocationPickerLabel{
-  font-size:calc(11px*var(--user-font-scale,1));font-weight:550;color:var(--ap-secondary)
+  font-size:calc(11px*var(--user-font-scale,1));font-weight:500;color:var(--ap-secondary)
 }
 :root[data-app-theme=default] .executiveCompactHeadline>div{
   min-width:0;padding:10px 12px;border:1px solid rgba(40,45,55,.065);
@@ -538,7 +538,7 @@
 :root[data-app-theme=default] .executiveCompactHeadline>div>strong,
 :root[data-app-theme=default] .executiveCompactHeadline>div>b{
   font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
-  letter-spacing:-.04em
+  letter-spacing:-.02em
 }
 :root[data-app-theme=default] .executiveCompactHeadline small{color:#646770}
 :root[data-app-theme=default] .executiveCompactHeadline>p{
@@ -572,4 +572,45 @@
  :where(:root[data-app-theme=default]) button.primary{
    transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease
  }
+}
+
+
+/* Compact Apple typography: use a restrained native sans-serif scale and
+   three intentional weights (400, 500, 600). Explicit alternate font choices
+   continue to resolve through --ap-font. Preserve font scaling and status labels. */
+:root[data-app-theme=default] .app>main>header h1{
+  font-size:calc(26px*var(--user-font-scale,1));font-weight:600;letter-spacing:-.02em;
+}
+:root[data-app-theme=default] .app>main :is(.panel h2,.panelTitle h2,.hero h2,.design4Heading,.design4ReportHeader h2,.batchInfoHeader h2){
+  font-weight:600;letter-spacing:-.015em;
+}
+:root[data-app-theme=default] .app>main :is(.executiveIntro h2,.executiveTools h2,.summaryHeading h2){
+  font-weight:600;letter-spacing:-.02em;
+}
+:root[data-app-theme=default] .app>main :is(.executivePlant,.executivePeriodContext,.executiveCompactHeadline small,.executiveFootnote,.summaryFootnote,.pageBreadcrumbItem){
+  font-weight:400;letter-spacing:0;
+}
+:root[data-app-theme=default] .app>aside button{font-weight:500;letter-spacing:0}
+:root[data-app-theme=default] .app>aside button.active{font-weight:600}
+:root[data-app-theme=default] .app table :is(th), 
+:root[data-app-theme=default] dialog table :is(th){
+  font-weight:500;letter-spacing:0;text-transform:none;
+}
+:root[data-app-theme=default] :is(.formgrid,.inlineForm,.reportFilterGrid,.attributeForm,.specAttrs,.dataGridToolbar,.dataGridColumnFilters) label{
+  font-weight:500;letter-spacing:0;
+}
+:root[data-app-theme=default] .executiveCompactHeadline>div>div>span{font-weight:500;letter-spacing:0}
+:root[data-app-theme=default] .executiveCompactHeadline>div>strong,
+:root[data-app-theme=default] .executiveCompactHeadline>div>b,
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow strong{
+  font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode .midLabel{
+  font-weight:500;letter-spacing:0;
+}
+:root[data-app-theme=default] :is(.loginProductTitle,.loginCard h2,.appearanceSettingsDialog h2,.labWorkbenchHeader h2,.executiveKpiDialogHeader h2){
+  font-weight:600;letter-spacing:-.02em;
+}
+@media(max-width:850px){
+ :root[data-app-theme=default] .app>main>header h1{font-size:calc(23px*var(--user-font-scale,1))}
 }

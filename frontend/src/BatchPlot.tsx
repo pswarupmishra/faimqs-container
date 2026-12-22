@@ -4,14 +4,25 @@ import './batch-plot.css';
 const fmt=(v:number)=>v.toLocaleString(undefined,{maximumSignificantDigits:6});
 const date=(v:string)=>new Date(v).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'});
 
-export function ConstructionNote({series:s,policy}:any){
-  const b=s.baseline;
+function baselineLabel(b:Record<string,any>){
   const selection:Record<string,string>={FINAL:'final-marked samples',FIRST:'initial samples on sequence zero',LAST:'the last sample per MID',ALL:'all samples'};
   const clock:Record<string,string>={mr:'original MR receipt date',sample:'sample date',event:'result entry date'};
   const window=b.window_type==='LAST_DAYS'?`the preceding ${b.window_n} days by ${clock[b.date_basis]}`:b.window_type==='ALL'?'all eligible history':`the last ${b.window_n} observations`;
-  return <details className="plotNote"><summary>How this chart is built · {selection[b.sample_selection]} · {window}</summary>
+  return {samples:selection[b.sample_selection],window};
+}
+
+export function BaselineNote({series,mode}:any){
+  const {samples,window}=baselineLabel(series.baseline);
+  const n=series.stats.count;
+  return <div className="baselineNote"><b>{mode==='saved'?'Predictive Insights baseline':'Baseline'}</b> · {samples} · {window} · Approved results only · {n.toLocaleString()} {n===1?'observation':'observations'} used</div>;
+}
+
+export function ConstructionNote({series:s,policy}:any){
+  const b=s.baseline;
+  const {samples,window}=baselineLabel(b);
+  return <details className="plotNote"><summary>How this chart is built · {samples} · {window}</summary>
     <p><b>History.</b> We compare the same supplier, material, plant, SMS and store before receipt {s.receipt} ({date(s.cutoff)}). Search text and the receipt list limit do not restrict history. The selected MID is excluded. We count only results entered before the receipt, using their current approval and final flags.</p>
-    <p><b>Selection.</b> We use approved numerical results from approved samples, selecting {selection[b.sample_selection]}. {policy==='MEAN'?'Each reference contributes its mean. Details use the latest source specification.':policy==='LATEST'?'Each reference contributes its latest result.':'Every eligible result contributes one point.'} The window covers {window}. Points are equally spaced in result entry order. The latest sample on the selected receipt appears separately in green at the end of the history once approved and never changes the baseline.</p>
+    <p><b>Selection.</b> We use approved numerical results from approved samples, selecting {samples}. {policy==='MEAN'?'Each reference contributes its mean. Details use the latest source specification.':policy==='LATEST'?'Each reference contributes its latest result.':'Every eligible result contributes one point.'} The window covers {window}. Points are equally spaced in result entry order. The latest sample on the selected receipt appears separately in green at the end of the history once approved and never changes the baseline.</p>
     <p><b>SPC / SQC.</b> The mean is the arithmetic average. Population sigma is the square root of the average squared distance from the mean. Control limits are the mean ± 3σ. Limits, Cpk and Western Electric checks require at least {b.minimum_samples} observations and nonzero variation. Cpk uses the smaller available distance from the mean to a specification limit divided by 3σ.</p>
     <p><b>Trend.</b> LSL, Aim and USL are the lower limit, target and upper limit from the selected receipt’s specification ({s.version}). Historical specifications may differ. Select a point to see its own specification and result. Hiding a guide or changing the visible range leaves calculations unchanged.</p>
   </details>;

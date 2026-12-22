@@ -13,3 +13,4 @@
 .plotNote summary {cursor:pointer;font-weight:600}
 .plotNotice {padding:9px 14px;border-left:3px solid #548ddf;background:#548ddf0c}
 .bawContext select {font:inherit;width:auto;max-width:100%;padding:4px 8px}
+.plotNotice .baselineNote {margin-top:4px;font-variant-numeric:tabular-nums}

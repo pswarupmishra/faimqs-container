@@ -38,6 +38,56 @@ class BatchAnalysisTests(unittest.TestCase):
     def tearDown(self):
         self.db.close()
 
+    def test_history_uses_full_location_and_excludes_selected_mid(self):
+        from app.alerts import AlertBaselineConfig
+        first, target = self.db.query(Receipt).order_by(Receipt.receipt_no).all()
+        first.supplier_batch_no = 'prior'
+        first.material_identity, target.material_identity = 'past', 'selected'
+        for receipt in (first, target):
+            sample = receipt.samples[0]
+            sample.sample_datetime = receipt.receipt_datetime
+            sample.sample_status = 'RESULTS_APPROVED'
+            sample.results[0].result_status = 'APPROVED'
+        first.samples[0].is_final = True
+        self.db.add(AlertBaselineConfig(id='global', sample_selection='FIRST'))
+        self.db.commit()
+
+        def chart(mode='final'):
+            return batch_analysis(selected_reference='LOT-1', search='LOT-1', receipt_limit=1,
+                                  baseline=mode, db=self.db)['series'][0]
+
+        row = chart()
+        self.assertEqual([10], [p['value'] for p in row['points']])
+        self.assertEqual(row['selected']['value'],20)
+        self.assertEqual(row['stats']['mean'],10)
+        self.assertIsNone(row['stats']['ucl'])
+        self.assertIsNone(row['stats']['cpk'])
+        first.samples[0].is_final = False
+        target.samples[0].results[0].result_status = 'DRAFT'
+        self.db.commit()
+        self.assertEqual(chart()['points'],[])
+        self.assertIsNone(chart()['selected'])
+        self.assertEqual(chart('saved')['stats']['count'],1)
+        first.store_id = 'other'
+        self.db.commit()
+        self.assertEqual(chart('saved')['stats']['count'],0)
+        first.store_id = target.store_id
+        target.resample_sequence = 1
+        self.db.flush()
+        first.material_identity = target.material_identity
+        self.db.commit()
+        self.assertEqual(chart('saved')['stats']['count'],0)
+
+    def test_control_limit_threshold_and_selected_specification(self):
+        from app.batch_history import statistics
+        limits = dict(lsl=0,usl=24)
+        points = [dict(value=i) for i in range(25)]
+        self.assertIsNone(statistics(points[:-1],limits,25)['lcl'])
+        stats = statistics(points,limits,25)
+        self.assertAlmostEqual(stats['ucl'],12+3*52**0.5)
+        self.assertAlmostEqual(stats['cpk'],12/(3*52**0.5))
+        self.assertIsNone(statistics(points[:1]*25,limits,25)['cpk'])
+
     def test_mid_search_and_consolidation(self):
         for sequence,receipt in enumerate(self.db.query(Receipt).order_by(Receipt.receipt_no)):
             receipt.material_identity='MID-ABC123'

@@ -374,15 +374,18 @@ dialog.sampleReconciliation {
 .reconcileBody tbody th {font-weight:400}
 .reconcileBody tfoot {font-weight:600;background:color-mix(in srgb,currentColor 6%,transparent)}
 
-.executiveWaterfall .pendingCallout {color:color-mix(in srgb,#df3747 72%,currentColor)}
+.executiveWaterfall {--pending-red:#bf2738}
+:root[data-app-theme=dark] .executiveWaterfall {--pending-red:#ff8089}
+.executiveWaterfall .pendingCallout {color:var(--pending-red)}
+:root .executiveWaterfall .pendingCallout text {fill:var(--pending-red)}
 .waterfallCompact .pendingCallout,.waterfallCompact .pendingRow {
-  background:#df374711;border-radius:0;border-inline:1px solid #df374740;
+  background:transparent;border-radius:0;border-inline:1.5px dashed var(--pending-red);
 }
 .waterfallCompact .pendingCallout {
-  border-top:2px solid #cf5360;padding:8px;font-size:calc(12px * var(--user-font-scale,1));
+  border-top:1.5px dashed var(--pending-red);padding:8px;font-size:calc(12px * var(--user-font-scale,1));
 }
 .waterfallCompact .pendingRow {margin-top:-4px}
-.waterfallCompact .pendingRow:not(:has(+ .pendingRow)) {border-bottom:1px solid #df374740}
+.waterfallCompact .pendingRow:not(:has(+ .pendingRow)) {border-bottom:1.5px dashed var(--pending-red)}
 .waterfallCompact .pendingRow i span {background:#cf5360}
 
 /* MID lifecycle reconciliation: text contrast only */

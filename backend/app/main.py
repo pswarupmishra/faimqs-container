@@ -14,7 +14,7 @@ from pathlib import Path
 from collections import defaultdict
 from decimal import Decimal
 from statistics import mean, pstdev
-from typing import Optional
+from typing import Optional, Literal
 from fastapi import FastAPI, Depends, HTTPException, Query, Request, UploadFile, File, Form
 from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -881,10 +881,12 @@ def batch_analysis(
     material_id: Optional[str] = None,
     search: Optional[str] = None,
     selected_reference: Optional[str] = None,
+    baseline: Optional[Literal["final","saved"]] = None,
     include_series: bool = True,
     receipt_limit: int = 1000,
     db: Session = Depends(get_db),
 ):
+    from .batch_history import history, reference
     fields = [field.strip() for field in reference_fields.split(",") if field.strip()]
     if not fields or any(field not in ANALYSIS_REFERENCE_FIELDS for field in fields):
         raise HTTPException(400, "Select at least one valid reference field")
@@ -911,18 +913,22 @@ def batch_analysis(
     grouped_receipts = defaultdict(list)
     receipt_reference = {}
     for receipt in receipts:
-        values = [str(getattr(receipt, field, None) or "").strip() for field in fields]
-        reference_id = " | ".join(values) if all(values) else f"Receipt {receipt.receipt_no}"
+        reference_id = reference(receipt, fields)
         grouped_receipts[reference_id].append(receipt)
         receipt_reference[receipt.id] = reference_id
 
+    comparison = None
     batch_groups = grouped_receipts
     if selected_reference is not None:
         selected_receipts = grouped_receipts.get(selected_reference, [])
         batch_groups = defaultdict(list, {selected_reference: selected_receipts}) if selected_receipts else defaultdict(list)
         if selected_receipts:
             target = max(selected_receipts, key=lambda receipt: receipt.receipt_datetime)
-            receipts = [receipt for receipt in receipts if receipt.supplier_id == target.supplier_id and receipt.material_id == target.material_id]
+            if baseline and include_series:
+                comparison = history(db,target,fields,policy,baseline)
+                receipts = selected_receipts
+            else:
+                receipts = [receipt for receipt in receipts if receipt.supplier_id == target.supplier_id and receipt.material_id == target.material_id]
         else:
             receipts = []
 
@@ -937,7 +943,7 @@ def batch_analysis(
             .distinct().all())
         for receipt_id, attribute_id in numeric_attribute_rows:
             numeric_attributes_by_reference[receipt_reference[receipt_id]].add(attribute_id)
-    if include_series and receipt_ids:
+    if include_series and receipt_ids and comparison is None:
         results = (db.query(TestResult)
             .options(joinedload(TestResult.specification_attribute).joinedload(SpecificationAttribute.attribute), joinedload(TestResult.sample))
             .join(Sample, TestResult.sample_id == Sample.id)
@@ -1030,7 +1036,7 @@ def batch_analysis(
     batches.sort(key=lambda item: item["receipt_datetime"], reverse=True)
     return {
         "reference_fields": fields, "consolidation": policy,
-        "batches": batches, "series": list(series.values()),
+        "batches": batches, "series": comparison if comparison is not None else list(series.values()),
         "total_receipts": total_receipts, "loaded_receipts": min(total_receipts, receipt_limit),
         "truncated": total_receipts > receipt_limit,
     }

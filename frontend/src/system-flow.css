@@ -77,6 +77,48 @@
   color: var(--ap-blue, #0071e3);
 }
 
+.systemFlowDownload {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--ap-hover, #f5f5f7);
+  border: 1px solid var(--ap-border-soft, #e8e8ed);
+}
+
+.systemFlowDownload strong {
+  display: block;
+  font-size: calc(14.5px * var(--user-font-scale, 1));
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.systemFlowDownload p {
+  font-size: calc(13px * var(--user-font-scale, 1));
+  max-width: 56ch;
+}
+
+.systemFlowDownload button {
+  flex: none;
+  border: none;
+  cursor: pointer;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: var(--ap-blue, #0071e3);
+  color: #ffffff;
+  font: inherit;
+  font-size: calc(14px * var(--user-font-scale, 1));
+  font-weight: 600;
+}
+
+.systemFlowDownload button:hover {
+  filter: brightness(1.08);
+}
+
 .systemFlowTableWrap {
   overflow-x: auto;
   background: var(--ap-card, #ffffff);

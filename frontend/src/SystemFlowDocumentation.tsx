@@ -111,6 +111,23 @@ const BASES = [
   },
 ];
 
+async function downloadFlowchartPack() {
+  const { default: pdfBase64 } = await import("./system-flow-pdf");
+  const binary = atob(pdfBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const url = URL.createObjectURL(
+    new Blob([bytes], { type: "application/pdf" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "FAIQMS-MID-MR-Sample-Flowcharts-JSW-Steel.pdf";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function SystemFlowDocumentation() {
   return (
     <div className="systemFlow">
@@ -134,6 +151,18 @@ export default function SystemFlowDocumentation() {
           <span className="systemFlowChip systemFlowChipAccent">
             Release set only at disposition
           </span>
+        </div>
+        <div className="systemFlowDownload">
+          <div>
+            <strong>Flowchart pack — JSW Steel colours</strong>
+            <p>
+              4 pages: school flowchart, business flowchart, BCG view and
+              this decision matrix, as a printable PDF.
+            </p>
+          </div>
+          <button type="button" onClick={downloadFlowchartPack}>
+            Download PDF ↓
+          </button>
         </div>
       </div>
 

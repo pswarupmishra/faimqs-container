@@ -38,3 +38,22 @@ export const supplierSeries=(points:ElementPoint[])=>{
  for(const p of points){if(!series.has(p.supplier_id))series.set(p.supplier_id,[]);series.get(p.supplier_id)!.push(p);}
  return [...series.entries()].sort((a,b)=>a[1][0].supplier.localeCompare(b[1][0].supplier));
 };
+
+export type TimestampMean={
+ date:string;value:number;rows:ElementPoint[];
+ lsl:string|null;usl:string|null;specs:{spec_id:string;version:string;lsl:string|null;usl:string|null}[];
+};
+// The API emits canonical UTC timestamps. Group by the original string rather
+// than Date.parse, which discards sub-millisecond precision. Every sample has
+// equal weight, and the original records remain available for drill-down.
+export function timestampMeans(points:ElementPoint[]):TimestampMean[]{
+ const grouped=new Map<string,ElementPoint[]>();
+ for(const p of points){if(!grouped.has(p.date))grouped.set(p.date,[]);grouped.get(p.date)!.push(p)}
+ return [...grouped.entries()].sort(([a],[b])=>Date.parse(a)-Date.parse(b)||a.localeCompare(b)).map(([date,rows])=>{
+  const specs=[...new Map(rows.map(p=>[JSON.stringify([p.spec_id,p.lsl,p.usl]),{spec_id:p.spec_id,version:p.version,lsl:p.lsl,usl:p.usl}])).values()];
+  // A continuous limit is defensible only when every underlying observation
+  // shares it. Conflicting/missing limits are never averaged or filled.
+  const common=(key:'lsl'|'usl')=>rows.every(p=>p[key]===rows[0][key])?rows[0][key]:null;
+  return {date,value:rows.reduce((sum,p)=>sum+Number(p.value),0)/rows.length,rows,lsl:common('lsl'),usl:common('usl'),specs};
+ });
+}

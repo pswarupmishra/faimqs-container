@@ -1,6 +1,7 @@
 export const themes = [
- {id:'default',name:'First UI (Default)',description:'Original compact FA-IQM layout, corporate navigation and dense operational grids.',colors:['#173a50','#f4f6f8','#ffffff']},
- {id:'apple',name:'Apple style',description:'Spacious layout, soft surfaces and rounded controls.',colors:['#0071e3','#f5f5f7','#ffffff']},
+ {id:'default',name:'Compact Apple (Default)',description:'Refined system typography, soft surfaces and compact industrial layouts.',colors:['#0071e3','#f5f5f7','#ffffff']},
+ {id:'classic',name:'First UI',description:'Original compact FA-IQM layout, corporate navigation and dense operational grids.',colors:['#173a50','#f4f6f8','#ffffff']},
+ {id:'apple',name:'Apple Spacious',description:'Spacious layout, soft surfaces and rounded controls.',colors:['#0071e3','#f5f5f7','#ffffff']},
  {id:'true-blue',name:'True Blue',description:'JSW Steel inspired navy, corporate blue and crisp white.',colors:['#003b71','#0072bc','#ed1c24']},
  {id:'minimal',name:'Minimal',description:'Facebook inspired blue, simple cards and neutral grey.',colors:['#0866ff','#f0f2f5','#ffffff']},
  {id:'saas',name:'SaaS style',description:'Jira inspired navigation, compact surfaces and blue accents.',colors:['#0c66e4','#172b4d','#f7f8f9']},

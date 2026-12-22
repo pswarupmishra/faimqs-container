@@ -723,7 +723,7 @@ const r = await apiFetch(API + url, {
           />
         )}
         {tab === "config" && <ConfigPage notify={setMsg} refreshApp={load} />}{" "}
-        {tab === "alerts" && <AlertsDashboard initialBaseline={openAlertBaseline} onBaselineOpened={()=>setOpenAlertBaseline(false)} suppliers={suppliers} materials={materials} api={API} fetcher={apiFetch} canManage={allowedPages.includes("config")}/>}
+        {tab === "alerts" && <AlertsDashboard initialBaseline={openAlertBaseline} onBaselineOpened={()=>setOpenAlertBaseline(false)} api={API} fetcher={apiFetch} canManage={allowedPages.includes("config")}/>}
         {tab === "attention" && <>
           {attentionSection === "documents" && <AttentionDocuments openWorkbook={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}/>}
           <div hidden={attentionSection !== "workbook"}><AttentionPage notify={setMsg} resample={allowedPages.includes("new")?beginResampling:undefined}/></div>

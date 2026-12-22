@@ -2,8 +2,6 @@
 :root[data-app-theme=true-blue]{--ap-blue:#0072bc;--ap-blue-hover:#005b9a;--ap-blue-active:#003b71;--ap-blue-tint:#e5f2fb;--ap-bg:#f1f5f9;--ap-text:#123354;--ap-secondary:#546b80;--ap-divider:#cbd9e5;--ap-border-soft:#dce5ed;--theme-radius:3px;--theme-nav:#003b71;--theme-nav-text:#fff;--theme-shadow:0 3px 12px #003b7112}
 :root[data-app-theme=minimal]{--ap-blue:#0866ff;--ap-blue-hover:#075ce5;--ap-blue-active:#054bbd;--ap-blue-tint:#e7f3ff;--ap-bg:#f0f2f5;--ap-text:#1c1e21;--ap-secondary:#65676b;--ap-grey-button:#e4e6eb;--ap-divider:#ced0d4;--ap-border-soft:#dddfe2;--theme-radius:8px;--theme-nav:#fff;--theme-nav-text:#1c1e21;--theme-shadow:0 1px 2px #0003}
 :root[data-app-theme=saas]{--ap-blue:#0c66e4;--ap-blue-hover:#0055cc;--ap-blue-active:#0747a6;--ap-blue-tint:#e9f2ff;--ap-bg:#f7f8f9;--ap-text:#172b4d;--ap-secondary:#626f86;--ap-grey-button:#f1f2f4;--ap-divider:#b3b9c4;--ap-border-soft:#dcdfe4;--theme-radius:4px;--theme-nav:#f7f8f9;--theme-nav-text:#44546f;--theme-shadow:0 1px 2px #091e4226}
-:root[data-app-font=arial]{--ap-font:Arial,Helvetica,sans-serif}
-:root[data-app-font=georgia]{--ap-font:Georgia,'Times New Roman',serif}
 :root :is(body,button,input,select,textarea,dialog,option,pre,code,kbd,samp,svg text){font-family:var(--ap-font)}
 :root[data-app-theme]:not([data-app-theme=default]):not([data-app-theme=apple]):not([data-app-theme=classic]) :is(.panel,.card,.hero,.loginCard,.executiveLocation,.executiveLocationCard,.alertsSupplierCard,dialog){border-radius:var(--theme-radius)!important;box-shadow:var(--theme-shadow);border-color:var(--ap-border-soft)}
 :root[data-app-theme]:not([data-app-theme=default]):not([data-app-theme=apple]):not([data-app-theme=classic]) .app>aside{background:var(--theme-nav)!important;color:var(--theme-nav-text);border-right:1px solid var(--ap-border-soft)}
@@ -164,10 +162,6 @@
   --ap-shadow:0 1px 3px #1b365b04; --ap-shadow-raised:0 8px 28px #1b365b24;
   --theme-radius:6px;
 }
-:root[data-app-theme=classic][data-app-font=system],
-:root[data-app-theme=classic]:not([data-app-font]) {
-  --ap-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-}
 :where(:root[data-app-theme=classic]) .app>main>header {gap:12px;align-items:flex-start}
 :where(:root[data-app-theme=classic]) .pageHeaderIdentity{min-width:0}
 :where(:root[data-app-theme=classic]) .pageBreadcrumb{margin-top:5px}
@@ -219,10 +213,6 @@
   --ui-focus:0 0 0 3px rgba(0,113,227,.16);
   --compact-body:14px;--compact-title:27px;--compact-section:18px;
   --compact-radius:9px;--compact-panel-radius:14px;
-}
-:root[data-app-theme=default][data-app-font=system],
-:root[data-app-theme=default]:not([data-app-font]){
-  --ap-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI","Helvetica Neue",Arial,sans-serif;
 }
 :where(:root[data-app-theme=default]) body{
   font-size:calc(var(--compact-body)*var(--user-font-scale,1));
@@ -734,9 +724,16 @@
 /* One family across themes and page/component boundaries. This overrides
    legacy hardcoded typefaces (including SVG text) without changing size,
    weight, chart geometry, status colours or interactive behaviour. */
-:root[data-app-font] :where(body,body *,body *::before,body *::after){
+/* Pseudo-elements must be outside :where() to match generated content. */
+:root[data-app-font],
+:root[data-app-font] *,
+:root[data-app-font] *::before,
+:root[data-app-font] *::after {
   font-family:var(--ap-font)!important;
 }
+:root[data-app-font] ::placeholder {font-family:inherit}
+:root[data-app-font] ::file-selector-button {font-family:inherit}
+:root[data-app-font] ::marker {font-family:inherit}
 :root[data-app-font] :where(.app table,.executiveCompactHeadline strong,.executiveCompactHeadline b,.summaryTotals strong,.tatKpis strong,.sqiKpi strong,.performanceKpi strong,.executiveMetric strong,.alertsEvidenceMetrics strong){
   font-variant-numeric:tabular-nums;
 }
@@ -874,3 +871,14 @@
 @container summary-size (max-width:18em) {
   :root[data-app-theme] .summaryResults .summaryTotals {grid-template-columns:1fr}
 }
+
+/* Use the same label scale for the rule action, filters and supporting copy. */
+:root[data-app-theme] .app main .alertsRunChecks :is(button,label,p) {
+  font-size:var(--ui-label);
+  line-height:1.45;
+  letter-spacing:normal;
+}
+:root[data-app-theme] .app main .alertsRunChecks :is(label,p) {
+  color:var(--reading-label,var(--ap-secondary));
+}
+input::-webkit-datetime-edit {font-family:inherit}

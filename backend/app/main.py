@@ -866,11 +866,8 @@ def supplier_performance_attribute_trend(attribute_id:str,material_id:Optional[s
         "points":points,"truncated":len(points)==limit_value,"stats":{"count":len(values),"mean":center,"sigma":sigma,
         "lcl":center-3*sigma,"ucl":center+3*sigma,"cpk":min(distances) if distances else None}}
 
-ANALYSIS_REFERENCE_FIELDS = {
-    "material_identity",
-    "supplier_batch_no", "internal_batch_no", "receipt_no", "grn_no", "po_no",
-    "vehicle_no", "plant_code", "sms_code", "store_code",
-}
+from .analysis_report import ANALYSIS_REFERENCE_FIELDS, router as analysis_router
+app.include_router(analysis_router)
 
 @app.get("/api/v1/analysis/batches")
 def batch_analysis(
@@ -881,6 +878,7 @@ def batch_analysis(
     material_id: Optional[str] = None,
     search: Optional[str] = None,
     selected_reference: Optional[str] = None,
+    target_receipt_id: Optional[str] = None,
     baseline: Optional[Literal["final","saved"]] = None,
     include_series: bool = True,
     receipt_limit: int = 1000,
@@ -898,6 +896,8 @@ def batch_analysis(
     query = query.filter(*receipt_scope(store_ids))
     if supplier_id: query = query.filter(Receipt.supplier_id == supplier_id)
     if material_id: query = query.filter(Receipt.material_id == material_id)
+    if target_receipt_id:
+        query = query.filter(Receipt.id == target_receipt_id)
     if search:
         term = f"%{search.strip()}%"
         query = query.filter(or_(

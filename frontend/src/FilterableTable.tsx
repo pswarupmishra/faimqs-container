@@ -1,7 +1,7 @@
 import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
 import './filterable-table.css';
 export type HeaderFilters=Record<string,string>;
-export const GridHeaderFilterContext=createContext<{filters:HeaderFilters;change:(filters:HeaderFilters)=>void}|null>(null);
+export const GridHeaderFilterContext=createContext<{server?:boolean;filters:HeaderFilters;change:(filters:HeaderFilters)=>void}|null>(null);
 const flatten=(nodes:React.ReactNode):React.ReactElement[]=>React.Children.toArray(nodes).flatMap(node=>React.isValidElement(node)?node.type===React.Fragment?flatten((node.props as any).children):[node]:[]);
 export function cellText(node:any):string{
  if(node==null||typeof node==='boolean')return '';
@@ -58,5 +58,5 @@ export default function FilterableTable({children,onVisibleRowIndices,...props}:
   if(section.type==='tbody'&&!external)return React.cloneElement(section as React.ReactElement<any>,{key:section.key??sectionIndex},visible.length?visible.map(item=>item.row):rows.length?<tr><td colSpan={Math.max(1,...rows.map(row=>cells(row).length))} className="gridHeaderNoMatches">No rows match the column filters. <button type="button" onClick={()=>change({})}>Clear column filters</button></td></tr>: (section.props as any).children);
   return React.cloneElement(section,{key:section.key??sectionIndex});
  });
- return <><table {...props}>{output}</table>{Object.values(filters).some(Boolean)&&<div className="gridHeaderFilterStatus"><span>{external?'Column filters applied across all loaded rows.':`${visible.length} of ${rows.length} loaded rows match.`}</span><button type="button" onClick={()=>{change({});setOpened(null)}}>Clear header filters</button></div>}</>;
+ return <><table {...props}>{output}</table>{Object.values(filters).some(Boolean)&&<div className="gridHeaderFilterStatus"><span>{external?.server?'Column filters apply across all pages.':external?'Column filters applied across all loaded rows.':`${visible.length} of ${rows.length} loaded rows match.`}</span><button type="button" onClick={()=>{change({});setOpened(null)}}>Clear header filters</button></div>}</>;
 }

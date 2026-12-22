@@ -1,3 +1,4 @@
+import {useAnalysisReport, AnalysisScope, ReferenceGrid} from './AnalysisReport';
 import {BatchPlot,ConstructionNote} from './BatchPlot';
 import {DateUser} from './DateBasis';
 import LocationTreeFilter,{type Location} from './LocationTreeFilter';
@@ -1519,46 +1520,21 @@ function AnalysisPage({ materials, suppliers, notify, resample, userId }: any) {
   const [selectedLocations,setSelectedLocations]=useLocationSelection('analysis',userId,API);
   const [locations,setLocations]=useState<Location[]>([]),[locationsBusy,setLocationsBusy]=useState(true),[locationsError,setLocationsError]=useState(''),[locationAttempt,setLocationAttempt]=useState(0);
   useEffect(()=>{let active=true;setLocationsBusy(true);setLocationsError('');apiFetch(API+'/dashboard/locations').then(async r=>{if(!r.ok)throw Error('Unable to load locations');return r.json()}).then(rows=>{if(active)setLocations(rows)}).catch(e=>{if(active)setLocationsError(e.message)}).finally(()=>{if(active)setLocationsBusy(false)});return()=>{active=false}},[locationAttempt]);
-  const [referenceFields, setReferenceFields] = useState(["supplier_batch_no"]),
+  const [referenceFields, setReferenceFields] = useState(["material_identity"]),
     [consolidation, setConsolidation] = useState("ALL"),
     [filters, setFilters] = useState({ supplier_id: "", material_id: "", search: "" }),
-    [data, setData] = useState<any>({ batches: [], series: [] }),
-    [loading, setLoading] = useState(false),
     [selectedBatch, setSelectedBatch] = useState<any>(null),
     [detailSeries, setDetailSeries] = useState<any[]>([]),
     [baseline,setBaseline] = useState("final"),
     [detailLoading, setDetailLoading] = useState(false),
     [analysisMode, setAnalysisMode] = useState("TREND"),
     [contextMenu, setContextMenu] = useState<any>(null);
-  const loadAnalysis = async () => {
-    setLoading(true);
-    const params = new URLSearchParams({
-      reference_fields: referenceFields.join(","),
-      consolidation,
-      include_series: "false",
-    });
-    if(selectedLocations!==null)params.set("store_ids",selectedLocations.join(","));
-    if (filters.supplier_id) params.set("supplier_id", filters.supplier_id);
-    if (filters.material_id) params.set("material_id", filters.material_id);
-    if (filters.search.trim()) params.set("search", filters.search.trim());
-    try {
-const response = await apiFetch(API + `/analysis/batches?${params}`);
-      const body = await response.json();
-      if (!response.ok) {
-        notify(body.detail || "Unable to load batch analysis");
-        return;
-      }
-      setData(body);
-    } catch {
-      notify("Unable to load batch analysis. Check that the backend service is running.");
-    } finally {
-      setLoading(false);
-    }
-  };
-  useEffect(() => {
-    loadAnalysis();
-  }, [referenceFields.join("|"), consolidation, selectedLocations?.join(",")??"*"]);
+  const report=useAnalysisReport(API,apiFetch,referenceFields,selectedLocations,filters);
+  const {data,loading,reload:loadAnalysis}=report;
+  const gridRows=loading||report.error?[]:data.batches;
+  const detailRequest=React.useRef(0);
   const openAnalysis = async (batch: any, mode: string, refresh = false, historyMode=baseline) => {
+    const request=++detailRequest.current;
     setSelectedBatch(batch);
     setAnalysisMode(mode);
     setContextMenu(null);
@@ -1566,21 +1542,18 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
     setDetailLoading(true);
     const params = new URLSearchParams({
       reference_fields: referenceFields.join(","), consolidation,
-      selected_reference: batch.reference_id, include_series: "true", baseline:historyMode,
+      target_receipt_id:batch.latest_receipt_id, selected_reference: batch.reference_id, include_series: "true", baseline:historyMode,
     });
     if(selectedLocations!==null)params.set("store_ids",selectedLocations.join(","));
-    if (filters.supplier_id) params.set("supplier_id", filters.supplier_id);
-    if (filters.material_id) params.set("material_id", filters.material_id);
-    if (filters.search.trim()) params.set("search", filters.search.trim());
     try {
       const response = await apiFetch(API + `/analysis/batches?${params}`);
       const body = await response.json();
       if (!response.ok) throw new Error(body.detail || "Unable to load analysis detail");
-      setDetailSeries(body.series || []);
+      if(request===detailRequest.current)setDetailSeries(body.series || []);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Unable to load analysis detail");
     } finally {
-      setDetailLoading(false);
+      if(request===detailRequest.current)setDetailLoading(false);
     }
   };
   return (
@@ -1591,7 +1564,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
             <ReportHeading icon="layers">Reference Identity & Consolidation</ReportHeading>
             <p className="muted">Choose the receipt fields that identify a supplier batch before searching.</p>
           </div>
-          <Badge>{data.batches.length} REFERENCES</Badge>
+          <Badge>{loading||report.error?'—':data.counts.references?.toLocaleString()} REFERENCES</Badge>
         </div>
         <div className="analysisReferenceBar">
           <div className="referenceChecks">
@@ -1630,9 +1603,10 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
             <ReportHeading icon="filter">Find a Batch</ReportHeading>
             <p className="muted">Search using supplier and receipt attributes. Click for trends; right-click for SPC/SQC.</p>
           </div>
-          <button type="button" onClick={() => setFilters({ supplier_id: "", material_id: "", search: "" })}>Clear</button>
+          <button type="button" onClick={() => {report.clear();setFilters({ supplier_id: "", material_id: "", search: "" })}}>Clear</button>
         </div>
-        <div className="analysisLocationFilter"><LocationTreeFilter locations={locations} selected={selectedLocations} disabled={locationsBusy||!!locationsError} onChange={ids=>{setSelectedBatch(null);setData({batches:[],series:[]});setSelectedLocations(ids)}}/>{locationsError&&<p role="alert">{locationsError} <button onClick={()=>setLocationAttempt(n=>n+1)}>Retry locations</button></p>}</div>
+        <div className="analysisLocationFilter"><LocationTreeFilter locations={locations} selected={selectedLocations} disabled={locationsBusy||!!locationsError} onChange={ids=>{setSelectedBatch(null);setSelectedLocations(ids)}}/>{locationsError&&<p role="alert">{locationsError} <button onClick={()=>setLocationAttempt(n=>n+1)}>Retry locations</button></p>}</div>
+        <AnalysisScope report={report}/>
         <div className="analysisFilters">
           <label>Supplier<select value={filters.supplier_id} onChange={(event) => setFilters({ ...filters, supplier_id: event.target.value })}><option value="">All suppliers</option>{suppliers.map((supplier: any) => <option key={supplier.id} value={supplier.id}>{supplier.supplier_code} · {supplier.supplier_name}</option>)}</select></label>
           <label>Material<select value={filters.material_id} onChange={(event) => setFilters({ ...filters, material_id: event.target.value })}><option value="">All materials</option>{materials.map((material: any) => <option key={material.id} value={material.id}>{material.material_code} · {material.material_name}</option>)}</select></label>
@@ -1642,9 +1616,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
       </section>
       <section className="panel">
         <div className="panelTitle analysisSectionHeader"><div><ReportHeading icon="list">Matching Batch References</ReportHeading><p className="muted">Grouped by {referenceFields.map((field) => ANALYSIS_REFERENCE_OPTIONS.find((item) => item[0] === field)?.[1]).join(" + ")} · {consolidation}</p></div></div>
-        {data.truncated && <div className="groupNotice">Showing references from the latest {data.loaded_receipts.toLocaleString()} of {data.total_receipts.toLocaleString()} matching receipts. Use supplier, material, or receipt-attribute filters to narrow the analysis.</div>}
-        <DataGrid rows={data.batches} searchText={(batch) => `${batch.reference_id} ${batch.latest_receipt_no} ${batch.supplier_code} ${batch.supplier_name} ${batch.material_code} ${batch.material_name} ${batch.status}`} sortOptions={[["Receipt date", (batch) => batch.receipt_datetime], ["Reference ID", (batch) => batch.reference_id], ["Supplier", (batch) => batch.supplier_name], ["Material", (batch) => batch.material_name], ["Receipt matches", (batch) => batch.receipt_count]]} initialPageSize={25}>
-        {(gridRows) =>
+        <ReferenceGrid report={report}>
         <div className="tablewrap">
           <FilterableTable className="analysisTable">
             <thead><tr><th>Reference ID</th><th>Latest Receipt</th><th>Supplier</th><th>Material</th><th>Receipt Matches</th><th>Numeric Attributes</th><th>Status</th><th>Sampling / Material ID</th></tr></thead>
@@ -1654,10 +1626,9 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
               </tr>
             ))}</tbody>
           </FilterableTable>
-          {!gridRows.length && <div className="empty">{loading ? "Loading batch references…" : "No batches match the selected grid filter."}</div>}
+          {!report.error && !gridRows.length && <div className="empty">{loading ? "Loading batch references…" : "No batches match the selected grid filter."}</div>}
         </div>
-        }
-        </DataGrid>
+        </ReferenceGrid>
       </section>
       {contextMenu && <div className="analysisContextMenu" style={{ left: contextMenu.x, top: contextMenu.y }}><button type="button" onClick={() => openAnalysis(contextMenu.batch, "SPC")}>Open SPC / SQC Analysis</button><button type="button" onClick={() => setContextMenu(null)}>Cancel</button></div>}
       {selectedBatch && <BatchAnalysisWorkspace baseline={baseline} changeBaseline={(value:string)=>{setBaseline(value);openAnalysis(selectedBatch,analysisMode,true,value)}} batch={selectedBatch} series={detailSeries} loading={detailLoading} consolidation={consolidation} referenceFields={referenceFields} close={()=>setSelectedBatch(null)} refresh={()=>openAnalysis(selectedBatch,analysisMode,true)}/>}

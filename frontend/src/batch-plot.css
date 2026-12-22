@@ -1,6 +1,6 @@
 .batchPlot {font-size:calc(12px * var(--user-font-scale,1));padding-block:10px}
 .batchPlot svg {display:block;width:100%;max-height:340px;margin:8px auto}
-.batchPlot svg text {fill:currentColor;font-size:12px;opacity:.8}
+.batchPlot svg text {fill:currentColor;font-size:var(--ui-note);opacity:.8}
 .batchPlot g[role=button] {cursor:pointer}
 .plotControls {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .plotControls label {margin-left:auto;display:flex;gap:8px;align-items:center}

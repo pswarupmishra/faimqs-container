@@ -1,0 +1,13 @@
+.analysisScope {display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:14px 0}
+.analysisScope>label {display:grid;gap:6px;min-width:150px;flex:1;color:var(--ap-secondary);font-size:calc(13px * var(--user-font-scale,1));font-weight:500}
+.analysisScope>label :is(select,input) {width:100%;min-width:0;min-height:38px}
+.analysisScope>.dateBasisControl {min-width:max-content}
+.analysisScope label:nth-last-child(2) {flex:1.35;min-width:185px}
+.analysisCounts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:1px;margin:0;border-radius:14px;overflow:hidden;border:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.analysisCounts div {background:color-mix(in srgb,currentColor 3%,transparent);padding:14px}
+.analysisCounts div:last-child {background:#3985f112;color:var(--ap-blue,#2461b5)}
+.analysisCounts dt,.analysisCountNote {font-size:calc(12px * var(--user-font-scale,1))}
+.analysisCounts dd {font-size:calc(22px * var(--user-font-scale,1));font-weight:600;font-variant-numeric:tabular-nums;margin:6px 0 0}
+.analysisCountNote {margin:10px 0 14px;line-height:1.55}
+.analysisCountNote summary {cursor:pointer}
+.analysisReport .dataGridPager {flex-wrap:wrap}

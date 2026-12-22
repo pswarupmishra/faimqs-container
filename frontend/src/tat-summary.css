@@ -20,7 +20,7 @@
 .tatMappingProcesses{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
 .tatMappingProcess{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #dfe8f4;border-radius:9px;padding:8px 10px}
 .tatMappingProcess input{border:1px solid #dce6f2;border-radius:5px;padding:6px 8px;font-size:calc(11px * var(--user-font-scale,1));color:#304d71;min-width:150px}
-.tatMappingProcess small{color:#64748b;font-size:calc(9px * var(--user-font-scale,1));white-space:nowrap}
+.tatMappingProcess small{color:var(--faiqm-readable-label, #64748b);font-size:calc(9px * var(--user-font-scale,1));white-space:nowrap}
 .tatMappingTable{width:100%;border-collapse:collapse;background:#fff}
 .tatMappingTable th,.tatMappingTable td{text-align:left;padding:9px 12px;border-bottom:1px solid #e7edf6;font-size:calc(11px * var(--user-font-scale,1));color:#3c5575}
 .tatMappingTable select{padding:6px 8px;border:1px solid #dce6f2;border-radius:5px;background:#fff;color:#304d71;min-width:220px}

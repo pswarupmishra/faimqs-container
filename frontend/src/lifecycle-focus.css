@@ -1,6 +1,6 @@
 .flowActions,.flowPresentationTitle {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .flowActions {margin-top:12px;font-size:.92em;min-height:34px}
-.flowActions small {font-size:1em;opacity:.75}
+.flowActions small {font-size:1em;opacity:var(--faiqm-label-opacity, .75)}
 .flowActions button {
   display:inline-flex;align-items:center;gap:6px;color:inherit;background:color-mix(in srgb,currentColor 6%,transparent);
   font:inherit;font-weight:550;border:none;border-radius:12px;padding:7px 11px;box-shadow:none
@@ -47,9 +47,9 @@ body:has(.flowPresentation[open]) {overflow:hidden}
   font-size:calc(12px * var(--user-font-scale,1));font-variant-numeric:tabular-nums
 }
 .flowContribution strong {font-size:1.12em}
-.flowContribution p {margin:5px 0;opacity:.82}
+.flowContribution p {margin:5px 0;opacity:var(--faiqm-label-opacity, .82)}
 .flowContribution>div {border-top:1px solid var(--mid-rule);margin-top:10px;padding-top:8px}
-.flowContribution small {font-weight:600;text-transform:uppercase;letter-spacing:.08em;opacity:.68}
+.flowContribution small {font-weight:600;text-transform:uppercase;letter-spacing:.08em;opacity:var(--faiqm-label-opacity, .68)}
 .flowContribution>div>div {display:flex;justify-content:space-between;gap:10px;margin-top:4px}
 @media(prefers-reduced-motion:no-preference){
   .flowPolished .midNode,.flowPolished .midChartIcon {transition:opacity .18s ease}

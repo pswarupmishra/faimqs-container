@@ -874,3 +874,343 @@
 @container summary-size (max-width:18em) {
   :root[data-app-theme] .summaryResults .summaryTotals {grid-template-columns:1fr}
 }
+
+/* ==========================================================================
+   uivf1 — LIMS-DESIGN.md visual adaptation.
+   Presentation only. Retain all existing pages, copy, charts, navigation,
+   font/reading preferences, theme options, quality flags and event handlers.
+   The default, spacious Apple and dark appearances share the LIMS visual
+   palette. Other selectable legacy themes retain their own visual identity.
+   ========================================================================== */
+:root:is([data-app-theme=default],[data-app-theme=apple]) {
+  color-scheme: light;
+  --lims-canvas:#F5F5F7; --lims-sidebar:#EFEEF2; --lims-surface:#FFFFFF;
+  --lims-subtle:#F8F8FA; --lims-elevated:#FFFFFF;
+  --lims-ink:#1C1C1E; --lims-secondary:#4F5058; --lims-muted:#62636C;
+  --lims-separator:#D9D9DF; --lims-control:#85868F;
+  --lims-accent:#005EC4; --lims-accent-hover:#004DA8; --lims-accent-on:#FFFFFF;
+  --lims-selection:#E5F0FF; --lims-hover:#F0F1F4;
+  --lims-raised:0 1px 2px rgb(0 0 0 / 7%),0 4px 12px rgb(0 0 0 / 5%);
+  --lims-overlay:0 10px 32px rgb(0 0 0 / 15%);
+  --lims-chart-grid:#E4E4E9;
+}
+:root[data-app-theme=dark] {
+  color-scheme:dark;
+  --lims-canvas:#161618; --lims-sidebar:#1D1D20; --lims-surface:#222225;
+  --lims-subtle:#29292D; --lims-elevated:#303034;
+  --lims-ink:#F4F4F6; --lims-secondary:#CCCCD2; --lims-muted:#A6A6B0;
+  --lims-separator:#3D3D44; --lims-control:#777780;
+  --lims-accent:#78B8FF; --lims-accent-hover:#A0CEFF; --lims-accent-on:#11243A;
+  --lims-selection:#203E60; --lims-hover:#303034;
+  --lims-raised:0 1px 2px rgb(0 0 0 / 26%);
+  --lims-overlay:0 10px 32px rgb(0 0 0 / 42%);
+  --lims-chart-grid:#414147;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) {
+  --ap-bg:var(--lims-canvas); --ap-card:var(--lims-surface);
+  --ap-text:var(--lims-ink); --ap-secondary:var(--lims-secondary);
+  --ap-blue:var(--lims-accent); --ap-blue-hover:var(--lims-accent-hover);
+  --ap-blue-active:var(--lims-accent-hover); --ap-blue-tint:var(--lims-selection);
+  --ap-grey-button:var(--lims-subtle); --ap-grey-button-hover:var(--lims-hover);
+  --ap-hover:var(--lims-hover); --ap-divider:var(--lims-separator);
+  --ap-border-soft:var(--lims-separator);
+  --ap-shadow:var(--lims-raised); --ap-shadow-raised:var(--lims-overlay);
+  --theme-nav:var(--lims-sidebar); --theme-nav-text:var(--lims-ink);
+  --theme-shadow:var(--lims-raised); --theme-radius:12px;
+  --dark-elevated:var(--lims-elevated);
+  --faiqm-readable-label:var(--lims-secondary);
+  --lims-radius-control:8px; --lims-radius-card:12px; --lims-radius-dialog:16px;
+  --lims-inset:24px; --lims-gap:16px; --lims-panel-padding:20px;
+  --type-page:1.75rem; --type-intro:1.5rem; --type-section:1.25rem;
+  --type-subheading:1rem; --type-body:.875rem; --type-label:.8125rem;
+  --type-caption:.75rem; --type-metric:2rem; --type-metric-secondary:1.375rem;
+}
+:root[data-app-theme=apple] {--lims-panel-padding:24px;--lims-gap:20px;--lims-inset:28px}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark])[data-reading-contrast=standard] {
+  --reading-ink:var(--lims-ink); --reading-label:var(--lims-secondary);
+}
+/* Preserve the explicit stronger-reading modes and native forced-colors. */
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark])[data-reading-contrast=darker] {
+  --lims-control:currentColor;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) body {
+  background:var(--lims-canvas);color:var(--ap-text);line-height:1.5;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app {
+  grid-template-columns:248px minmax(0,1fr);
+  background:var(--lims-canvas);color:var(--ap-text);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside {
+  background:var(--lims-sidebar)!important;color:var(--ap-text);
+  border-right:1px solid var(--lims-separator);box-shadow:none;
+  padding:20px 12px 16px;gap:2px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside .brand {
+  padding:4px 8px 16px;margin-bottom:12px;border-bottom:1px solid var(--lims-separator);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .jswLogoPlate {
+  background:#fff!important;border:1px solid var(--lims-separator);border-radius:8px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .brandProduct b {
+  color:var(--ap-text);font-weight:600;letter-spacing:-.02em;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside :is(.brandProduct small,.asideFoot,.asideFoot span) {
+  color:var(--ap-secondary);font-size:var(--ui-note);line-height:1.45;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside button {
+  min-height:36px;padding:8px 12px;gap:10px;border:1px solid transparent;
+  border-radius:8px;background:transparent;color:var(--ap-text);
+  font-size:var(--ui-label);font-weight:500;line-height:1.4;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside button:not(.active):hover {
+  background:var(--lims-hover)!important;color:var(--ap-text);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside button.active {
+  background:var(--lims-selection)!important;color:var(--lims-accent)!important;
+  border-color:transparent;box-shadow:inset 3px 0 var(--lims-accent);
+  font-weight:600;border-radius:8px!important;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside .sidebarNavIcon {
+  width:18px;height:18px;flex-basis:18px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>main {
+  background:var(--lims-canvas);padding:var(--lims-inset);min-width:0;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>main>header {
+  background:transparent;box-shadow:none;border-radius:0;
+  border-bottom:1px solid var(--lims-separator);padding:0 0 16px;
+  margin:0 0 24px;gap:16px;align-items:flex-start;flex-wrap:wrap;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>main>header h1 {
+  font-size:calc(var(--type-page)*var(--ui-scale));line-height:1.28;font-weight:600;
+  color:var(--ap-text);letter-spacing:-.02em;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>main .pageBreadcrumb ol {
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  padding:0;flex-wrap:wrap;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>main :is(.pageBreadcrumb button,.pageBreadcrumbItem) {
+  border-radius:6px;font-size:var(--ui-note);min-height:28px;
+}
+/* Content surfaces: restrained borders rather than stacked card shadows. */
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(
+  .panel,.card,.hero,.reportCard,.analysisChartCard,.alertsEntityPanel,.alertsSeverityCard,
+  .performancePanel,.contributorPanel,.dataManagementPanel,.selfServiceHero,
+  .executiveLocationCard,.executiveCompactCard,.summaryTotals>div,.tatKpis article,
+  .sqiKpi,.wikiNav,.wikiArticle,.wikiCard,.batchInfoTile,.dataActionCard) {
+  border-radius:var(--lims-radius-card)!important;
+  border-color:var(--lims-separator)!important;
+  box-shadow:none!important;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .panel {
+  background:var(--lims-surface);padding:var(--lims-panel-padding);margin-bottom:var(--lims-gap);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.cards,.detailgrid,.formgrid,.alertsEntityGrid,.alertsSeveritySummary,.summaryWorkspace,.wikiCards) {
+  gap:var(--lims-gap);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app main :is(.panel>.design4Heading,.panel>.panelTitle:has(.design4Heading),.design4ReportHeader,.batchInfoHeader) {
+  background:transparent!important;color:var(--ap-text)!important;
+  border-bottom-color:var(--lims-separator);box-shadow:none;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app main :is(.design4Heading,.design4ReportHeader h2,.batchInfoHeader h2) {
+  color:var(--ap-text)!important;font-weight:600;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app main .design4Heading>svg {
+  color:var(--lims-secondary);width:18px!important;height:18px!important;flex-basis:18px!important;
+}
+/* Use the original semantic dispositions and badge colors. Do not recolor
+   results or chart series based on visual theme; only neutral chrome changes. */
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(
+  .executiveCompactHeadline strong,.executiveCompactHeadline b,.executiveMetric strong,
+  .executiveMrMetric strong,.summaryTotals strong,.tatKpis strong,.sqiKpi strong,
+  .performanceKpi strong,.alertsSeverityCard strong,.card>strong,.dbSummaryCards strong,
+  .design4OverviewCards .batchInfoText strong,.bawMetrics strong) {
+  font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.02em;font-weight:600;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.executiveCompactHeadline,.summaryTotals,.tatKpis,.alertsSeveritySummary,.dbSummaryCards)>*{
+  min-width:0;border-radius:12px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .summaryResults .summaryTotals {
+  grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .summaryTotals>div>strong {
+  white-space:normal;overflow-wrap:anywhere;
+}
+/* Form controls: keep disabled/read-only, errors, and disposition actions. */
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog,.loginPage,.analysisModal,.specModal) :is(
+  input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=image],[type=file]),select,textarea) {
+  min-height:40px;padding:8px 12px;border-radius:var(--lims-radius-control);
+  border-color:var(--lims-control)!important;background:var(--lims-surface);
+  font-size:var(--ui-body);line-height:1.4;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog,.loginPage,.analysisModal,.specModal) :is(input,textarea,select):disabled {
+  background:var(--lims-subtle)!important;color:var(--lims-muted)!important;
+  border-color:var(--lims-separator)!important;opacity:1;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog,.loginPage) :is(input,textarea)::placeholder {
+  color:var(--lims-muted);opacity:1;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog,.loginPage) button:not(.active,[aria-pressed=true],[aria-selected=true]) {
+  border-radius:8px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app main,dialog,.loginPage) button.primary:not(:disabled,.danger,.dangerAction,.rejectAction,.masterResetButton,.deviationAction) {
+  background:var(--lims-accent)!important;color:var(--lims-accent-on)!important;
+  border-color:var(--lims-accent)!important;min-height:36px;border-radius:8px!important;
+  box-shadow:none;font-weight:600;padding:8px 14px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app main,dialog,.loginPage) button.primary:not(:disabled,.danger,.dangerAction,.rejectAction,.masterResetButton,.deviationAction):hover {
+  background:var(--lims-accent-hover)!important;border-color:var(--lims-accent-hover)!important;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline:2px solid var(--lims-accent)!important;outline-offset:2px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews,.labWorkbenchModes [role=tablist]) {
+  background:var(--lims-subtle)!important;border:1px solid var(--lims-separator);
+  border-radius:8px;padding:4px;gap:4px;flex-wrap:wrap;box-shadow:none;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.configTabs,.configPrimaryTabs,.attentionTabs,.analysisTabs,.performanceTrendTabs,.bawTabs,.metricSwitch,.perspectiveSwitch,.bawViewSwitch,.lifecycleViews,.labWorkbenchModes [role=tablist]) button:is(.active,[aria-pressed=true],[aria-selected=true]) {
+  background:var(--lims-selection)!important;color:var(--lims-accent)!important;
+  border-color:transparent;box-shadow:none;border-radius:6px;font-weight:600;
+}
+/* Data grids: 13px data / 12px headers, restrained separators, 40px
+   comfortable rows. No forced alignment/white-space on semantic data cells. */
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.dataGridToolbar,.dataGridColumnFilters) {
+  background:var(--lims-subtle)!important;border:1px solid var(--lims-separator)!important;
+  border-radius:8px!important;padding:12px!important;gap:8px!important;box-shadow:none!important;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.dataGridToolbar,.dataGridColumnFilters) :is(input,select) {
+  min-height:36px;border-radius:8px!important;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.tablewrap,.dataGrid) {
+  max-width:100%;min-width:0;border-color:var(--lims-separator);
+  border-radius:8px;box-shadow:none;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog) table {
+  font-family:var(--ap-font);font-variant-numeric:tabular-nums lining-nums;
+  font-size:calc(.8125rem*var(--ui-scale));line-height:1.5;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog) table th:not([class*="Released"],[class*="released"]) {
+  background:var(--lims-subtle)!important;color:var(--ap-text)!important;
+  font-size:calc(.75rem*var(--ui-scale))!important;
+  padding:10px 12px!important;line-height:1.5;font-weight:600;letter-spacing:0;
+  border-bottom-color:var(--lims-separator);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog) table td {
+  padding:10px 12px!important;line-height:1.5;
+  font-size:calc(.8125rem*var(--ui-scale))!important;
+  border-bottom-color:var(--lims-separator);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog) table tbody>tr:hover {
+  background:var(--lims-hover);
+}
+/* Lab modal/panels, popovers, report detail, and documentation. */
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(
+  dialog,.analysisModal,.specModal,.labWorkbench,.executiveKpiDialog,.supplierSummaryDialog,
+  .supplierMathDialog,.batchRecordPreview,.tatAppleModal,.summaryChartSettings,
+  .appearanceSettingsDialog,.waterfallDetailsDialog,.specExcelDialog) {
+  border-radius:16px!important;box-shadow:var(--lims-overlay)!important;
+  border-color:var(--lims-separator)!important;background:var(--lims-surface);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.specModal,.analysisModal)>.panelTitle,
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.sqiBaselineHelpHeader,.labWorkbenchHeader,.executiveKpiDialogHeader) {
+  background:var(--lims-surface)!important;color:var(--ap-text)!important;
+  border-bottom:1px solid var(--lims-separator)!important;box-shadow:none;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.specModal,.analysisModal)>.panelTitle :is(h2,h3,.design4Heading),
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.sqiBaselineHelpHeader,.labWorkbenchHeader,.executiveKpiDialogHeader) h2 {
+  color:var(--ap-text)!important;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.labWorkbenchContext,.labWorkbenchFooter) {
+  background:var(--lims-subtle)!important;border-color:var(--lims-separator)!important;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .labWorkbenchFooter {
+  flex-wrap:wrap;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .labWorkbenchFooter>div{flex-wrap:wrap}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.popupBrand,.popupBrand strong) {color:var(--ap-text)}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .popupBrand>span {background:var(--lims-separator)}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .popupBrand img {
+  background:white!important;border-radius:4px;padding:2px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .wikiLayout {
+  grid-template-columns:220px minmax(0,1fr);gap:24px;align-items:start;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.wikiNav,.wikiArticle) {
+  background:var(--lims-surface);color:var(--ap-text);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .wikiArticle {
+  padding:clamp(16px,3vw,32px);overflow-wrap:anywhere;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .wikiArticle :is(p,li) {
+  max-width:80ch;font-size:calc(1rem*var(--ui-scale));line-height:1.625;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .wikiArticle :is(h2,h3,h4) {
+  font-weight:600;letter-spacing:-.01em;line-height:1.4;color:var(--ap-text);
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .wikiCard {
+  background:var(--lims-subtle);padding:16px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .wikiNavTitle {
+  color:var(--lims-secondary);font-size:var(--ui-note);font-weight:600;letter-spacing:0;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .docScreenshot {border-color:var(--lims-separator);box-shadow:none;border-radius:8px}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .loginCard {
+  background:var(--lims-surface);border-radius:16px!important;
+  box-shadow:var(--lims-raised)!important;border:1px solid var(--lims-separator);
+  padding:32px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .loginCard input {
+  min-height:44px;border-radius:8px;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .loginCard button.primary {min-height:44px}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .loginBrand img {background:white!important;border-radius:6px}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.executiveLocationPopover,.gridHeaderFilterEditor,.flowContribution,.summaryParetoTooltip,[role=tooltip]) {
+  border-color:var(--lims-separator)!important;box-shadow:var(--lims-overlay);
+  border-radius:8px;
+}
+:root[data-app-theme=dark] .app main :is(.attentionHero,.supplierPerformanceHero,.executiveIntro,.executiveLocations) {
+  background:var(--lims-surface)!important;color:var(--ap-text);
+}
+:root[data-app-theme=dark] .app main :is(.attentionHero,.supplierPerformanceHero) :is(h2,p,.eyebrow) {color:var(--ap-text)!important}
+/* Existing exact chart geometry/series/measurements are retained. */
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.chartAxisText,.chartPointDetails,.chartPointQuality,.summaryParetoTooltip,.tatChartFoot,.elementChartNote) {
+  font-size:var(--ui-note);line-height:1.5;
+}
+:root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.tatChartHeading h3,.analysisChartTitle,.summaryResultsHeading h2) {font-weight:600}
+@media(min-width:901px) {
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside {
+    position:sticky;top:0;align-self:start;height:100dvh;overflow-y:auto;overscroll-behavior:contain;
+  }
+}
+@media(max-width:1100px) {
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app {grid-template-columns:216px minmax(0,1fr)}
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) {--lims-inset:16px;--lims-panel-padding:16px;--type-page:1.5rem}
+}
+@media(max-width:900px) {
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app {grid-template-columns:minmax(0,1fr)}
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside {
+    position:static;height:auto;overflow:visible;display:flex;flex-direction:row;flex-wrap:wrap;
+    border-right:0;border-bottom:1px solid var(--lims-separator);padding:12px;
+  }
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside .brand {width:100%;padding:0 8px 12px;margin:0 0 6px}
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>aside .sqiSidebarSubmenu {width:100%;display:flex;flex-wrap:wrap}
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .wikiLayout {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px) {
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) {--lims-inset:12px;--lims-panel-padding:14px;--lims-gap:12px}
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .app>main>header {gap:12px;margin-bottom:16px}
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) .loginCard {padding:24px}
+}
+@media(pointer:coarse) {
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.labWorkbench,.loginCard,.formgrid) :is(
+    button,input:not([type=checkbox],[type=radio],[type=range]),select,textarea) {min-height:48px}
+}
+@media(prefers-reduced-motion:reduce) {
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(.app,dialog,.loginPage) * {
+    transition-duration:0s!important;animation-duration:.001ms!important;
+    animation-iteration-count:1!important;scroll-behavior:auto!important;
+  }
+}
+@media(forced-colors:active) {
+  :root:is([data-app-theme=default],[data-app-theme=apple],[data-app-theme=dark]) :is(button,a,input,select,textarea,[tabindex]):focus-visible {outline-color:Highlight!important}
+}

@@ -321,3 +321,110 @@
 @media(pointer:coarse){
  :where(:root[data-app-theme=default]) :is(.formgrid,.inlineForm,.labWorkbench,.dataGridToolbar,.dataGridColumnFilters) :is(input,select,textarea){min-height:36px}
 }
+
+
+/* Executive Home: compact layout and readable information density.
+   Retain all KPI text, chart nodes, ribbons, interactions and full-screen mode. */
+@media(min-width:851px){
+  :root[data-app-theme=default] .app>aside{
+    position:sticky;top:0;align-self:start;height:100dvh;
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+}
+:root[data-app-theme=default] .executiveHome{
+  --exec-muted:#626269;--exec-line:#e5e5ea;
+  font-family:var(--ap-font);
+}
+:root[data-app-theme=default] .executiveLocationGrid{gap:16px}
+:root[data-app-theme=default] .executiveLocationCard{
+  --panel-inset:clamp(14px,1.35cqi,22px);
+  border-radius:12px;border-color:var(--ap-border-soft);box-shadow:var(--ap-shadow)
+}
+:root[data-app-theme=default] .app main .executiveLocationHeader{
+  padding:12px var(--panel-inset);gap:10px
+}
+:root[data-app-theme=default] .executiveLocationIdentity{gap:10px}
+:root[data-app-theme=default] .executiveStoreIcon{width:36px;height:36px;border-radius:9px}
+:root[data-app-theme=default] .executiveStoreIcon svg{width:20px;height:20px}
+:root[data-app-theme=default] .app main .executivePlant{
+  font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary);margin:0 0 3px
+}
+:root[data-app-theme=default] .executiveLocationCard h3{
+  font-size:calc(18px*var(--user-font-scale,1));font-weight:650;letter-spacing:-.02em
+}
+:root[data-app-theme=default] .executiveConfigured{
+  font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary);
+  padding:4px 8px;border-radius:6px
+}
+:root[data-app-theme=default] .executiveCompactCard{padding:14px var(--panel-inset)}
+:root[data-app-theme=default] .executiveCompactHeadline{
+  gap:8px 12px;padding-bottom:10px;margin-bottom:12px
+}
+:root[data-app-theme=default] .executiveCompactHeadline .executiveCompactPending{padding-left:12px}
+:root[data-app-theme=default] .executiveCompactHeadline>div>div{gap:5px;align-items:center;flex-wrap:wrap}
+:root[data-app-theme=default] .executiveCompactHeadline>div>div>span{
+  font-size:calc(12px*var(--user-font-scale,1));font-weight:550;color:var(--ap-text);line-height:1.35
+}
+:root[data-app-theme=default] .executiveCompactHeadline>div>strong,
+:root[data-app-theme=default] .executiveCompactHeadline>div>b{
+  font-size:calc(27px*var(--user-font-scale,1));font-weight:650;
+  line-height:1.12;letter-spacing:-.035em;margin:5px 0 4px;font-variant-numeric:tabular-nums
+}
+:root[data-app-theme=default] .executiveCompactHeadline small{
+  font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary);line-height:1.4
+}
+:root[data-app-theme=default] .executiveCompactHeadline>p{
+  display:flex;justify-content:flex-end;align-items:center;gap:5px;flex-wrap:wrap;
+  font-size:calc(11px*var(--user-font-scale,1));color:var(--ap-secondary);
+  line-height:1.35;margin:0;grid-column:1/-1
+}
+:root[data-app-theme=default] .executiveCompactHeadline>p br{display:none}
+:root[data-app-theme=default] .executiveWaterfall{padding-bottom:12px;margin-bottom:12px}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *){
+  padding:0 0 12px;margin-bottom:10px;
+  font-size:calc(13px*var(--user-font-scale,1));line-height:1.35
+}
+:root[data-app-theme=default] .midHeading h4{
+  font-size:calc(16px*var(--user-font-scale,1));font-weight:650;color:var(--ap-text)
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *)>p,
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *)>small{
+  font-size:calc(12px*var(--user-font-scale,1));color:var(--ap-secondary);opacity:1;margin:3px 0 0
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowActions{margin-top:5px;min-height:29px}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowActions button{padding:5px 9px;border-radius:7px}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .lifecycleViews{border-radius:9px}
+:root[data-app-theme=default] .midHeading .lifecycleViews button{padding:5px 9px;border-radius:6px}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .midChart.flowPolished{margin:6px 0 8px}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midStages{
+  font-size:calc(11px*var(--user-font-scale,1));font-weight:600;
+  color:var(--ap-secondary);opacity:1;padding-block:4px 7px
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow{
+  font-size:calc(12px*var(--user-font-scale,1));margin-top:6px
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode{margin:2px 0}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode>.midCard{
+  padding:6px 8px 6px 10px;min-height:4.4em;border-radius:9px;gap:3px;
+  box-shadow:0 1px 3px #1d1d1f0c
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode .midLabel{
+  font-size:1em;font-weight:550;letter-spacing:normal;line-height:1.2
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow strong{
+  font-size:1.5em;font-weight:650;letter-spacing:-.025em
+}
+:root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midValues>span{
+  font-size:.93em;color:var(--ap-secondary);opacity:1
+}
+@container (min-width:901px){
+  :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow{
+    grid-template-rows:repeat(12,minmax(3.2em,1fr))
+  }
+}
+@container (max-width:580px){
+  :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow{font-size:calc(11px*var(--user-font-scale,1))}
+  :root[data-app-theme=default] .midSankey:not(.flowPresentation *) .flowPolished .midFlow .midNode>.midCard{
+    min-height:6.2em;padding:6px 5px 6px 9px
+  }
+}

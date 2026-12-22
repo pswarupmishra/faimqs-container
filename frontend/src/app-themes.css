@@ -726,3 +726,13 @@
 @media(max-width:850px){
   :root[data-app-theme=default]{--type-page:22px;--type-metric:25px;--type-metric-secondary:20px}
 }
+
+/* One family across themes and page/component boundaries. This overrides
+   legacy hardcoded typefaces (including SVG text) without changing size,
+   weight, chart geometry, status colours or interactive behaviour. */
+:root[data-app-font] :where(body,body *,body *::before,body *::after){
+  font-family:var(--ap-font)!important;
+}
+:root[data-app-font] :where(.app table,.executiveCompactHeadline strong,.executiveCompactHeadline b,.summaryTotals strong,.tatKpis strong,.sqiKpi strong,.performanceKpi strong,.executiveMetric strong,.alertsEvidenceMetrics strong){
+  font-variant-numeric:tabular-nums;
+}

@@ -175,6 +175,20 @@ def save_baseline(payload:BaselineInput,request:Request,db:Session=Depends(get_d
     db.commit()
     return get_baseline(db)
 
+@router.get('/entities')
+def alert_entities(db:Session=Depends(get_db)):
+    """Read-only active master identities for the dashboard permission scope."""
+    from .models import Supplier, Material, MasterResetArchive
+    def active_rows(model, entity_type):
+        archived = db.query(MasterResetArchive.entity_id).filter(MasterResetArchive.entity_type==entity_type)
+        return db.query(model).filter(model.active==True, ~model.id.in_(archived))
+    suppliers=active_rows(Supplier,'supplier').order_by(Supplier.supplier_code).all()
+    materials=active_rows(Material,'material').order_by(Material.material_code).all()
+    return {
+        'suppliers':[{'id':r.id,'supplier_code':r.supplier_code,'supplier_name':r.supplier_name} for r in suppliers],
+        'materials':[{'id':r.id,'material_code':r.material_code,'material_name':r.material_name} for r in materials],
+    }
+
 @router.get('/supplier-materials')
 def supplier_materials(db:Session=Depends(get_db)):
     from .models import Receipt, Material

@@ -7,7 +7,7 @@ export type ColumnFilters = Record<string,ColumnFilter>;
 export type GridSort = {key:string; direction:'asc'|'desc'} | null;
 
 export function compareCells(a:CellValue,b:CellValue,kind:ColumnKind):number{
-  if(kind==='number')return Number(a)-Number(b);
+  if(kind==='number'){const av=Number(a),bv=Number(b),af=Number.isFinite(av),bf=Number.isFinite(bv);return af&&bf?av-bv:af?-1:bf?1:0;}
   if(kind==='date')return String(a)<String(b)?-1:String(a)>String(b)?1:0;
   return String(a).localeCompare(String(b),'en-IN',{sensitivity:'base',numeric:true});
 }
@@ -24,6 +24,7 @@ export function validRule(kind:ColumnKind,operator:Operator,first:string,second?
 export function matchesCell(value:CellValue,kind:ColumnKind,filter:ColumnFilter):boolean{
   if(filter.type==='values')return filter.values.includes(value);
   const {operator,first,second}=filter;
+  if(kind==='number'&&!Number.isFinite(Number(value)))return false;
   if(!validRule(kind,operator,first,second))return false;
   const text=String(value).toLocaleLowerCase('en-IN'),needle=first.trim().toLocaleLowerCase('en-IN');
   if(operator==='contains')return text.includes(needle);

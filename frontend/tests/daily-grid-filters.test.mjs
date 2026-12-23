@@ -38,3 +38,7 @@ assert(!validRule('date','between','2026-12-19','2026-12-17'));
 assert(compareCells('2026-12-31','2027-01-01','date')<0);
 assert.deepEqual(sumNodeCounts([],['total','initial_created']),{total:0,initial_created:0});
 console.log('Daily grid filters: multi-column selection, numeric/date/text rules, numeric sorting, zero and empty results, filtered Sankey totals passed.');
+assert(!matchesCell('N/A','number',{type:'rule',operator:'eq',first:'0'}));
+assert(!matchesCell('N/A','number',{type:'rule',operator:'gt',first:'0'}));
+assert(matchesCell('N/A','number',{type:'values',values:['N/A']}));
+assert(compareCells(2,'N/A','number')<0);

@@ -41,6 +41,7 @@ from .tat_report import router as tat_report_router
 from .calendar_report import router as calendar_report_router
 from .daily_report import router as daily_report_router
 from .worklist_report import router as worklist_report_router
+from .resampling_workload import router as resampling_workload_router
 from .element_report import router as element_report_router
 from .executive_resampling import router as executive_resampling_router
 from . import executive_drilldown
@@ -72,6 +73,7 @@ app.include_router(tat_report_router)
 app.include_router(calendar_report_router)
 app.include_router(daily_report_router)
 app.include_router(worklist_report_router)
+app.include_router(resampling_workload_router)
 app.include_router(element_report_router)
 app.include_router(executive_resampling_router)
 app.include_router(database_configuration_router)

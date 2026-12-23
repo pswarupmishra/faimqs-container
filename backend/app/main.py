@@ -19,7 +19,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query, Request, UploadFile,
 from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session, joinedload, aliased
-from sqlalchemy import func, and_, or_, inspect, text, case
+from sqlalchemy import select, func, and_, or_, inspect, text, case
 from sqlalchemy.exc import IntegrityError
 from .database import Base, get_engine, get_db, SessionLocal
 from .models import *
@@ -41,6 +41,7 @@ from .tat_report import router as tat_report_router
 from .calendar_report import router as calendar_report_router
 from .mid_lifecycle import router as mid_lifecycle_router
 from .daily_report import router as daily_report_router
+from .location_access import assigned
 from .page_access import children, permits
 from .day_review import router as day_review_router
 from .pending_jobs import router as pending_jobs_router
@@ -124,7 +125,7 @@ def password_matches(password,encoded):
 def user_payload(user):
     pages=json.loads(user.group.page_permissions_json or "[]")
     return {"id":user.id,"username":user.username,"display_name":user.display_name,"active":user.active,
-        "store_id":user.location.store_id if user.location else None,
+        "store_id":user.location.store_id if user.location else None, "store_ids":assigned(user),
         "is_master":user.is_master,"group_id":user.group_id,"group_name":user.group.group_name,"pages":pages}
 
 def initial_admin_password():
@@ -193,7 +194,14 @@ async def authenticate_api(request:Request,call_next):
                 required.add("new")
         elif path in {"/api/v1/materials","/api/v1/suppliers"}: required={"config","new","analysis","report"}
         if not permits(pages, path.rstrip("/"), request.method, required): return JSONResponse({"detail":"You do not have access to this application page"},status_code=403)
-        request.state.user=session.user
+        user = session.user
+        ids = assigned(user)
+        request.state.sites = None
+        if not user.is_master:
+            request.state.sites = [s for s in executive_locations(db) if s["id"] in ids]
+            if path.startswith("/api/v1/reports/self-service/") or path.startswith("/api/v1/config/reset-") or path.startswith("/api/v1/config/load-demo"):
+                return JSONResponse({"detail":"This operation requires unrestricted location access."},status_code=403)
+        request.state.user=user
         # User and group are eagerly loaded. Release the pooled connection
         # before the endpoint obtains its own session.
         db.close()
@@ -207,6 +215,8 @@ def require_user_management(request:Request):
 def protect_administrators(request, group, proposed=()):
     """Delegated account/group managers cannot grant themselves full administration."""
     actor = set(json.loads(request.state.user.group.page_permissions_json or "[]"))
+    if group and group.is_system and not getattr(request.state.user,"is_master",False):
+        raise HTTPException(403,"Only the master administrator may manage system accounts.")
     if "users" in actor:
         return
     existing = json.loads(group.page_permissions_json or "[]") if group else []
@@ -282,6 +292,18 @@ def user_locations(request: Request, db: Session = Depends(get_db)):
     return executive_locations(db)
 
 
+def assign_sites(db, user, payload):
+    ids = payload.get("store_ids", [payload.get("store_id")] if payload.get("store_id") else [])
+    if not isinstance(ids,list) or any(not isinstance(k,str) for k in ids):
+        raise HTTPException(400,"Invalid location selection")
+    ids = list(dict.fromkeys(ids))
+    active = {s["id"] for s in executive_locations(db)}
+    if (not ids and not user.is_master) or not set(ids)<=active:
+        raise HTTPException(400,"Choose at least one active location within your access.")
+    assign_location(db,user,ids[0] if ids else None)
+    user.additional_locations = [AdditionalUserLocation(store_id=k) for k in ids[1:]]
+
+
 def assign_location(db, user, store_id):
     if not store_id and user.is_master:
         user.location = None
@@ -296,7 +318,16 @@ def assign_location(db, user, store_id):
 
 @app.get("/api/v1/admin/users")
 def admin_users(request:Request,db:Session=Depends(get_db)):
-    require_user_management(request);return [user_payload(row) for row in db.query(AppUser).options(joinedload(AppUser.group),joinedload(AppUser.location)).order_by(AppUser.username).all()]
+    require_user_management(request)
+    users = db.query(AppUser).options(joinedload(AppUser.group),joinedload(AppUser.location),
+        joinedload(AppUser.additional_locations)).order_by(AppUser.username).all()
+    return [user_payload(row) for row in users if manageable(db, row)]
+
+
+def manageable(db, user):
+    if "stores" not in db.info:
+        return True
+    return not user.is_master and bool(assigned(user)) and set(assigned(user)) <= set(db.info["stores"])
 
 @app.post("/api/v1/admin/users")
 def create_user(payload:dict,request:Request,db:Session=Depends(get_db)):
@@ -305,16 +336,16 @@ def create_user(payload:dict,request:Request,db:Session=Depends(get_db)):
     protect_administrators(request, group)
     if db.query(AppUser).filter(func.lower(AppUser.username)==username).first(): raise HTTPException(409,"Username already exists")
     row=AppUser(username=username,display_name=str(payload["display_name"]).strip(),password_hash=password_hash(password),group_id=group.id,active=True)
-    assign_location(db, row, payload.get("store_id"))
+    assign_sites(db, row, payload)
     db.add(row);db.commit();return {"id":row.id}
 
 @app.put("/api/v1/admin/users/{user_id}")
 def update_user(user_id:str,payload:dict,request:Request,db:Session=Depends(get_db)):
     require_user_management(request);row=db.get(AppUser,user_id)
-    if not row: raise HTTPException(404,"User not found")
+    if not row or not manageable(db,row): raise HTTPException(404,"User not found")
     protect_administrators(request, row.group)
-    if "store_id" in payload:
-        assign_location(db, row, payload["store_id"])
+    if "store_id" in payload or "store_ids" in payload:
+        assign_sites(db, row, payload)
     if payload.get("display_name"): row.display_name=str(payload["display_name"]).strip()
     if payload.get("group_id") and not row.is_master:
         if not db.get(UserGroup,payload["group_id"]): raise HTTPException(400,"User group not found")
@@ -329,13 +360,13 @@ def update_user(user_id:str,payload:dict,request:Request,db:Session=Depends(get_
 @app.delete("/api/v1/admin/users/{user_id}")
 def delete_user(user_id:str,request:Request,db:Session=Depends(get_db)):
     require_user_management(request);row=db.get(AppUser,user_id)
-    if not row: raise HTTPException(404,"User not found")
+    if not row or not manageable(db,row): raise HTTPException(404,"User not found")
     protect_administrators(request, row.group)
     if row.is_master: raise HTTPException(409,"The master admin user cannot be deleted")
     db.query(AuthSession).filter(AuthSession.user_id==row.id).delete();db.delete(row);db.commit();return {"message":"User deleted"}
 
 def next_no(db, model, prefix):
-    n = db.query(model).count() + 1
+    n = db.scalar(select(func.count()).select_from(model.__table__)) + 1
     return f"{prefix}-{datetime.now():%Y%m%d}-{n:05d}"
 
 def current_master_query(db, model, entity_type):
@@ -1122,9 +1153,10 @@ def identity_matches(db, key):
     return db.query(Receipt).options(joinedload(Receipt.samples)).filter(Receipt.material_identity==key).order_by(Receipt.resample_sequence.desc()).all()
 
 def batch_in_use(db, number):
-    return db.query(Receipt.id).filter(
-        func.upper(func.trim(Receipt.internal_batch_no)) == number.strip().upper()
-    ).first() is not None
+    table = Receipt.__table__
+    return db.scalar(select(table.c.id).where(
+        func.upper(func.trim(table.c.internal_batch_no)) == number.strip().upper()
+    ).limit(1)) is not None
 
 
 @app.get("/api/v1/receipts/internal-batch-suggestion")

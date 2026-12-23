@@ -1,3 +1,4 @@
+import Dialog from './ReportDialog';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import LocationTreeFilter from './LocationTreeFilter';
 import {useReportLocations} from './ReportScope';
@@ -29,10 +30,7 @@ const visualDocs:Record<string,Definition>={
  elements:{label:'Additional tests by element',logic:'Count entered result records on samples belonging to additional receipt sequences, using the actual configured quality attribute. In activity mode count only result entry dates in the selected groups. Each entered result record contributes to exactly one element.'},
  locations:{label:'Additional tests by location',logic:'Count entered result records on additional samples by the original MID plant/SMS/store. Chains with inconsistent locations are excluded. Location totals reconcile to the additional test count.'}
 };
-function Dialog({label,onClose,children}:{label:string;onClose:()=>void;children:React.ReactNode}){
- const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{ref.current?.showModal();return()=>ref.current?.close()},[]);
- return <dialog className="worklistDialog" ref={ref} aria-label={label} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.currentTarget===e.target)onClose()}}><header><h3>{label}</h3><button type="button" autoFocus aria-label="Close dialog" onClick={onClose}>×</button></header>{children}</dialog>
-}
+
 function Info({label,onClick}:{label:string;onClick:()=>void}){
  return <button type="button" className="worklistInfo" aria-label={'Explain '+label} title={'View calculation logic for '+label} aria-haspopup="dialog" onClick={onClick}>ⓘ</button>
 }

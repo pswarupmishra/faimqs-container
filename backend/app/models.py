@@ -144,8 +144,15 @@ class AppUser(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     group = relationship("UserGroup")
 
+    additional_locations = relationship("AdditionalUserLocation", cascade="all, delete-orphan")
     location = relationship("UserLocation", uselist=False,
                             cascade="all, delete-orphan", single_parent=True)
+
+
+class AdditionalUserLocation(Base):
+    __tablename__ = "additional_user_locations"
+    user_id = Column(String, ForeignKey("app_users.id", ondelete="CASCADE"), primary_key=True)
+    store_id = Column(String, ForeignKey("store_locations.id", ondelete="CASCADE"), primary_key=True)
 
 
 class UserLocation(Base):

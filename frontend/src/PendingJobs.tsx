@@ -1,3 +1,4 @@
+import PopupBrand from './PopupBrand';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useReportLocations} from './ReportScope';
@@ -152,7 +153,7 @@ export default function PendingJobs({api,userId,fetcher}:{api:string;userId:stri
    try{localStorage.setItem(storage,JSON.stringify(draft))}catch{setNotice('Priority settings apply only until you leave this page.')}
    gear.current?.close();
   }}>
-   <h2>Job priority</h2><p>Set the age bands and choose a team to move to the top. Each group runs oldest first. These preferences apply to your account in this browser.</p>
+   <PopupBrand/><h2>Job priority</h2><p>Set the age bands and choose a team to move to the top. Each group runs oldest first. These preferences apply to your account in this browser.</p>
    <label>Prioritize<select value={draft.first} onChange={e=>setDraft({...draft,first:e.target.value})}><option value="">All teams equally</option>{teams.map(t=><option key={t}>{t}</option>)}</select></label>
    <label>Due soon after (hours)<input type="number" min="1" required value={draft.warning||''} onChange={e=>setDraft({...draft,warning:Number(e.target.value)})}/></label>
    <label>Urgent after (hours)<input type="number" min={draft.warning+1} required value={draft.urgent||''} onChange={e=>setDraft({...draft,urgent:Number(e.target.value)})}/></label>

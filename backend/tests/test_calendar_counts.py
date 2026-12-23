@@ -37,7 +37,16 @@ class CalendarCountsTests(unittest.TestCase):
         decisions = [decision("a"), decision("b", "REJECTED"),
                      decision("c", "ACCEPTED_WITH_DEVIATION"), decision("d", "CONDITIONALLY_ACCEPTED"),
                      decision("e"), decision("g"), decision("i")]
-        result = summarize_calendar(receipts, samples, decisions)
+        details = {}
+        def collect(chain, samplemap, outcome):
+            details[chain[0].material_identity] = outcome
+
+        result = summarize_calendar(receipts, samples, decisions, collect)
+        counts = result["2026-12-02"]
+        self.assertEqual(len(details), counts["mid"])
+        self.assertEqual(details["M1"], "rejected")
+        for key in counts.keys() - {"mid"}:
+            self.assertEqual(list(details.values()).count(key), counts[key])
         self.assertEqual(list(result), ["2026-12-02"])
         self.assertEqual(result["2026-12-02"], {
             "mid":8, "accepted":2, "deviation":1,

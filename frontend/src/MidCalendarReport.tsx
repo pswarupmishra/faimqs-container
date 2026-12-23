@@ -1,3 +1,4 @@
+import ReportDialog from './ReportDialog';
 import React, {useEffect, useState} from 'react';
 import LocationTreeFilter from './LocationTreeFilter';
 import {useReportLocations} from './ReportScope';
@@ -37,6 +38,7 @@ export default function MidCalendarReport({userId,api,fetcher}:{userId:string;ap
   const [month,setMonth]=useState(()=>istDate().slice(0,7));
   const [report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
   const {locations,selected,change,busy,error:locationError,setAttempt:setLocationAttempt}=useReportLocations('report-calendar',userId,api,fetcher);
+  const [detail,open]=useState<{day:string;metric:typeof METRICS[number]}|null>(null);
   const stores=selected?.join(',')??null;
   useEffect(()=>{
     const controller=new AbortController();let active=true;
@@ -77,12 +79,52 @@ export default function MidCalendarReport({userId,api,fetcher}:{userId:string;ap
             const key=dateKey(date),inMonth=key.startsWith(month),isToday=key===today,counts=report?.days[key]??ZERO;
             return <div role="cell" aria-label={dateLabel(date)} key={key} className={'midCalendarDay'+(!inMonth?' midCalendarOutside':'')+(isToday?' midCalendarToday':'')+(inMonth&&report&&!counts.mid?' midCalendarEmpty':'')}>
               <div className="midCalendarDayHead"><span className="midCalendarDayNumber" aria-current={isToday?'date':undefined}>{date.getUTCDate()}</span>{isToday&&<span className="midCalendarTodayText">Today</span>}</div>
-              {inMonth&&<div className="midCalendarBadges">{METRICS.map(metric=><div key={metric.key} className={'midCalendarBadge mc-'+metric.tone} title={metric.name+': '+(loading?'loading':formatCount(counts[metric.key]))} aria-label={metric.name+(loading?' loading':': '+formatCount(counts[metric.key]))}><span>{metric.label}</span><b>{loading?'–':formatCount(counts[metric.key])}</b></div>)}</div>}
+              {inMonth&&<div className="midCalendarBadges">{METRICS.map(metric=><div key={metric.key} role="button" aria-haspopup="dialog" tabIndex={loading?-1:0}
+                onDoubleClick={()=>!loading&&open({day:key,metric})}
+                onPointerUp={event=>{if(!loading&&event.pointerType==='touch')open({day:key,metric})}}
+                onKeyDown={event=>{if(!loading&&['Enter',' '].includes(event.key)){event.preventDefault();open({day:key,metric})}}}
+                className={'midCalendarBadge mc-'+metric.tone} title={metric.name+': '+(loading?'loading':formatCount(counts[metric.key]))} aria-label={metric.name+(loading?' loading':': '+formatCount(counts[metric.key]))}><span>{metric.label}</span><b>{loading?'–':formatCount(counts[metric.key])}</b></div>)}</div>}
             </div>;
           })}</div>)}
         </div>
       </div>}
-      <footer className="midCalendarFooter">WIP includes all incomplete MIDs, including those awaiting sampling or final marking. Later samples update the original day.</footer>
+      <footer className="midCalendarFooter">Double-click a daily count for MID details. WIP includes all incomplete MIDs, including those awaiting sampling or final marking. Later samples update the original day.</footer>
     </section>
+    {detail&&<CalendarDetails {...detail} stores={stores} api={api} fetcher={fetcher} close={()=>open(null)}/>}
   </section>;
+}
+
+type CalendarRow={mid:string;receipt:string;time:string;latest:string;material:string;supplier:string;batch:string;location:string;status:string;outcome:MetricKey;samples:string[]};
+function CalendarDetails({day,metric,stores,api,fetcher,close}:{
+  day:string;metric:typeof METRICS[number];stores:string|null;api:string;fetcher:typeof fetch;close:()=>void
+}){
+  const [rows,setRows]=useState<CalendarRow[]>([]),[search,setSearch]=useState('');
+  const [state,setState]=useState('loading'),[retry,setRetry]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    const params=new URLSearchParams({day,metric:metric.key});
+    if(stores!==null)params.set('store_ids',stores);
+    setState('loading');
+    fetcher(api+'/reports/mid-calendar/details?'+params,{signal:controller.signal})
+      .then(async response=>{
+        if(!response.ok)throw Error();
+        const data=await response.json();
+        if(!controller.signal.aborted){setRows(data);setState('ready')}
+      }).catch(()=>{if(!controller.signal.aborted)setState('error')});
+    return ()=>controller.abort();
+  },[day,metric,stores,api,fetcher,retry]);
+  const matches=rows.filter(row=>Object.values(row).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  return <ReportDialog label={metric.name+' · '+dateLabel(new Date(day))} onClose={close}>
+    <div className="worklistDialogBody">
+      {state==='loading'?<p role="status">Loading MIDs…</p>:state==='error'?<p role="alert">Unable to load details. <button onClick={()=>setRetry(n=>n+1)}>Retry</button></p>:<>
+        <p><input type="search" aria-label="Search MID details" placeholder="Search details…" value={search} onChange={e=>setSearch(e.target.value)}/> {formatCount(matches.length)} of {formatCount(rows.length)} MIDs</p>
+        {!matches.length?<p>No matching MIDs.</p>:<div className="mcTable"><table>
+          <thead><tr>{['MID','Original receipt · IST','Sample IDs','Material / Supplier','Supplier batch','Location','Latest receipt / Status','Outcome'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{matches.map(r=><tr key={r.mid}><td>{r.mid}</td><td>{r.receipt}<br/>{r.time}</td>
+            <td>{r.samples.join(', ')||'—'}</td><td>{r.material}<br/>{r.supplier}</td><td>{r.batch}</td><td>{r.location}</td>
+            <td>{r.latest}<br/>{r.status.replace(/_/g,' ')}</td><td>{METRICS.find(m=>m.key===r.outcome)?.name}</td></tr>)}</tbody>
+        </table></div>}
+      </>}
+    </div>
+  </ReportDialog>
 }

@@ -32,3 +32,20 @@ class UserLocationTest(unittest.TestCase):
             self.assertEqual(user_payload(db.get(AppUser,uid))['store_id'],'two')
             with self.assertRaises(HTTPException):
                 update_user(uid,dict(store_id='closed'),req,db)
+            update_user(uid,dict(store_ids=['one','two','one']),req,db)
+            db.expire_all()
+            self.assertEqual(user_payload(db.get(AppUser,uid))['store_ids'],['one','two'])
+            update_user(uid,dict(store_ids=['two']),req,db)
+            db.expire_all()
+            self.assertEqual(user_payload(db.get(AppUser,uid))['store_ids'],['two'])
+
+        from app.location_access import restrict_session
+        with Session(engine) as db:
+            restrict_session(db,[s for s in user_locations(req, db) if s['id']=='two'])
+            self.assertEqual([s['id'] for s in user_locations(req, db)], ['two'])
+            self.assertIsNone(db.get(StoreLocation,'one'))
+            with self.assertRaises(HTTPException):
+                update_user(uid,dict(store_ids=['two','one']),req,db)
+        with Session(engine) as db:
+            restrict_session(db,[])
+            self.assertEqual(user_locations(req, db),[])

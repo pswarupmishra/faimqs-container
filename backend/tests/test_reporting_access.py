@@ -16,7 +16,7 @@ class ReportingAccessTests(unittest.TestCase):
   def fk(connection,_):connection.execute('PRAGMA foreign_keys=ON')
   for table in (UserGroup.__table__,AppUser.__table__,AuthSession.__table__,ReportingTicket.__table__,ReportingSession.__table__):table.create(self.engine)
   self.db=sessionmaker(bind=self.engine)();group=UserGroup(group_name='Authors',page_permissions_json='["report"]');self.db.add(group);self.db.flush()
-  user=AppUser(username='author',display_name='Author',password_hash='test',group_id=group.id);self.db.add(user);self.db.flush();self.user=user
+  user=AppUser(is_master=True,username='author',display_name='Author',password_hash='test',group_id=group.id);self.db.add(user);self.db.flush();self.user=user
   self.auth=AuthSession(user_id=user.id,token_hash=digest('app-token'),expires_at=datetime.utcnow()+timedelta(hours=1));self.db.add(self.auth);self.db.commit()
   self.state=patch('app.reporting.provision.STATE',{'ready':True,'message':'ready','source_uri':'postgresql://reader:secret@host/db','fingerprint':'abc'});self.state.start()
  def tearDown(self):self.state.stop();self.db.close();self.engine.dispose()
@@ -27,6 +27,12 @@ class ReportingAccessTests(unittest.TestCase):
   self.assertEqual(result['username'],'author')
   self.assertEqual(validate(Token(token=result['session_token']),self.db)['id'],self.user.id)
   with self.assertRaises(HTTPException):redeem(Token(token=ticket),self.db)
+ def test_location_restriction_revokes_global_access(self):
+  result=redeem(Token(token=self.open()),self.db)
+  self.user.is_master=False
+  self.db.commit()
+  with self.assertRaises(HTTPException):validate(Token(token=result['session_token']),self.db)
+  with self.assertRaises(HTTPException):self.open()
  def test_expired_ticket_is_rejected(self):
   ticket=self.open();self.db.get(ReportingTicket,digest(ticket)).expires_at=datetime.utcnow()-timedelta(seconds=1);self.db.commit()
   with self.assertRaises(HTTPException):redeem(Token(token=ticket),self.db)

@@ -12,7 +12,7 @@ OUTCOMES = {
 KEYS = ("mid", *OUTCOMES.values(), "wip")
 
 
-def summarize_calendar(receipts, samples, dispositions):
+def summarize_calendar(receipts, samples, dispositions, on_mid=None):
     chains, samplemap, decisions = defaultdict(list), defaultdict(list), {}
     for receipt in receipts:
         chains[receipt.material_identity or receipt.id].append(receipt)
@@ -35,4 +35,6 @@ def summarize_calendar(receipts, samples, dispositions):
             if marking == "marked_final":
                 outcome = OUTCOMES[status]
         counts[outcome] += 1
+        if on_mid:
+            on_mid(chain, samplemap, outcome)
     return dict(sorted(days.items()))

@@ -1,3 +1,4 @@
+import PopupBrand from './PopupBrand';
 import FilterableTable from './FilterableTable';
 import React, { useEffect, useState } from 'react';
 import './tat-report.css';
@@ -293,7 +294,7 @@ export default function TatSummaryReport({ api, fetcher, materials, suppliers, o
             className="analysisModal tatMappingModal tatAppleModal" onClick={event => event.stopPropagation()}>
             <div className="panelTitle">
               <div>
-                <span className="eyebrow">TAT SUMMARY</span>
+                <PopupBrand/><span className="eyebrow">TAT SUMMARY</span>
                 <h2>Process mapping rules</h2>
                 <p className="muted">Assign every workflow stage to a process. Process names become the report
                   columns; renaming or reassigning stages changes the grid after saving.</p>
@@ -362,7 +363,7 @@ export default function TatSummaryReport({ api, fetcher, materials, suppliers, o
             className="analysisModal tatLogModal tatAppleModal" onClick={event => event.stopPropagation()}>
             <div className="panelTitle">
               <div>
-                <span className="eyebrow">TAT SUMMARY · EVENT LOG</span>
+                <PopupBrand/><span className="eyebrow">TAT SUMMARY · EVENT LOG</span>
                 <h2>{logData ? logData.material_identity : 'MID event log'}</h2>
                 <p className="muted">{logData
                   ? `${logData.supplier} · ${logData.material} · final sample ${logData.sample_id || '—'} · ${logData.sample_count} samples initial to final · ${String(logData.disposition).replace(/_/g, ' ')}`

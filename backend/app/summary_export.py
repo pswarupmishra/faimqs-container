@@ -16,6 +16,7 @@ Count = Annotated[int, Field(ge=0, le=10**12)]
 class ExportRow(BaseModel):
     name: str = Field(max_length=300)
     code: str = Field(max_length=100)
+    mid_count: Count | None = None
     total: Count
     samples: Count
     resampled: Count
@@ -77,7 +78,7 @@ def export_workbook(data: ExportRequest):
     grid.title = 'Summary grid'
     unit = 'MRs' if data.basis == 'mr' else 'samples'
     dimension = 'Supplier' if data.perspective == 'suppliers' else 'Material'
-    _append(grid, [dimension, f'{dimension} code', 'Original MRs', 'Total samples', 'Resampled MRs',
+    _append(grid, [dimension, f'{dimension} code', 'MID count', 'Original MRs', 'Total samples', 'Resampled MRs',
                    'In progress MRs', f'Released {unit}', f'Final marked {unit} (badge)',
                    f'Accepted {unit}', f'Accepted FP {unit} (badge)', f'With deviation {unit}',
                    f'With deviation FP {unit} (badge)', f'Conditional {unit}',
@@ -89,12 +90,12 @@ def export_workbook(data: ExportRequest):
     categories = [('accepted', 'Accepted'), ('deviation', 'With deviation'),
                   ('conditional', 'Conditional'), ('rejected', 'Rejected'), ('pending', 'In progress')]
     for row in data.rows:
-        _append(grid, [row.name, row.code, row.total, row.samples, row.resampled, row.pending,
+        _append(grid, [row.name, row.code, row.mid_count, row.total, row.samples, row.resampled, row.pending,
                        row.released, row.final_marked, row.accepted, row.accepted_first_pass,
                        row.deviation, row.deviation_first_pass, row.conditional, row.conditional_first_pass,
                        row.rejected, row.rejected_first_pass])
-        grid.cell(grid.max_row, 7).fill = PatternFill('solid', fgColor='FFF8DF')
-        grid.cell(grid.max_row, 8).fill = PatternFill('solid', fgColor='EDF5EF')
+        grid.cell(grid.max_row, 8).fill = PatternFill('solid', fgColor='FFF8DF')
+        grid.cell(grid.max_row, 9).fill = PatternFill('solid', fgColor='EDF5EF')
         denominator = row.total if data.basis == 'mr' else row.samples
         entries = [(label, row.sample_pending if key == 'pending' and data.basis == 'sampling'
                     else getattr(row, key)) for key, label in categories]
@@ -118,6 +119,7 @@ def export_workbook(data: ExportRequest):
                    ('Location scope', data.location_scope), ('Search filter', data.search),
                    ('Graph type', data.graph_type), ('Exported rows', len(data.rows)),
                    ('Exported at UTC', datetime.now(timezone.utc).isoformat()),
+                   ('MID count', 'Distinct nonblank material identities in each row. Resamples share their original MID.'),
                    ('MR context', 'Original MRs, Resampled and In progress grid columns always count original MRs.'),
                    ('MR outcomes', 'Each MID uses the matching disposition on its latest sampled receipt. An unsampled resample retains the prior decision.'),
                    ('Sampling outcomes', 'In Sampling basis, Released through Rejected and their badges count individual samples using their own receipt state.'),

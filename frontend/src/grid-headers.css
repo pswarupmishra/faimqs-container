@@ -1,0 +1,62 @@
+/* Shared grid header treatment, imported last. Keep headers visually joined
+   to the grid, with an opaque surface and a continuous divider when scrolling.
+   Frozen columns remain frozen; ordinary table headers remain in normal flow. */
+:root {
+  --grid-head-surface: var(--lims-subtle,var(--ap-grey-button,#f1f5fc));
+  --grid-head-divider: var(--lims-divider,var(--ap-border-soft,#d8dee6));
+}
+:root[data-app-theme] :is(.app,dialog) table > thead {
+  background: var(--grid-head-surface) !important;
+}
+:root[data-app-theme] :is(.app,dialog) table > thead > tr > :is(th,td) {
+  background: var(--grid-head-surface) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  vertical-align: middle;
+  background-clip: border-box;
+}
+:root[data-app-theme] :is(.app,dialog) table:not(.ilogDividersOnly) > thead > tr > :is(th,td) {
+  border-bottom: 1px solid var(--grid-head-divider) !important;
+}
+/* A filter action belongs inside its own cell. Avoid an overflowing inline
+   filter editor pushing one column's label away from the adjacent headers. */
+:root[data-app-theme] :is(.gridHeaderContent,.dailyGridHeaderContent) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  gap: 5px;
+}
+:root[data-app-theme] .gridHeaderContent > :not(button),
+:root[data-app-theme] .dailyGridHeaderContent > span {
+  min-width: 0;
+}
+:root[data-app-theme] .gridHeaderFilterEditor {
+  grid-template-columns: minmax(0,1fr) 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+/* Sticky header groups need one stacking context above frozen body labels.
+   Do not independently pin both rows of the two-level Daily Report header. */
+:root[data-app-theme] :is(.tablewrap,.dailyReportScroll,.rwMatrixScroll,.sqiTableWrap,.workflowLogScroll,.erTableWrap,.executiveMaterialScroll,.supplierDetailsGrid,.tatSummaryWrap) {
+  isolation: isolate;
+}
+:root[data-app-theme] :is(.dailyReportTable,.rwMatrix,.tatDetails table,.tatSummaryWrap table,.tatLogTable,.supplierDetailsGrid table) > thead {
+  z-index: 5;
+}
+:root[data-app-theme] .dailyReport .dailyReportTable > thead > tr > th {
+  top: auto;
+}
+:root[data-app-theme] .dailyReport .dailyReportTable .dailyReportTime {
+  max-width: 106px;
+}
+/* Heatmap cells retain their rounded semantic colours; only the header
+   strip is continuous so it cannot appear as detached floating tiles. */
+:root[data-app-theme] .rwMatrix > thead {
+  background: var(--grid-head-surface) !important;
+}
+:root[data-app-theme] .rwMatrix > thead > tr > th:first-child {
+  z-index: 6;
+}

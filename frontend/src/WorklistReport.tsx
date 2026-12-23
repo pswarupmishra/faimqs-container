@@ -4,6 +4,7 @@ import {useReportLocations} from './ReportScope';
 import DailyGridColumnFilter from './DailyGridColumnFilter';
 import {Column,ColumnFilters,ColumnFilter,GridSort,uniqueValues,visibleRows,sumNodeCounts} from './dailyGridFilters';
 import './daily-report.css';
+import {downloadReportExcel} from './reportExcel';
 import './worklist-report.css';
 
 type Mid={mid:string;receipt_no:string;latest_receipt_no:string;latest_receipt_id:string;sequence:number;bucket:string;pending_since:string|null;days_pending:number|null};
@@ -99,9 +100,7 @@ export default function WorklistReport({userId,api,fetcher}:{userId:string;api:s
  const update=(key:string,filter:ColumnFilter|null)=>setFilters(prev=>{const next={...prev};if(filter)next[key]=filter;else delete next[key];return next});
  const clear=()=>{setFilters({});setOpenColumn(null)};
  const exportExcel=async()=>{setExporting(true);setExportError('');try{
-   const r=await fetcher(api+'/reports/worklist/export?'+params,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({groups:rows.map(groupKey)})});
-   if(!r.ok)throw Error('Unable to export the worklist.');
-   const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download='FAiQMS-worklist-'+asOf+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+   await downloadReportExcel(fetcher,api+'/reports/worklist/export',params,rows.map(groupKey),'FAiQMS-worklist-'+asOf+'.xlsx');
  }catch(e){setExportError(e instanceof Error?e.message:'Export failed')}finally{setExporting(false)}};
  const klass=(c:WorkColumn)=>c.key==='date'?'dailyReportTime':c.key==='supplier_name'?'dailyReportSupplier':c.key==='material_name'?'dailyReportMaterial':'worklistNumber';
  return <section className="dailyReport worklistReport" aria-label="MID worklist report">
@@ -118,7 +117,7 @@ export default function WorklistReport({userId,api,fetcher}:{userId:string;api:s
    <div className="worklistMetrics">{[['total','Total MIDs'],['completed','Lifecycle completed'],['pending','Lifecycle pending'],['unknown','History unavailable']].map(([key,label])=><div key={key}><span>{label}</span><strong className={'worklistMetric-'+key}>{report?formatCount(totals[key]):'—'}</strong></div>)}</div>
    <section className="dailyReportPanel" aria-busy={loading}>
     <header className="dailyReportHeader"><div><h2>Worklist as of {formatDate(asOf)}</h2><span>{report?(report.live?'Live snapshot · '+stamp(report.cutoff):'End of selected day (IST)')+' · '+rows.length+' grouped rows':'Loading receipt cohort…'}</span></div>
-      <button type="button" onClick={()=>void exportExcel()} disabled={!report||!rows.length||exporting}>{exporting?'Exporting…':'Export Excel'}</button>
+      <button className="reportExcelButton" type="button" onClick={()=>void exportExcel()} disabled={!report||loading||!rows.length||exporting}>{exporting?'Exporting…':'Export Excel'}</button>
       <small>Use ⓘ for column logic and worked examples; select a count for contributing MIDs.</small>
     </header>
     {report&&(hasFilters||sort)&&<div className="dailyReportFilterStatus"><span>{rows.length} of {report.rows.length} rows {Object.keys(filters).map(k=><span className="dailyReportActiveFilter" key={k}>{colMap.get(k)?.label}<button aria-label={'Remove '+colMap.get(k)?.label+' filter'} onClick={()=>update(k,null)}>×</button></span>)}{sort&&<span className="dailyReportActiveFilter">{colMap.get(sort.key)?.label} {sort.direction==='asc'?'↑':'↓'}<button aria-label="Clear sorting" onClick={()=>setSort(null)}>×</button></span>}</span>{hasFilters&&<button onClick={clear}>Clear all filters</button>}</div>}

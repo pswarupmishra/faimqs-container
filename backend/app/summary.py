@@ -9,7 +9,7 @@ from .models import Receipt,Supplier,Material,Sample,Disposition
 from .summary_export import ExportRequest,export_workbook
 
 router=APIRouter(prefix='/api/v1/dashboard',tags=['Summary'])
-FIELDS=('total','accepted','deviation','conditional','rejected','pending','resampled','released','samples','final_marked','accepted_first_pass','accepted_multipass','deviation_first_pass','conditional_first_pass','rejected_first_pass')
+FIELDS=('mid_count','total','accepted','deviation','conditional','rejected','pending','resampled','released','samples','final_marked','accepted_first_pass','accepted_multipass','deviation_first_pass','conditional_first_pass','rejected_first_pass')
 OUTCOMES={'ACCEPTED':'accepted','ACCEPTED_WITH_DEVIATION':'deviation','CONDITIONALLY_ACCEPTED':'conditional','REJECTED':'rejected'}
 
 
@@ -19,6 +19,7 @@ def summarize(rows):
         supplier=suppliers.setdefault(row.supplier_id,{'id':row.supplier_id,'code':row.supplier_code,'name':row.supplier_name,**{k:0 for k in FIELDS}})
         material=materials.setdefault(row.material_id,{'id':row.material_id,'code':row.material_code,'name':row.material_name,**{k:0 for k in FIELDS}})
         for target in (totals,supplier,material):
+            target['mid_count']+=row.mid_count
             target['total']+=row.count
             target[OUTCOMES.get(row.inspection_status,'pending')]+=row.count
             target['resampled']+=row.resampled
@@ -87,6 +88,8 @@ def summary(date_from:date,date_to:date,db:Session=Depends(get_db),basis:Literal
     query=query.outerjoin(final_samples,final_samples.c.receipt_id==latest.id)
     rows=(query.with_entities(initial.supplier_id.label('supplier_id'),Supplier.supplier_code,Supplier.supplier_name,
         initial.material_id.label('material_id'),Material.material_code,Material.material_name,
+        # Each MID has one sequence-zero receipt, so supplier/material/outcome groups are disjoint.
+        func.count(func.distinct(func.nullif(func.trim(initial.material_identity), ''))).label('mid_count'),
         quality.outcome.label('inspection_status'),func.count(initial.id).label('count'),
         func.sum(case((and_(quality.outcome=='ACCEPTED',quality.resample_sequence==0),1),else_=0)).label('accepted_first_pass'),
         func.sum(case((and_(quality.outcome=='ACCEPTED_WITH_DEVIATION',quality.resample_sequence==0),1),else_=0)).label('deviation_first_pass'),

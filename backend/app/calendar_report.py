@@ -43,7 +43,7 @@ def mid_calendar(month: str, store_ids: str | None = None, db: Session = Depends
         .filter(identity(Receipt).in_(cohort)).all()
     )
     members = select(Receipt.id).where(identity(Receipt).in_(cohort))
-    samples = db.query(Sample.receipt_id, Sample.sample_status, Sample.is_final).filter(
+    samples = db.query(Sample.receipt_id, Sample.sample_type, Sample.is_final).filter(
         Sample.receipt_id.in_(members)).all()
     dispositions = db.query(Disposition.id, Disposition.receipt_id, Disposition.disposition,
                             Disposition.decided_at).filter(Disposition.receipt_id.in_(members)).all()

@@ -1,10 +1,11 @@
+import {FilterHeader,filterRequest,type Filters,type FilterControls} from './ILogFilter';
 import React, {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import LocationTreeFilter from './LocationTreeFilter';
 import {useReportLocations} from './ReportScope';
 import './mid-lifecycle.css';
 
-type Match={mid:string;receipt_no:string;receipt_date:string;material:string;supplier:string;supplier_batch:string;sequences:number;latest_status:string};
+type Match={full_lifecycle:'Yes'|'No';mid:string;receipt_no:string;receipt_date:string;material:string;supplier:string;supplier_batch:string;sequences:number;latest_status:string};
 type Event={id:string;day:string;changed_at:string;stage:number;action:string;final_mark:boolean;sequence:number;receipt_no:string;sample_no:string|null;actor:string|null;changes:{field:string;before:string|null;after:string|null}[];spec_version:string;supplier_batch:string;internal_batch:string;grn:string|null;receipt_status:string};
 type Family={mid:string;material:string;supplier:string;original_receipt:string;receipt_date:string;latest_status:string;sequences:{sequence:number;receipt_no:string;status:string;recorded_stages:number[]}[];events:Event[];missing_timestamps:number};
 type Rule={field:string;operator:string;value:string};
@@ -169,13 +170,26 @@ export default function MidLifecycleReport({userId,api,fetcher,compact=false}:{u
  const [selected,setSelected]=useState<Match[]>([]),[families,setFamilies]=useState<Family[]>([]),[lifeBusy,setLifeBusy]=useState(false),[lifeError,setLifeError]=useState(''),[expanded,setExpanded]=useState(true);
  const [tip,setTip]=useState<{node:Node;anchor:HTMLElement}|null>(null);
  const selectedKey=selected.map(x=>x.mid).join('|');
+ const [columns,setColumns]=useState<Filters>({});
+ const params=new URLSearchParams({date_from:applied.from,date_to:applied.to,search:applied.search,filters:JSON.stringify(applied.rules),page:String(page),size:'8'});
+ if(applied.stores!==null)params.set('store_ids',applied.stores.join(','));
+ const gridUrl=api+'/reports/mid-lifecycle/search?'+params;
+ const controls:FilterControls={
+  api,fetcher,from:applied.from,to:applied.to,storeIds:applied.stores?.join(','),dateBasis:'mr',
+  optionsUrl:gridUrl,filters:columns,
+  columnLabels:{full_lifecycle:'Full lifecycle',mid:'MID',receipt:'Original receipt',date:'Receipt date',material:'Material',supplier:'Supplier',batch:'Batch',sequences:'Sequences',status:'Current status'},
+  apply(key,value){
+   const next={...columns};
+   if(value)next[key]=value;else delete next[key];
+   setColumns(next);setPage(1);
+  }
+ };
  useEffect(()=>{
-  const controller=new AbortController(),params=new URLSearchParams({date_from:applied.from,date_to:applied.to,search:applied.search,filters:JSON.stringify(applied.rules),page:String(page),size:'8'});
-  if(applied.stores!==null)params.set('store_ids',applied.stores.join(','));
+  const controller=new AbortController();
   let active=true;setSearchBusy(true);setSearchError('');
-  fetcher(api+'/reports/mid-lifecycle/search?'+params,{signal:controller.signal}).then(async r=>{const b=await r.json();if(!r.ok)throw Error(typeof b.detail==='string'?b.detail:'Unable to search MIDs');return b}).then(b=>{if(active){setMatches(b.rows);setHasNext(b.has_next)}}).catch(e=>{if(active){setSearchError(e.message);setMatches([]);setHasNext(false)}}).finally(()=>{if(active)setSearchBusy(false)});
+  fetcher(gridUrl,filterRequest(columns,controller.signal)).then(async r=>{const b=await r.json();if(!r.ok)throw Error(typeof b.detail==='string'?b.detail:'Unable to search MIDs');return b}).then(b=>{if(active){setMatches(b.rows);setHasNext(b.has_next)}}).catch(e=>{if(active){setSearchError(e.message);setMatches([]);setHasNext(false)}}).finally(()=>{if(active)setSearchBusy(false)});
   return()=>{active=false;controller.abort()};
- },[applied,page,api,fetcher]);
+ },[gridUrl,columns,fetcher]);
  useEffect(()=>{
   setTip(null);if(!selectedKey){setFamilies([]);setLifeBusy(false);setLifeError('');return}
   const controller=new AbortController(),params=new URLSearchParams();selected.forEach(x=>params.append('mids',x.mid));
@@ -187,7 +201,7 @@ export default function MidLifecycleReport({userId,api,fetcher,compact=false}:{u
  const apply=(e:React.FormEvent)=>{e.preventDefault();setPage(1);setApplied({from,to,search:search.trim(),rules:rules.filter(r=>r.value.trim()),stores:scope.selected});};
  const toggle=(row:Match)=>setSelected(old=>old.some(x=>x.mid===row.mid)?old.filter(x=>x.mid!==row.mid):old.length<5?[...old,row]:old);
  const ruleChange=(i:number,patch:Partial<Rule>)=>setRules(old=>old.map((r,j)=>i===j?{...r,...patch}:r));
- const clear=()=>{setFrom(offset(today(),-29));setTo(today());setSearch('');setRules([]);scope.change(null);setPage(1);setApplied({from:offset(today(),-29),to:today(),search:'',rules:[],stores:null})};
+ const clear=()=>{setColumns({});setFrom(offset(today(),-29));setTo(today());setSearch('');setRules([]);scope.change(null);setPage(1);setApplied({from:offset(today(),-29),to:today(),search:'',rules:[],stores:null})};
  return <section className={"midLifecycle"+(!expanded?" mlFocused":"")+(compact?" mlCompact":"")} aria-label="MID lifecycle report">
   <div className="mlIntro"><div><span className="mlEyebrow">QUALITY TRACEABILITY / EVENT CALENDAR</span><h2>{compact?"Lifecycle at a glance.":"One MID. Every stage."}</h2><p>Follow actual sampling, laboratory and quality actions, including every resampling sequence, across dates.</p></div><span className="mlTimezone">Calendar dates · IST</span></div>
   <section className="mlSearchPanel">
@@ -196,8 +210,10 @@ export default function MidLifecycleReport({userId,api,fetcher,compact=false}:{u
     {scope.error&&<p role="alert">{scope.error}</p>}
     {rules.length>0&&<div className="mlRules">{rules.map((rule,i)=><div key={i} className="mlRule"><span className="mlAnd">{i?'AND':'WHERE'}</span><select aria-label={'Filter field '+(i+1)} value={rule.field} onChange={e=>ruleChange(i,{field:e.target.value})}>{FIELDS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><select aria-label={'Filter operator '+(i+1)} value={rule.operator} onChange={e=>ruleChange(i,{operator:e.target.value})}><option value="contains">Contains</option><option value="equals">Equals</option></select><input aria-label={'Filter value '+(i+1)} placeholder="Enter value" value={rule.value} maxLength={200} onChange={e=>ruleChange(i,{value:e.target.value})}/><button type="button" aria-label={'Remove condition '+(i+1)} onClick={()=>setRules(old=>old.filter((_,j)=>i!==j))}>×</button></div>)}</div>}
     <div className="mlFilterActions"><button type="button" disabled={rules.length>=12} onClick={()=>setRules(old=>[...old,{...DEFAULT_RULE}])}>＋ Add filter condition</button><span>Conditions are combined with AND.</span><button type="button" onClick={clear}>Reset</button><button type="submit" className="primary">Apply filters</button></div></form>
-    <div className="mlMatchBar"><b>Matching MIDs</b><span>{searchBusy?'Searching…':matches.length+' on this page'}</span><strong>{selected.length}/5 selected</strong></div>
-    {searchError?<div role="alert" className="mlEmpty">{searchError}</div>:<div className="mlMatchScroll"><table className="mlMatches"><thead><tr><th>Select</th><th>MID / Original receipt</th><th>Receipt date</th><th>Material / Supplier</th><th>Batch</th><th>Sequences</th><th>Current status</th></tr></thead><tbody>{matches.map(row=>{const checked=selected.some(x=>x.mid===row.mid);return <tr key={row.mid} className={checked?'mlSelected':''}><td><input type="checkbox" aria-label={'Select '+row.mid} checked={checked} disabled={!checked&&selected.length>=5||searchBusy} onChange={()=>toggle(row)}/></td><td><b title={row.mid}>{row.mid.slice(0,17)}…{row.mid.slice(-5)}</b><small>{row.receipt_no}</small></td><td>{dateLabel(row.receipt_date)}</td><td><b>{row.material}</b><small>{row.supplier}</small></td><td>{row.supplier_batch}</td><td>{row.sequences}</td><td><span className="mlStatus">{fmt(row.latest_status)}</span></td></tr>})}</tbody></table>{!searchBusy&&!matches.length&&<div className="mlEmpty">No matching MIDs. Try widening your date range or filters.</div>}</div>}
+    <div className="mlMatchBar"><b>Matching MIDs</b><span>{searchBusy?'Searching…':matches.length+' on this page'}</span>{Object.keys(columns).length>0&&<button onClick={()=>{setColumns({});setPage(1)}}>Clear column filters ({Object.keys(columns).length})</button>}<strong>{selected.length}/5 selected</strong></div>
+    {searchError?<div role="alert" className="mlEmpty">{searchError}</div>:<div className="mlMatchScroll"><table className="mlMatches"><thead><tr><th>Select</th>{[['full_lifecycle'],['mid','receipt'],['date'],['material','supplier'],['batch'],['sequences'],['status']].map(keys=>
+      <th key={keys[0]} scope="col">{keys.map(key=><FilterHeader key={key} column={key} controls={controls}/>)}</th>
+    )}</tr></thead><tbody>{matches.map(row=>{const checked=selected.some(x=>x.mid===row.mid);return <tr key={row.mid} className={checked?'mlSelected':''}><td><input type="checkbox" aria-label={'Select '+row.mid} checked={checked} disabled={!checked&&selected.length>=5||searchBusy} onChange={()=>toggle(row)}/></td><td><span className="mlCompletion" data-complete={row.full_lifecycle==="Yes"}>{row.full_lifecycle}</span></td><td><b title={row.mid}>{row.mid.slice(0,17)}…{row.mid.slice(-5)}</b><small>{row.receipt_no}</small></td><td>{dateLabel(row.receipt_date)}</td><td><b>{row.material}</b><small>{row.supplier}</small></td><td>{row.supplier_batch}</td><td>{row.sequences}</td><td><span className="mlStatus">{fmt(row.latest_status)}</span></td></tr>})}</tbody></table>{!searchBusy&&!matches.length&&<div className="mlEmpty">No matching MIDs. Try widening your date range or filters.</div>}</div>}
     <div className="mlPagination"><span>Page {page} · up to 5 selected across pages</span><button disabled={page<=1||searchBusy} onClick={()=>setPage(p=>p-1)}>Previous</button><button disabled={!hasNext||searchBusy} onClick={()=>setPage(p=>p+1)}>Next</button></div>
    </>}
   </section>

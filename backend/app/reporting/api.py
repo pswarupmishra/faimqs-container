@@ -33,7 +33,7 @@ class Token(BaseModel):token:str=Field(min_length=16,max_length=256)
 
 def authorized_session(db,id):
     auth=db.query(AuthSession).options(joinedload(AuthSession.user).joinedload(AppUser.group)).filter(AuthSession.id==id,AuthSession.expires_at>datetime.utcnow()).first()
-    if not auth or not auth.user.active or 'report' not in json.loads(auth.user.group.page_permissions_json or '[]'):raise HTTPException(403,'FAIQM reporting access expired or was revoked')
+    if not auth or not auth.user.active or not {'report','report:self-service'}.intersection(json.loads(auth.user.group.page_permissions_json or '[]')):raise HTTPException(403,'FAIQM reporting access expired or was revoked')
     return auth
 
 def identity(auth):return {'id':auth.user.id,'username':auth.user.username,'display_name':auth.user.display_name}

@@ -41,6 +41,9 @@ from .tat_report import router as tat_report_router
 from .calendar_report import router as calendar_report_router
 from .mid_lifecycle import router as mid_lifecycle_router
 from .daily_report import router as daily_report_router
+from .page_access import children, permits
+from .day_review import router as day_review_router
+from .pending_jobs import router as pending_jobs_router
 from .worklist_report import router as worklist_report_router
 from .resampling_workload import router as resampling_workload_router
 from .element_report import router as element_report_router
@@ -75,6 +78,8 @@ app.include_router(calendar_report_router)
 app.include_router(mid_lifecycle_router)
 app.include_router(daily_report_router)
 app.include_router(worklist_report_router)
+app.include_router(pending_jobs_router)
+app.include_router(day_review_router)
 app.include_router(resampling_workload_router)
 app.include_router(element_report_router)
 app.include_router(executive_resampling_router)
@@ -96,10 +101,14 @@ app.add_middleware(
 APP_PAGES = [
     {"key":"dashboard","label":"Dashboard"},{"key":"receipts","label":"Receipts"},
     {"key":"new","label":"New Receipt"},{"key":"analysis","label":"Analysis"},
-    {"key":"sqi","label":"Supplier Quality Intelligence"},{"key":"attention","label":"Attention Engine"},{"key":"report","label":"Report"},
+    {"key":"sqi","label":"Supplier Quality Intelligence"},{"key":"attention","label":"Attention Engine"},{"key":"report","label":"Reports"},
     {"key":"config","label":"Configuration"},{"key":"docs","label":"Documentation"},
     {"key":"users","label":"User Management"},
 ]
+
+PAGE_TREE = [dict(page,children=children(page["key"])) for page in APP_PAGES]
+PAGE_KEYS = {item["key"] for page in PAGE_TREE for item in [page, *page["children"]]}
+
 
 def password_hash(password):
     salt=secrets.token_bytes(16); digest=hashlib.pbkdf2_hmac("sha256",password.encode(),salt,210000)
@@ -115,6 +124,7 @@ def password_matches(password,encoded):
 def user_payload(user):
     pages=json.loads(user.group.page_permissions_json or "[]")
     return {"id":user.id,"username":user.username,"display_name":user.display_name,"active":user.active,
+        "store_id":user.location.store_id if user.location else None,
         "is_master":user.is_master,"group_id":user.group_id,"group_name":user.group.group_name,"pages":pages}
 
 def initial_admin_password():
@@ -143,8 +153,7 @@ def ensure_master_user():
         group=db.query(UserGroup).filter(UserGroup.group_name=="Administrators").first()
         if not group:
             group=UserGroup(group_name="Administrators",page_permissions_json=json.dumps([page["key"] for page in APP_PAGES]),is_system=True);db.add(group);db.flush()
-        elif group.is_system and "sqi" not in json.loads(group.page_permissions_json or "[]"):
-            group.page_permissions_json=json.dumps([*json.loads(group.page_permissions_json or "[]"),"sqi"])
+
         admin=db.query(AppUser).filter(func.lower(AppUser.username)=="admin").first()
         if not admin:
             db.add(AppUser(username="admin",display_name="Master Administrator",password_hash=password_hash(initial_admin_password()),group_id=group.id,active=True,is_master=True))
@@ -162,7 +171,8 @@ async def authenticate_api(request:Request,call_next):
     db=SessionLocal()
     try:
         token_digest=hashlib.sha256(token.encode()).hexdigest() if token else ""
-        session=(db.query(AuthSession).options(joinedload(AuthSession.user).joinedload(AppUser.group))
+        session=(db.query(AuthSession).options(joinedload(AuthSession.user).joinedload(AppUser.group),
+            joinedload(AuthSession.user).joinedload(AppUser.location))
             .filter(AuthSession.token_hash==token_digest,AuthSession.expires_at>datetime.utcnow()).first())
         if not session or not session.user.active: return JSONResponse({"detail":"Authentication required"},status_code=401)
         pages=set(json.loads(session.user.group.page_permissions_json or "[]")); required=set()
@@ -177,9 +187,12 @@ async def authenticate_api(request:Request,call_next):
         elif path.startswith("/api/v1/samples/"): required={"receipts"}
         elif path.startswith("/api/v1/receipts"):
             required={"new"} if (request.method=="POST" and path in {"/api/v1/receipts","/api/v1/receipts/identity-check"}) or path.endswith(("/resample-form","/internal-batch-suggestion")) else {"dashboard","receipts","report"}
-        elif path.startswith("/api/v1/config/"): required={"config"} if request.method!="GET" else {"config","new"}
+        elif path.startswith("/api/v1/config/"):
+            required={"config"}
+            if request.method=="GET" and path.split("/")[-1] in {"plants","sms-locations","store-locations"}:
+                required.add("new")
         elif path in {"/api/v1/materials","/api/v1/suppliers"}: required={"config","new","analysis","report"}
-        if required and not pages.intersection(required): return JSONResponse({"detail":"You do not have access to this application page"},status_code=403)
+        if not permits(pages, path.rstrip("/"), request.method, required): return JSONResponse({"detail":"You do not have access to this application page"},status_code=403)
         request.state.user=session.user
         # User and group are eagerly loaded. Release the pooled connection
         # before the endpoint obtains its own session.
@@ -188,13 +201,36 @@ async def authenticate_api(request:Request,call_next):
     finally: db.close()
 
 def require_user_management(request:Request):
-    if "users" not in json.loads(request.state.user.group.page_permissions_json or "[]"):
+    if not permits(set(json.loads(request.state.user.group.page_permissions_json or "[]")),request.url.path,request.method,{"users"}):
         raise HTTPException(403,"User Management access is required")
+
+def protect_administrators(request, group, proposed=()):
+    """Delegated account/group managers cannot grant themselves full administration."""
+    actor = set(json.loads(request.state.user.group.page_permissions_json or "[]"))
+    if "users" in actor:
+        return
+    existing = json.loads(group.page_permissions_json or "[]") if group else []
+    if (group and group.is_system) or any(k.split(":")[0]=="users" for k in [*existing, *proposed]):
+        raise HTTPException(403, "Full User Management access is required to manage administrators.")
+
+
+def group_grants(payload):
+    keys = payload.get("pages", [])
+    if not isinstance(keys, list) or any(not isinstance(k,str) or k not in PAGE_KEYS for k in keys):
+        raise HTTPException(400, "Unknown page permission")
+    selected = set(keys)
+    for page in PAGE_TREE:
+        parts = {c["key"] for c in page["children"]}
+        if parts and (page["key"] in selected or parts <= selected):
+            selected.difference_update(parts)
+            selected.add(page["key"])
+    return [item["key"] for page in PAGE_TREE for item in [page,*page["children"]] if item["key"] in selected]
+
 
 @app.post("/api/v1/auth/login")
 def login(payload:dict,db:Session=Depends(get_db)):
     username=str(payload.get("username","")).strip().lower(); password=str(payload.get("password", ""))
-    user=db.query(AppUser).options(joinedload(AppUser.group)).filter(func.lower(AppUser.username)==username).first()
+    user=db.query(AppUser).options(joinedload(AppUser.group),joinedload(AppUser.location)).filter(func.lower(AppUser.username)==username).first()
     if not user or not user.active or not password_matches(password,user.password_hash): raise HTTPException(401,"Invalid username or password")
     token=secrets.token_urlsafe(36); db.add(AuthSession(user_id=user.id,token_hash=hashlib.sha256(token.encode()).hexdigest(),expires_at=datetime.utcnow()+timedelta(hours=12)));db.commit()
     return {"token":token,"user":user_payload(user)}
@@ -209,7 +245,7 @@ def logout(request:Request,db:Session=Depends(get_db)):
     return {"message":"Signed out"}
 
 @app.get("/api/v1/admin/pages")
-def admin_pages(request:Request): require_user_management(request); return APP_PAGES
+def admin_pages(request:Request): require_user_management(request); return PAGE_TREE
 
 @app.get("/api/v1/admin/groups")
 def admin_groups(request:Request,db:Session=Depends(get_db)):
@@ -217,7 +253,8 @@ def admin_groups(request:Request,db:Session=Depends(get_db)):
 
 @app.post("/api/v1/admin/groups")
 def create_group(payload:dict,request:Request,db:Session=Depends(get_db)):
-    require_user_management(request);name=str(payload.get("group_name","")).strip();pages=[page for page in payload.get("pages",[]) if page in {item["key"] for item in APP_PAGES}]
+    require_user_management(request);name=str(payload.get("group_name","")).strip();pages=group_grants(payload)
+    protect_administrators(request, None, pages)
     if not name: raise HTTPException(400,"Group name is required")
     if db.query(UserGroup).filter(func.lower(UserGroup.group_name)==name.lower()).first(): raise HTTPException(409,"User group already exists")
     row=UserGroup(group_name=name,page_permissions_json=json.dumps(pages));db.add(row);db.commit();return {"id":row.id}
@@ -226,7 +263,8 @@ def create_group(payload:dict,request:Request,db:Session=Depends(get_db)):
 def update_group(group_id:str,payload:dict,request:Request,db:Session=Depends(get_db)):
     require_user_management(request);row=db.get(UserGroup,group_id)
     if not row: raise HTTPException(404,"User group not found")
-    pages=[page for page in payload.get("pages",[]) if page in {item["key"] for item in APP_PAGES}]
+    pages=group_grants(payload)
+    protect_administrators(request, row, pages)
     if row.is_system and "users" not in pages: raise HTTPException(409,"Administrators must retain User Management access")
     row.group_name=str(payload.get("group_name",row.group_name)).strip();row.page_permissions_json=json.dumps(pages);db.commit();return {"message":"User group updated"}
 
@@ -234,27 +272,53 @@ def update_group(group_id:str,payload:dict,request:Request,db:Session=Depends(ge
 def delete_group(group_id:str,request:Request,db:Session=Depends(get_db)):
     require_user_management(request);row=db.get(UserGroup,group_id)
     if not row: raise HTTPException(404,"User group not found")
+    protect_administrators(request, row)
     if row.is_system or db.query(AppUser).filter(AppUser.group_id==group_id).count(): raise HTTPException(409,"System or assigned groups cannot be deleted")
     db.delete(row);db.commit();return {"message":"User group deleted"}
 
+@app.get("/api/v1/admin/locations")
+def user_locations(request: Request, db: Session = Depends(get_db)):
+    require_user_management(request)
+    return executive_locations(db)
+
+
+def assign_location(db, user, store_id):
+    if not store_id and user.is_master:
+        user.location = None
+        return
+    if not store_id or not any(row["id"] == store_id for row in executive_locations(db)):
+        raise HTTPException(400, "Select an active plant, SMS and store location.")
+    if user.location:
+        user.location.store_id = store_id
+    else:
+        user.location = UserLocation(store_id=store_id)
+
+
 @app.get("/api/v1/admin/users")
 def admin_users(request:Request,db:Session=Depends(get_db)):
-    require_user_management(request);return [user_payload(row) for row in db.query(AppUser).options(joinedload(AppUser.group)).order_by(AppUser.username).all()]
+    require_user_management(request);return [user_payload(row) for row in db.query(AppUser).options(joinedload(AppUser.group),joinedload(AppUser.location)).order_by(AppUser.username).all()]
 
 @app.post("/api/v1/admin/users")
 def create_user(payload:dict,request:Request,db:Session=Depends(get_db)):
     require_user_management(request);username=str(payload.get("username","")).strip().lower();password=str(payload.get("password", ""));group=db.get(UserGroup,payload.get("group_id"))
     if not username or not payload.get("display_name") or len(password)<8 or not group: raise HTTPException(400,"Username, display name, valid group and an 8-character password are required")
+    protect_administrators(request, group)
     if db.query(AppUser).filter(func.lower(AppUser.username)==username).first(): raise HTTPException(409,"Username already exists")
-    row=AppUser(username=username,display_name=str(payload["display_name"]).strip(),password_hash=password_hash(password),group_id=group.id,active=True);db.add(row);db.commit();return {"id":row.id}
+    row=AppUser(username=username,display_name=str(payload["display_name"]).strip(),password_hash=password_hash(password),group_id=group.id,active=True)
+    assign_location(db, row, payload.get("store_id"))
+    db.add(row);db.commit();return {"id":row.id}
 
 @app.put("/api/v1/admin/users/{user_id}")
 def update_user(user_id:str,payload:dict,request:Request,db:Session=Depends(get_db)):
     require_user_management(request);row=db.get(AppUser,user_id)
     if not row: raise HTTPException(404,"User not found")
+    protect_administrators(request, row.group)
+    if "store_id" in payload:
+        assign_location(db, row, payload["store_id"])
     if payload.get("display_name"): row.display_name=str(payload["display_name"]).strip()
     if payload.get("group_id") and not row.is_master:
         if not db.get(UserGroup,payload["group_id"]): raise HTTPException(400,"User group not found")
+        protect_administrators(request, db.get(UserGroup,payload["group_id"]))
         row.group_id=payload["group_id"]
     if "active" in payload and not row.is_master: row.active=bool(payload["active"])
     if payload.get("password"):
@@ -266,6 +330,7 @@ def update_user(user_id:str,payload:dict,request:Request,db:Session=Depends(get_
 def delete_user(user_id:str,request:Request,db:Session=Depends(get_db)):
     require_user_management(request);row=db.get(AppUser,user_id)
     if not row: raise HTTPException(404,"User not found")
+    protect_administrators(request, row.group)
     if row.is_master: raise HTTPException(409,"The master admin user cannot be deleted")
     db.query(AuthSession).filter(AuthSession.user_id==row.id).delete();db.delete(row);db.commit();return {"message":"User deleted"}
 

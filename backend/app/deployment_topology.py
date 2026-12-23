@@ -132,7 +132,7 @@ def save_snapshot(data):
         if os.path.exists(name):os.unlink(name)
 
 def authorize(request):
-    if 'config' not in json.loads(request.state.user.group.page_permissions_json or '[]'):raise HTTPException(403,'Configuration access is required')
+    if not {'config','config:deployment'}.intersection(json.loads(request.state.user.group.page_permissions_json or '[]')):raise HTTPException(403,'Configuration access is required')
 
 @router.get('')
 def last_topology(request:Request):

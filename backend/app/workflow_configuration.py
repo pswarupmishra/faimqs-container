@@ -85,7 +85,7 @@ def versions(db:Session=Depends(get_db)):
     return [{'version':row.version,'created_at':row.created_at,'created_by':row.created_by} for row in db.query(WorkflowDefinitionVersion).order_by(WorkflowDefinitionVersion.version.desc()).all()]
 @router.put('')
 def save_workflow(payload:WorkflowInput,request:Request,db:Session=Depends(get_db)):
-    if 'config' not in json.loads(request.state.user.group.page_permissions_json or '[]'):raise HTTPException(403,'Configuration permission required')
+    if not {'config','config:workflow'}.intersection(json.loads(request.state.user.group.page_permissions_json or '[]')):raise HTTPException(403,'Configuration permission required')
     row=db.query(WorkflowDefinition).filter_by(id='global').with_for_update().first()
     if not row or row.version!=payload.version:raise HTTPException(409,'Workflow changed. Reload before saving a new version.')
     row.nodes_json=json.dumps([n.model_dump(exclude_none=True) for n in payload.nodes]);row.edges_json=json.dumps([e.model_dump() for e in payload.edges]);row.resampling_enabled=payload.resampling_enabled

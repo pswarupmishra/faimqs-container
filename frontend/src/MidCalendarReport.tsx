@@ -4,19 +4,29 @@ import {useReportLocations} from './ReportScope';
 import './mid-calendar.css';
 
 const METRICS = [
-  {key:'mid', label:'MID', name:'Total unique MIDs', tone:'total'},
-  {key:'resampled', label:'R MID', name:'Resampled MIDs', tone:'resample'},
-  {key:'accepted', label:'A MID', name:'Accepted', tone:'accepted'},
-  {key:'deviation', label:'AWD MID', name:'Accepted with deviation', tone:'deviation'},
-  {key:'conditional', label:'C MID', name:'Conditionally accepted', tone:'conditional'},
-  {key:'rejected', label:'r MID', name:'Rejected', tone:'rejected'},
-  {key:'pending', label:'P MID', name:'Pending final sample marking', tone:'pending'},
-  {key:'wip', label:'WIP MID', name:'Work in progress', tone:'wip'}
+  {key:'mid', label:'MIDs', name:'Total unique MIDs', tone:'total'},
+  {key:'accepted', label:'Accepted', name:'Accepted', tone:'accepted'},
+  {key:'deviation', label:'With deviation', name:'Accepted with deviation', tone:'deviation'},
+  {key:'conditional', label:'Conditional', name:'Conditionally accepted', tone:'conditional'},
+  {key:'rejected', label:'Rejected', name:'Rejected', tone:'rejected'},
+  {key:'wip', label:'WIP', name:'Work in progress', tone:'wip'}
 ] as const;
 type MetricKey=typeof METRICS[number]['key'];
 type Counts=Record<MetricKey,number>;
 type Report={month:string;days:Record<string,Counts>;totals:Counts};
 const ZERO=Object.fromEntries(METRICS.map(metric=>[metric.key,0])) as Counts;
+// Older API responses separate pending final marking from WIP.
+function reconcile(report:Report){
+  const totals={...ZERO};
+  for(const counts of Object.values(report.days)){
+    const completed=counts.accepted+counts.deviation+counts.conditional+counts.rejected;
+    const remaining=counts.mid-completed;
+    if(!Number.isInteger(remaining)||remaining<0)throw Error('Calendar outcomes exceed the received MIDs. Please refresh.');
+    counts.wip=remaining;
+    for(const {key} of METRICS)totals[key]+=counts[key];
+  }
+  return {...report,totals};
+}
 const formatCount=(n:number)=>n.toLocaleString('en-IN');
 const istDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const dateKey=(date:Date)=>date.toISOString().slice(0,10);
@@ -31,10 +41,10 @@ export default function MidCalendarReport({userId,api,fetcher}:{userId:string;ap
   useEffect(()=>{
     const controller=new AbortController();let active=true;
     setLoading(true);setError('');setReport(null);
-    const params=new URLSearchParams({month});if(stores!==null)params.set('store_ids',stores);
+    const params=new URLSearchParams({month,version:'2'});if(stores!==null)params.set('store_ids',stores);
     fetcher(api+'/reports/mid-calendar?'+params,{signal:controller.signal})
     .then(async response=>{const body=await response.json();if(!response.ok)throw Error(body.detail||'Unable to load MID calendar');return body as Report})
-    .then(body=>{if(active)setReport(body)})
+    .then(body=>{if(active)setReport(reconcile(body))})
     .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Unable to load MID calendar')})
     .finally(()=>{if(active)setLoading(false)});
     return()=>{active=false;controller.abort()};
@@ -47,7 +57,7 @@ export default function MidCalendarReport({userId,api,fetcher}:{userId:string;ap
   return <section className="midCalendar" aria-label="MID calendar report">
     <div className="midCalendarControls">
       <div className="midCalendarScope"><LocationTreeFilter locations={locations} selected={selected} onChange={change} disabled={busy||!!locationError}/></div>
-      <div className="midCalendarScopeNote"><strong>Receipt date · IST</strong><span>Current disposition of the latest sequence; final samples only for quality outcomes.</span></div>
+      <div className="midCalendarScopeNote"><strong>Receipt date · IST</strong><span>Each MID stays on its original receipt date. Only completed lifecycles count toward quality outcomes.</span></div>
     </div>
     {locationError&&<div role="alert" className="message">{locationError} <button onClick={()=>setLocationAttempt(n=>n+1)}>Retry</button></div>}
     <section className="midCalendarPanel">
@@ -72,7 +82,7 @@ export default function MidCalendarReport({userId,api,fetcher}:{userId:string;ap
           })}</div>)}
         </div>
       </div>}
-      <footer className="midCalendarFooter">MID = A MID + AWD MID + C MID + r MID + P MID + WIP MID. R MID is an overlapping resampling count. Dates use the original receipt; later samples update the same day.</footer>
+      <footer className="midCalendarFooter">WIP includes all incomplete MIDs, including those awaiting sampling or final marking. Later samples update the original day.</footer>
     </section>
   </section>;
 }

@@ -37,3 +37,26 @@
 .mlFocused .mlGraphNote{padding:5px 9px}
 .mlFocused .mlDaysWide .mlNode{min-height:25px!important;padding:3px 7px!important}
 .mlFocused .mlDaysWide .mlVerticalArrow{height:10px;line-height:10px}
+/* V2: stage colours and numbers, with the full labels in one shared legend.
+   Separate sequence chips encode the resampling dimension independently. */
+.mlStageLegend{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:8px 12px;border:1px solid var(--ml-line);background:var(--ml-surface);border-radius:9px}
+.mlStageLegend>strong{font-size:10px;line-height:20px;text-transform:uppercase;letter-spacing:.04em;color:var(--ml-muted);flex-shrink:0}
+.mlStageLegendItems{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px 9px;flex:1;min-width:0}
+.mlStageLegendItems>span{display:flex;align-items:center;gap:4px;color:var(--ml-ink);font-size:10px;line-height:1.2;min-width:0}
+.mlStageLegendItems b{display:grid;place-items:center;flex:0 0 19px;height:19px;border-radius:4px;background:var(--stage-color);color:#fff;font-size:10px;font-weight:750}
+.mlCompact .mlWeek{min-width:780px}
+.mlCompactDays{min-height:85px}
+.mlCompactDays .mlDay{padding:5px 10px 24px}
+.mlCompactDays .mlDayHead{justify-content:flex-start;gap:6px;margin-bottom:3px;height:22px}
+.mlCompactDays .mlDayHead b{margin-right:auto}
+.mlCompactNodeGrid{position:relative;display:grid;gap:12px 16px;max-width:400px;margin:auto;align-items:stretch}
+.midLifecycle .mlCompactNode{display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;z-index:2;width:100%;min-width:0;min-height:48px!important;padding:4px 3px!important;gap:3px;background:color-mix(in srgb,var(--stage-color) 7%,var(--ml-surface))!important;border:1px solid color-mix(in srgb,var(--stage-color) 40%,var(--ml-line))!important;border-radius:8px!important;box-shadow:0 1px 2px #00000009!important;line-height:1.15!important;color:var(--ml-ink)!important}
+.mlCompactNumber{background:var(--stage-color);color:#fff;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;font-size:13px;font-weight:750;font-variant-numeric:tabular-nums}
+.mlCompactRepeat{position:absolute;top:3px;right:3px;font-size:9px;font-weight:700;color:var(--ml-muted)}
+.mlCompactSequences{display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;min-height:12px;line-height:1}
+.mlCompactSequences .mlSeq{font-size:8px;min-width:15px;padding:0 2px;line-height:1.25}
+.midLifecycle .mlCompactNode:hover,.midLifecycle .mlCompactNode:focus-visible{border-color:var(--stage-color)!important;outline:2px solid color-mix(in srgb,var(--stage-color) 30%,transparent);outline-offset:1px}
+.mlCompact.mlFocused .mlFamilyHeader{padding:8px 13px;min-height:0}
+.mlCompact .mlFamilyHeader{border:0}
+@media(max-width:1100px){.mlStageLegendItems{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){.mlStageLegendItems{grid-template-columns:repeat(2,minmax(0,1fr))}}

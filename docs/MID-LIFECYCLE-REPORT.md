@@ -21,3 +21,6 @@ The Report → MID Lifecycle screen shows the recorded lifecycle of one to five 
 2. Verify late resamples outside the search range are plotted, one MID remains one MID, exact timestamp/IST date and repeated stages group correctly, final marker distinct from stage approval.
 3. Verify tooltips, chronological arrows, date windows, long histories, responsive horizontal calendar scrolling, light/dark themes and keyboard interaction.
 4. Preview using synthetic data only. Main and the running database remain unchanged until separately approved.
+
+## Version 2 (compact)
+The distinct Report → MID Lifecycle v2 option shares the same search, read-only backend, and grouping semantics as v1. It uses numbered coloured stage symbols with a single stage legend rather than repeating labels. The small S0/Rn badges retain sequence identity, and repeated occurrences retain their count and exact tooltip evidence. Graph arrows follow a serpentine compact layout inside each active day and route to the next date without crossing other MIDs. Version 1 remains available unchanged.

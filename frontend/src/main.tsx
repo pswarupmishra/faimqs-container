@@ -34,6 +34,7 @@ import ILog from "./ILog";
 import TatReport from "./TatReport";
 import MidCalendarReport from "./MidCalendarReport";
 import DailyReport from "./DailyReport";
+import WorklistReport from "./WorklistReport";
 import ElementReports from "./ElementReports";
 import TatSummaryReport from "./TatSummaryReport";
 import {useReportScope} from "./ReportScope";
@@ -415,7 +416,7 @@ const r = await apiFetch(API + url, {
               : tab === "analysis"
                 ? "Batch & Quality Analysis"
               : tab === "report"
-                ? (reportSection==="daily"?"Daily Report":reportSection==="elements"?"Element Reports":reportSection==="calendar"?"MID Calendar":reportSection==="ilog"?"iLog":reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="tat-summary"?"TAT Summary":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
+                ? (reportSection==="worklist"?"Worklist":reportSection==="daily"?"Daily Report":reportSection==="elements"?"Element Reports":reportSection==="calendar"?"MID Calendar":reportSection==="ilog"?"iLog":reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="tat-summary"?"TAT Summary":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
                 : tab === "users"
                   ? "User Management"
                 : tab === "docs"
@@ -430,7 +431,7 @@ const r = await apiFetch(API + url, {
     breadcrumbs.push({label:tab==='detail'?'Batch Quality Record':'New Receipt',icon:'receipts'});
   }else if(tab==='report'){
     breadcrumbs.push({label:'Report',icon:'report',go:()=>{setReportSection('sample');navigateBreadcrumb('report');}});
-    const section=reportSection==='daily'?{label:'Daily Report',icon:'report'}:reportSection==='elements'?{label:'Element Reports',icon:'analysis'}:reportSection==='calendar'?{label:'MID Calendar',icon:'tat'}:reportSection==='ilog'?{label:'iLog',icon:'report'}:reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='tat-summary'?{label:'TAT Summary',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
+    const section=reportSection==='worklist'?{label:'Worklist',icon:'report'}:reportSection==='daily'?{label:'Daily Report',icon:'report'}:reportSection==='elements'?{label:'Element Reports',icon:'analysis'}:reportSection==='calendar'?{label:'MID Calendar',icon:'tat'}:reportSection==='ilog'?{label:'iLog',icon:'report'}:reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='tat-summary'?{label:'TAT Summary',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
     breadcrumbs.push(section);
   }else if(tab==='sqi'||tab==='attention'){
     const section=tab==='sqi'?sqiSection:attentionSection;
@@ -477,7 +478,7 @@ const r = await apiFetch(API + url, {
           </nav>}{k === "attention" && tab === "attention" && <nav className="sqiSidebarSubmenu" aria-label="Attention Engine submenu">
             <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}><SidebarIcon name="docs"/><span>Documents</span></button>
             <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}><SidebarIcon name="workbook"/><span>Workbook</span></button>
-          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["calendar","MID Calendar"],["daily","Daily Report"],["elements","Element Reports"],["ilog","iLog"],["tat","TAT Report"],["tat-summary","TAT Summary"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"||key==="tat-summary"||key==="calendar"?"tat":key==="supplier"||key==="elements"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
+          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["calendar","MID Calendar"],["daily","Daily Report"],["worklist","Worklist"],["elements","Element Reports"],["ilog","iLog"],["tat","TAT Report"],["tat-summary","TAT Summary"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"||key==="tat-summary"||key==="calendar"?"tat":key==="supplier"||key==="elements"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
         ))}
         <div className="asideFoot">
           FERRO ALLOY STORE
@@ -1707,6 +1708,7 @@ function SupplierPerformanceReport({ materials, suppliers, scopeQuery }: any) {
 }
 
 function ReportPage({section,...props}:any){
+ if(section==='worklist')return <WorklistReport userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='daily')return <DailyReport userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='elements')return <ElementReports userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='calendar')return <MidCalendarReport userId={props.userId} api={API} fetcher={apiFetch}/>;

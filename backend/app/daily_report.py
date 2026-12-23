@@ -6,6 +6,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from openpyxl import Workbook
+from .report_excel import visible_groups, style_report_grid, report_scope_sheet, workbook_response
 
 from .database import get_db
 from .date_scope import date_scope
@@ -142,3 +144,51 @@ def daily_report(
                             Disposition.decided_at).filter(Disposition.receipt_id.in_(members)).all()
     return {"date_from": date_from, "date_to": date_to,
             **group_daily(summarize_daily(receipts, samples, dispositions))}
+
+# Flatten the grouped on-screen headings so every Excel filter has a unique label.
+OUTCOME_LABELS = {
+    "ACCEPTED": "Accepted", "ACCEPTED_WITH_DEVIATION": "Accepted with deviation",
+    "CONDITIONALLY_ACCEPTED": "Conditional", "REJECTED": "Rejected", "WIP": "WIP",
+}
+DAILY_LABELS = {
+    "total": "MID count",
+    "initial_created": "Sampling — Sampling done (Received)",
+    "no_initial": "Sampling — Not done (Blocked)",
+    "single_pass": "Passes — Single pass",
+    "multi_pass": "Passes — Multi pass",
+    **{f"{prefix}:{outcome}": f"{label} — {OUTCOME_LABELS[outcome]}"
+       for prefix, label in (("single_pass", "Single pass · Disposition"),
+                              ("multi_pass", "Multi pass · Disposition"),
+                              ("combined", "Combined · Disposition"))
+       for outcome in PASS_OUTCOMES},
+    "marked_final": "Marking — Marked Final",
+    "pending_final": "Marking — Pending Marked Final",
+    "marking_wip": "Marking — WIP",
+    "finalized": "Lifecycle — Full lifecycle completed",
+    "lifecycle_pending": "Lifecycle — Pending",
+}
+
+
+@router.post("/daily/export")
+def export_daily(payload: dict, date_from: date, date_to: date,
+                 store_ids: str | None = None, db: Session = Depends(get_db)):
+    report = daily_report(store_ids=store_ids, db=db, date_from=date_from, date_to=date_to)
+    rows = visible_groups(report, payload)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Daily report"
+    ws.append(["Date", "Supplier name", "Ferroalloy name", *DAILY_LABELS.values()])
+    for row in rows:
+        ws.append([row["date"], row["supplier_name"], row["material_name"],
+                   *(row["counts"][key] for key in DAILY_LABELS)])
+    style_report_grid(ws)
+    report_scope_sheet(wb, [
+        ("From (IST)", date_from.isoformat()),
+        ("To (IST)", date_to.isoformat()),
+        ("Location scope", "All locations" if store_ids is None else store_ids or "No locations selected"),
+        ("Visible grouped rows", len(rows)),
+        ("Excluded location mismatches", report["excluded"]),
+        ("Cohort", "Original sequence-0 MID receipt date; later resamples update the original group."),
+        ("Filtered MID count", sum(row["counts"]["total"] for row in rows)),
+    ])
+    return workbook_response(wb, f"FAiQMS-daily-{date_from}-{date_to}.xlsx")

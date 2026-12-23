@@ -7,18 +7,14 @@ always current (not a retroactive status snapshot).
 """
 from collections import defaultdict
 from datetime import date, datetime, timedelta
-from io import BytesIO
 import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 from openpyxl import Workbook
 from openpyxl.comments import Comment
-from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
 
 from .database import get_db
 from .date_scope import identity, within, IST_OFFSET
@@ -26,6 +22,7 @@ from .executive_dimensions import lifecycle_bucket
 from .models import (Receipt, Sample, TestResult, Disposition, ReceiptWorkflowLog, Material, Supplier,
                      SpecificationAttribute, QualityAttribute)
 from .report_scope import parse_scope
+from .report_excel import visible_groups, style_report_grid, report_scope_sheet, workbook_response
 from .tat_report import TERMINAL
 from .worklist_report import classify, PENDING
 
@@ -312,28 +309,21 @@ def worked_example(row, key):
 @router.post("/resampling-workload/export")
 def export_workload(payload:dict,date_from:date,date_to:date,basis:Basis="mr",store_ids:str|None=None,db:Session=Depends(get_db)):
     report=build_report(db,date_from,date_to,basis,store_ids)
-    selected=payload.get("groups")
-    if not isinstance(selected,list) or any(not isinstance(g,list) or len(g)!=3 or not all(isinstance(x,str) for x in g) for g in selected):
-        raise HTTPException(400,"Invalid visible groups")
-    lookup={(r["date"].isoformat(),r["supplier_id"],r["material_id"]):r for r in report["rows"]}
-    rows=[lookup[key] for key in dict.fromkeys(tuple(g) for g in selected) if key in lookup]
+    rows=visible_groups(report,payload)
     keys=[k for k in METRICS if basis=="mr" or k not in ACTIVITY_OMIT]
     wb=Workbook(); ws=wb.active;ws.title="Resampling workload"
     headers=["MID date" if basis=="mr" else "Activity date","Supplier name","Ferroalloy name",*(METRICS[k][0] for k in keys)]
     ws.append(headers)
     for row in rows:
         ws.append([row["date"],row["supplier_name"],row["material_name"],*(row["counts"][k] for k in keys)])
-        ws.cell(ws.max_row,1).number_format="dd mmm yyyy"
-        ws.cell(ws.max_row,2).data_type="s";ws.cell(ws.max_row,3).data_type="s"
-    ws.freeze_panes="D2";ws.auto_filter.ref=ws.dimensions
+    style_report_grid(ws)
     for i,k in enumerate((*DIMENSIONS,*keys),1):
-        cell=ws.cell(1,i);cell.font=Font(bold=True,color="FFFFFF");cell.fill=PatternFill("solid",fgColor="24456B")
+        cell=ws.cell(1,i)
         logic=report["metrics"][k]["logic"]
         examples=[]
         for j,row in enumerate(rows[:3],1):
             examples.append(f"Row {j}: {worked_example(row,k)}")
         cell.comment=Comment(logic+"\n"+"\n".join(examples),"FAiQMS")
-        ws.column_dimensions[get_column_letter(i)].width=28
     total=aggregate([m for row in rows for m in row["mids"]],basis)
     summary=wb.create_sheet("Filtered totals")
     summary.append(["Date basis",basis]);summary.append(["From",date_from]);summary.append(["To",date_to])
@@ -349,6 +339,11 @@ def export_workload(payload:dict,date_from:date,date_to:date,basis:Basis="mr",st
             for c in detail[detail.max_row]:
                 if isinstance(c.value,str):c.data_type="s"
     detail.freeze_panes="E2";detail.auto_filter.ref=detail.dimensions
-    out=BytesIO();wb.save(out);out.seek(0)
-    return StreamingResponse(out,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                             headers={"Content-Disposition":"attachment; filename=FAiQMS-resampling-workload.xlsx"})
+    report_scope_sheet(wb, [
+        ("Date basis", basis), ("From (IST)", date_from.isoformat()),
+        ("To (IST)", date_to.isoformat()),
+        ("Location scope", "All locations" if store_ids is None else store_ids or "No locations selected"),
+        ("Visible grouped rows", len(rows)), ("Excluded location mismatches", report["excluded"]),
+        ("Current state generated at (UTC)", report["generated_at"]),
+    ])
+    return workbook_response(wb, f"FAiQMS-resampling-workload-{date_from}-{date_to}.xlsx")

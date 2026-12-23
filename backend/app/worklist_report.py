@@ -5,23 +5,20 @@ today's status. Legacy chains whose history cannot be reconstructed are unknown.
 """
 from collections import defaultdict
 from datetime import date, datetime, timedelta
-from io import BytesIO
 import json
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
 
 from .database import get_db
 from .date_scope import IST_OFFSET, identity, within
 from .executive_dimensions import lifecycle_bucket
 from .models import Receipt, ReceiptWorkflowLog, Sample, Disposition, TestResult, Material, Supplier
 from .report_scope import parse_scope
+from .report_excel import visible_groups, style_report_grid, report_scope_sheet, workbook_response
 from .workflow_log import SAMPLE_RANK
 
 router = APIRouter(prefix="/api/v1/reports", tags=["MID Worklist"])
@@ -318,40 +315,19 @@ def worklist(as_of: date | None = None, date_from: date | None = None, date_to: 
 def export_worklist(payload: dict, as_of: date | None = None, date_from: date | None = None,
                     date_to: date | None = None, store_ids: str | None = None, db: Session = Depends(get_db)):
     report = build_report(db, as_of, date_from, date_to, store_ids)
-    # Export visible groups in the client's displayed sort order, recomputed server-side.
-    selected = payload.get("groups")
-    if not isinstance(selected, list) or any(not isinstance(g, list) or len(g) != 3 or not all(isinstance(x,str) for x in g) for g in selected):
-        raise HTTPException(400, "Invalid visible groups")
-    lookup = {(r["date"].isoformat(),r["supplier_id"],r["material_id"]):r for r in report["rows"]}
-    rows = [lookup[key] for key in dict.fromkeys(tuple(g) for g in selected) if key in lookup]
+    rows = visible_groups(report, payload)
     wb = Workbook()
     ws = wb.active
     ws.title = "MID Worklist"
     ws.append(["MID Date", "Supplier name", "Ferroalloy name", *LABELS.values()])
     for r in rows:
-        ws.append([r["date"],r["supplier_name"],r["material_name"],*(r["counts"][k] for k in LABELS)])
-        ws.cell(ws.max_row,1).number_format = "dd mmm yyyy"
-    for cell in ws[1]:
-        cell.font = Font(bold=True,color="FFFFFF")
-        cell.fill = PatternFill("solid",fgColor="24456B")
-    for i in range(1,ws.max_column+1):
-        ws.column_dimensions[get_column_letter(i)].width = 25 if i>3 else 32
-    # Force all names to literal text, including names starting with '='.
-    for row in ws.iter_rows(min_row=2,min_col=2,max_col=3):
-        for cell in row:
-            cell.data_type = "s"
-    ws.freeze_panes = "D2"
-    ws.auto_filter.ref = ws.dimensions
-    notes = wb.create_sheet("Report scope")
-    notes.append(["As of (IST)",report["as_of"].isoformat()])
-    notes.append(["Cutoff (UTC)",report["cutoff"]])
-    notes.append(["Excluded location mismatches", report["excluded"]])
-    notes.append(["Total MIDs","Completed + Pending + History unavailable"])
-    notes.append(["Pending","Sum of mutually exclusive pending stage counts"])
-    notes.column_dimensions["A"].width=35
-    notes.column_dimensions["B"].width=70
-    output=BytesIO()
-    wb.save(output)
-    output.seek(0)
-    return StreamingResponse(output,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition":f'attachment; filename="FAiQMS-worklist-{report["as_of"]}.xlsx"'})
+        ws.append([r["date"], r["supplier_name"], r["material_name"], *(r["counts"][k] for k in LABELS)])
+    style_report_grid(ws)
+    report_scope_sheet(wb, [
+        ("As of (IST)", report["as_of"].isoformat()),
+        ("Cutoff (UTC)", report["cutoff"]),
+        ("Excluded location mismatches", report["excluded"]),
+        ("Total MIDs", "Completed + Pending + History unavailable"),
+        ("Pending", "Sum of mutually exclusive pending stage counts"),
+    ])
+    return workbook_response(wb, f'FAiQMS-worklist-{report["as_of"]}.xlsx')

@@ -5,6 +5,7 @@ import DailyGridColumnFilter from './DailyGridColumnFilter';
 import {Column,ColumnFilters,ColumnFilter,GridSort,uniqueValues,visibleRows} from './dailyGridFilters';
 import {Basis,Row,Mid,numericKeys,omittedActivity,aggregateRows,contributing,groupKey,worked} from './resamplingWorkloadMath';
 import './daily-report.css';
+import {downloadReportExcel} from './reportExcel';
 import './worklist-report.css';
 import './resampling-workload.css';
 
@@ -80,7 +81,9 @@ export default function ResamplingWorkload({userId,api,fetcher}:{userId:string;a
  const showInfo=(k:string)=>{setOpenColumn(null);setInfo(k)};
  const label=(k:string)=>byKey.get(k)?.label??report?.metrics[k]?.label??visualDocs[k]?.label??k;
  const explain=(k:string)=><Info label={label(k)} onClick={()=>showInfo(k)}/>;
- const exportExcel=async()=>{setExporting(true);setExportError('');try{const response=await fetcher(api+'/reports/resampling-workload/export?'+params,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({groups:rows.map(groupKey)})});if(!response.ok)throw Error('Unable to export workload.');const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download='FAiQMS-resampling-workload-'+from+'-'+to+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){setExportError(e instanceof Error?e.message:'Export failed')}finally{setExporting(false)}};
+ const exportExcel=async()=>{setExporting(true);setExportError('');try{
+   await downloadReportExcel(fetcher,api+'/reports/resampling-workload/export',params,rows.map(groupKey),'FAiQMS-resampling-workload-'+from+'-'+to+'.xlsx');
+ }catch(e){setExportError(e instanceof Error?e.message:'Export failed')}finally{setExporting(false)}};
  const tone=(v:number|null)=>v===null?'rwHeatNone':matrixMetric==='rate'?(v>=upper?'rwHeatHigh':v>=lower?'rwHeatMedium':'rwHeatLow'):(v===0?'rwHeatNone':v/matrix.max>=.66?'rwHeatHigh':v/matrix.max>=.33?'rwHeatMedium':'rwHeatLow');
  const outcomeLabel=(k:string)=>report?.outcome_labels[k]??k;
  const stageLabel=(k:string)=>k==='completed'?'Lifecycle completed':report?.pending_labels[k]??k;
@@ -123,7 +126,7 @@ export default function ResamplingWorkload({userId,api,fetcher}:{userId:string;a
      <section className="dailyReportPanel rwChart"><div className="rwTitle"><h3>Additional tests by element</h3>{explain('elements')}</div><BarList items={totals.elements.filter(v=>v.count>0).sort((a,b)=>b.count-a.count)} empty="No additional recorded results."/></section>
      <section className="dailyReportPanel rwChart"><div className="rwTitle"><h3>Additional tests by location</h3>{explain('locations')}</div><BarList items={totals.locations.filter(v=>v.count>0).sort((a,b)=>b.count-a.count)} empty="No additional recorded results."/></section>
     </div>
-    <section className="dailyReportPanel"><header className="dailyReportHeader"><div><h2>Resampling workload detail</h2><span>{rows.length} of {report.rows.length} grouped rows</span></div><button type="button" disabled={exporting||!rows.length} onClick={()=>void exportExcel()}>{exporting?'Exporting…':'Export Excel'}</button><small>ⓘ shows definitions and the first three visible row calculations.</small></header>
+    <section className="dailyReportPanel"><header className="dailyReportHeader"><div><h2>Resampling workload detail</h2><span>{rows.length} of {report.rows.length} grouped rows</span></div><button className="reportExcelButton" type="button" disabled={loading||exporting||!rows.length} onClick={()=>void exportExcel()}>{exporting?'Exporting…':'Export Excel'}</button><small>ⓘ shows definitions and the first three visible row calculations.</small></header>
      {(hasFilters||sort)&&<div className="dailyReportFilterStatus"><span>{Object.keys(filters).map(k=><span key={k} className="dailyReportActiveFilter">{label(k)}<button aria-label={'Remove '+label(k)+' filter'} onClick={()=>update(k,null)}>×</button></span>)}{sort&&<span className="dailyReportActiveFilter">{label(sort.key)} {sort.direction==='asc'?'↑':'↓'}<button aria-label="Clear sorting" onClick={()=>setSort(null)}>×</button></span>}</span>{hasFilters&&<button onClick={clear}>Clear all filters</button>}</div>}
      {exportError&&<div role="alert" className="dailyReportMessage">{exportError}</div>}
      <div className="dailyReportScroll" tabIndex={0} role="region" aria-label="Resampling workload grid"><table className="dailyReportTable worklistTable"><thead><tr>{columns.map(c=><th key={c.key} scope="col" className={css(c)} aria-sort={sort?.key===c.key?(sort.direction==='asc'?'ascending':'descending'):undefined}><div className="worklistColumnHeader"><DailyGridColumnFilter columnKey={c.key} label={c.label} kind={c.kind} format={c.format} values={options.get(c.key)??[]} filter={filters[c.key]} sort={sort} open={openColumn===c.key} disabled={!report.rows.length} onOpen={()=>setOpenColumn(c.key)} onClose={()=>setOpenColumn(null)} onApply={v=>update(c.key,v)} onSort={setSort}>{c.label}</DailyGridColumnFilter>{explain(c.key)}</div></th>)}</tr></thead><tbody>

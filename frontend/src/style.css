@@ -205,7 +205,7 @@ svg text{font-family:var(--classic-font)}
 .workflowLogScroll{max-height:480px;overflow:auto;border:1px solid #d5e2ef;border-radius:7px;overscroll-behavior:contain}
 .workflowLogScroll:focus-visible{outline:2px solid #0b4fae;outline-offset:2px}
 .workflowLogTable{width:100%;min-width:445px;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:calc(12px * var(--user-font-scale, 1))}
-.workflowLogTable th{position:sticky;top:0;z-index:1;background:#eaf3ff;color:#10466b;font-size:calc(11px * var(--user-font-scale, 1));font-weight:650;text-transform:none;letter-spacing:normal;line-height:1.4}
+.workflowLogTable thead th{position:sticky;top:0;z-index:1;background:#eaf3ff;color:#10466b;font-size:calc(11px * var(--user-font-scale, 1));font-weight:650;text-transform:none;letter-spacing:normal;line-height:1.4}
 .workflowLogTable th:nth-child(1){width:29%}.workflowLogTable th:nth-child(2){width:33%}.workflowLogTable th:nth-child(3){width:17%}.workflowLogTable th:nth-child(4){width:21%}
 .workflowLogTable th,.workflowLogTable td{padding:8px 7px;border-bottom:1px solid #e4ebf2;vertical-align:top;overflow-wrap:anywhere;line-height:1.45}
 .workflowLogTable td{font-size:calc(12px * var(--user-font-scale, 1));font-weight:400;color:#334a60}.workflowLogTable tr:last-child td{border-bottom:0}

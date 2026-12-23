@@ -4,6 +4,7 @@ import {useReportLocations} from './ReportScope';
 import DailyGridColumnFilter from './DailyGridColumnFilter';
 import {Column,ColumnFilters,ColumnFilter,GridSort,uniqueValues,visibleRows,sumNodeCounts} from './dailyGridFilters';
 import './daily-report.css';
+import {downloadReportExcel} from './reportExcel';
 
 type Node = {key:string; label:string; tone:string};
 type Group = {label:string; nodes:Node[]};
@@ -62,14 +63,15 @@ export default function DailyReport({userId,api,fetcher}:{userId:string;api:stri
   const [report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(true);
   const [error,setError]=useState(''),[attempt,setAttempt]=useState(0);
   const [columnFilters,setColumnFilters]=useState<ColumnFilters>({}),[sort,setSort]=useState<GridSort>(null),[openColumn,setOpenColumn]=useState<string|null>(null);
+  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
   const {locations,selected,change,busy,error:locationError,setAttempt:setLocationAttempt}=useReportLocations('report-daily',userId,api,fetcher);
   const stores=selected?.join(',')??null;
-  useEffect(()=>{setColumnFilters({});setSort(null);setOpenColumn(null)},[from,to,stores]);
+  const params=useMemo(()=>{const p=new URLSearchParams({date_from:from,date_to:to});if(stores!==null)p.set('store_ids',stores);return p.toString()},[from,to,stores]);
+  useEffect(()=>{setColumnFilters({});setSort(null);setOpenColumn(null);setExportError('')},[params]);
   useEffect(()=>{
     const controller=new AbortController();let active=true;
     setReport(null);setLoading(true);setError('');
     if(from>to){setError('Select an end date on or after the start date.');setLoading(false);return()=>{active=false;controller.abort()}}
-    const params=new URLSearchParams({date_from:from,date_to:to});if(stores!==null)params.set('store_ids',stores);
     fetcher(api+'/reports/daily?'+params,{signal:controller.signal})
       .then(async response=>{
         const body=await response.json();
@@ -80,13 +82,16 @@ export default function DailyReport({userId,api,fetcher}:{userId:string;api:stri
       .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Unable to load daily report.')})
       .finally(()=>{if(active)setLoading(false)});
     return()=>{active=false;controller.abort()};
-  },[from,to,stores,api,fetcher,attempt]);
+  },[from,to,params,api,fetcher,attempt]);
   const options=useMemo(()=>new Map(columns.map(column=>[column.key,uniqueValues(report?.rows??[],column)])),[report]);
   const rows=useMemo(()=>visibleRows(report?.rows??[],columns,columnFilters,sort),[report,columnFilters,sort]);
   const hasFilters=Object.keys(columnFilters).length>0;
   const totals=useMemo(()=>report?(hasFilters?sumNodeCounts(rows,nodeKeys):report.totals):undefined,[report,hasFilters,rows]);
   const updateFilter=(key:string,filter:ColumnFilter|null)=>setColumnFilters(previous=>{const next={...previous};if(filter)next[key]=filter;else delete next[key];return next});
   const clearFilters=()=>{setColumnFilters({});setOpenColumn(null)};
+  const exportExcel=async()=>{setExporting(true);setExportError('');try{
+    await downloadReportExcel(fetcher,api+'/reports/daily/export',params,rows.map(r=>[r.date,r.supplier_id,r.material_id]),'FAiQMS-daily-'+from+'-'+to+'.xlsx');
+  }catch(e){setExportError(e instanceof Error?e.message:'Export failed')}finally{setExporting(false)}};
   const renderHeader=(key:string,label:string,className:string)=>{
     const column=columnMap.get(key)!;
     return <th key={key} scope="col" className={className} aria-sort={sort?.key===key?(sort.direction==='asc'?'ascending':'descending'):undefined}>
@@ -106,11 +111,13 @@ export default function DailyReport({userId,api,fetcher}:{userId:string;api:stri
       <header className="dailyReportHeader">
         <div><h2>{formatDate(from)}{from!==to?' – '+formatDate(to):''}</h2>
           <span>{loading?'Loading receipts…':totals?formatCount(totals.total)+(hasFilters?' of '+formatCount(report!.totals.total):'')+' unique MIDs':'Daily receipt cohort'}</span></div>
+        <button className="reportExcelButton" type="button" onClick={()=>void exportExcel()} disabled={!report||loading||!rows.length||exporting}>{exporting?'Exporting…':'Export Excel'}</button>
         <small>Filter or sort any column from its header. Scroll horizontally to see every Sankey node.</small>
       </header>
       {report&&(hasFilters||sort)&&<div className="dailyReportFilterStatus"><span>{formatCount(rows.length)} of {formatCount(report.rows.length)} grouped rows
         {Object.keys(columnFilters).map(key=><span className="dailyReportActiveFilter" key={key}>{columnMap.get(key)?.label}<button type="button" aria-label={'Remove '+columnMap.get(key)?.label+' filter'} onClick={()=>updateFilter(key,null)}>×</button></span>)}
         {sort&&<span className="dailyReportActiveFilter">{columnMap.get(sort.key)?.label} {sort.direction==='asc'?'↑':'↓'}<button type="button" aria-label="Clear sorting" onClick={()=>setSort(null)}>×</button></span>}</span>{hasFilters&&<button type="button" onClick={clearFilters}>Clear all filters</button>}</div>}
+      {exportError&&<div className="dailyReportMessage" role="alert">{exportError}</div>}
       {error?<div className="dailyReportMessage" role="alert">{error} <button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry</button></div>:
       <div className="dailyReportScroll" tabIndex={0} role="region" aria-label="Daily Sankey data, scroll horizontally for all columns">
         <table className="dailyReportTable" aria-label="Daily MID Sankey reconciliation">

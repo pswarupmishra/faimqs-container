@@ -59,33 +59,7 @@
 .ilogFilters > label :is(input,select), .ilogFilters > button {min-height:38px;font-size:calc(13px * var(--user-font-scale,1))}
 .ilogFilters .executiveLocationPicker {width:220px;max-width:100%}
 
-.ilogBorderSwitch {
-  display:inline-flex;
-  margin-left:auto;
-  gap:2px;
-  padding:3px;
-  border-radius:12px;
-  background:rgba(128,134,150,.14);
-}
-.ilogBorderSwitch + .ilogPager {margin-left:0}
-.ilogToolbar .ilogBorderSwitch button {
-  display:grid;
-  place-items:center;
-  width:38px;
-  height:32px;
-  padding:0;
-  border:0;
-  border-radius:9px;
-  color:var(--ap-secondary);
-  background:transparent;
-  box-shadow:none;
-}
-.ilogToolbar .ilogBorderSwitch button:hover {background:rgba(128,134,150,.16)}
-.ilogToolbar .ilogBorderSwitch button[aria-pressed=true] {
-  background:var(--ap-card);
-  box-shadow:0 1px 4px #0002;
-}
-.ilogToolbar .ilogBorderSwitch button:not(:first-child)[aria-pressed=true] {color:var(--ap-blue)}
+.reportBorderSwitch + .ilogPager {margin-left:0}
 .tablewrap table.ilogBordered {border-collapse:collapse}
 .tablewrap table.ilogBordered :is(th,td) {border:1px solid rgba(130,143,163,.35) !important}
 .tablewrap table.ilogDividersOnly,

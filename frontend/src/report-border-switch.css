@@ -1,0 +1,26 @@
+.reportBorderSwitch {
+  display:inline-flex;
+  margin-left:auto;
+  gap:2px;
+  padding:3px;
+  border-radius:12px;
+  background:rgba(128,134,150,.14);
+}
+.reportBorderSwitch[role=group] button {
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:32px;
+  padding:0;
+  border:0;
+  border-radius:9px;
+  color:var(--ap-secondary);
+  background:transparent;
+  box-shadow:none;
+}
+.reportBorderSwitch[role=group] button:hover {background:rgba(128,134,150,.16)}
+.reportBorderSwitch[role=group] button[aria-pressed=true] {
+  background:var(--ap-card);
+  box-shadow:0 1px 4px #0002;
+}
+.reportBorderSwitch[role=group] button:not(:first-child)[aria-pressed=true] {color:var(--ap-blue)}

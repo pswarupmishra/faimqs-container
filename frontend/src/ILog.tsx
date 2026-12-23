@@ -6,13 +6,7 @@ import LocationTreeFilter from './LocationTreeFilter';
 import {useReportLocations} from './ReportScope';
 import './ilog.css';
 import {FilterHeader,filterRequest,labels,type FilterControls,type Filters} from './ILogFilter';
-
-const borderModes = [
-  ['standard','Standard table'],
-  ['grid','Full grid with MID dividers'],
-  ['dividers','MID dividers only'],
-] as const;
-type BorderMode = typeof borderModes[number][0];
+import ReportBorderSwitch,{type BorderMode} from './ReportBorderSwitch';
 
 type Entry = {
   id:string; mr:string|null; receipt:string; sample:string|null; final_sample:'Y'|'N'; final_sample_status:string|null; sequence:number;
@@ -165,23 +159,7 @@ export default function ILog({api, fetcher,userId}:{api:string; fetcher:typeof f
           <span className="ilogPageCount">{pivot && <>{new Set(data.rows.map(row=>row.mr||row.receipt)).size} MIDs · </>}
             {data.rows.length.toLocaleString()} {data.rows.length===1?'event':'events'} on this page
           </span>
-          {!pivot && <div className="ilogBorderSwitch" role="group" aria-label="Table borders">
-            {borderModes.map(([mode,label])=>
-              <button key={label} type="button" aria-label={label} title={label}
-                aria-pressed={borderMode===mode} onClick={()=>setBorderMode(mode)}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
-                  {mode==='dividers' ? <>
-                    <path d="M4 5h.1M12 5h.1M20 5h.1M4 12h.1M12 12h.1M20 12h.1" strokeLinecap="round" strokeWidth="2.6" opacity=".5"/>
-                    <path d="M3 19h18" strokeWidth="3.5" strokeLinecap="round"/>
-                  </> : <>
-                  <rect x="2.5" y="3.5" width="19" height="17" rx="2.5"/>
-                  <path d="M3 9h18M3 14.5h18" opacity={mode==='grid'?1:0.45}/>
-                  {mode==='grid' && <><path d="M9 4v16M15 4v16"/><path d="M3 14.5h18" strokeWidth="2.5"/></>}
-                  </>}
-                </svg>
-              </button>)}
-          </div>}
+          {!pivot && <ReportBorderSwitch group="MID" borderMode={borderMode} setBorderMode={setBorderMode}/>}
           <nav className="ilogPager" aria-label="Workflow history pages">
             <button aria-label="Previous page" disabled={page===1} onClick={()=>setPage(page-1)}>
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>

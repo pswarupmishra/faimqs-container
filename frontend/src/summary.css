@@ -28,3 +28,20 @@
 .summaryResults .tablewrap>table{font-size:calc(11px * var(--user-font-scale,1));line-height:1.25}.summaryResults .tablewrap>table>thead>tr>th{padding:7px 8px;vertical-align:middle}.summaryResults .tablewrap>table>tbody>tr>td{padding:5px 8px;vertical-align:middle}.summaryResults .summaryCode{margin-top:3px;font-size:calc(9px * var(--user-font-scale,1));gap:4px}.summaryResults .summaryAiExplain{padding:2px 4px;font-size:calc(7px * var(--user-font-scale,1))}.summaryResults .summaryAiExplain svg{width:11px;height:11px}.summaryResults .summaryFinalBadge,.summaryResults .summaryPassBadges>span{font-size:calc(8px * var(--user-font-scale,1));padding:2px 4px;line-height:1.2}.summaryResults .summaryFinalBadge,.summaryResults .summaryPassBadges{margin-top:3px}.summaryResults .summaryPareto{width:106px;min-width:106px}.summaryResults .summaryPareto svg{height:42px;width:106px}.summaryResults .summaryProgressDivider{padding-right:12px!important}.summaryResults .summaryChartGear{width:20px;height:20px;padding:2px;border-radius:6px}.summaryResults .summaryUnit{font-size:calc(8px * var(--user-font-scale,1));margin-top:2px}.summaryGridActions{display:flex;align-items:flex-end;gap:10px}.summaryExcelExport{display:flex;align-items:center;gap:8px;position:relative}.summaryExcelButton{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;padding:7px;border:1px solid #dce8e1;border-radius:11px;background:#f0f6f2;color:#4c7f63;cursor:pointer}.summaryExcelButton:hover{background:#e3f0e8;color:#286544}.summaryExcelButton:focus-visible{outline:2px solid #398262;outline-offset:2px}.summaryExcelButton:disabled{opacity:.45;cursor:default}.summaryExcelButton .summarySpinner{margin:0}.summaryExportError{position:absolute;right:0;top:42px;z-index:5;min-width:220px;max-width:320px;padding:9px 12px;border:1px solid #e6ccd0;border-radius:9px;background:#fff5f6;color:#a35764;font-size:calc(11px * var(--user-font-scale,1));white-space:normal}@media(max-width:650px){.summaryGridActions{width:100%}.summaryGridActions>label{flex:1}.summaryResultsHeading input{min-width:0;width:100%}}
 
 .summaryChartVisibility{display:flex;align-items:flex-start;gap:11px;margin:0 24px 20px;padding:14px;border:1px solid #e3e8f0;border-radius:13px;background:#fafbfc;cursor:pointer}.summaryChartVisibility input{margin-top:4px;accent-color:#1675dc}.summaryHiddenChartControl{display:inline-flex;align-items:center;gap:6px;margin-left:auto}.summaryHiddenChartControl small{font-size:calc(10px * var(--user-font-scale,1));color:var(--faiqm-readable-label, #8290a4)}
+
+.summaryResults .tablewrap table[data-borders="grid"] {
+  border-collapse:collapse;
+}
+.summaryResults .tablewrap table[data-borders="grid"] :is(th,td) {
+  border:1px solid rgba(130,143,163,.35) !important;
+}
+.summaryResults .tablewrap table[data-borders="dividers"],
+.summaryResults .tablewrap table[data-borders="dividers"] :is(thead,tbody,tr,th,td) {
+  border:0 !important;
+  box-shadow:none !important;
+}
+/* Each visible row represents one supplier or material, even after filtering. */
+.summaryResults .tablewrap table:is([data-borders="grid"],[data-borders="dividers"]) tbody tr + tr > td {
+  border-top:5px solid var(--summary-row-divider,#375b88) !important;
+}
+:root[data-app-theme=dark] .summaryResults {--summary-row-divider:#90bfff}

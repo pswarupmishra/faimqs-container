@@ -11,7 +11,7 @@ def receipt(id, mid, seq=0, state="ACCEPTED", date=datetime(2026, 12, 2)):
 
 
 def sample(id, final=True, approved=True):
-    return Row(receipt_id=id, is_final=final,
+    return Row(receipt_id=id, sample_type="INITIAL", is_final=final,
                sample_status="RESULTS_APPROVED" if approved else "LAB_IN_PROGRESS")
 
 
@@ -37,16 +37,26 @@ class CalendarCountsTests(unittest.TestCase):
         decisions = [decision("a"), decision("b", "REJECTED"),
                      decision("c", "ACCEPTED_WITH_DEVIATION"), decision("d", "CONDITIONALLY_ACCEPTED"),
                      decision("e"), decision("g"), decision("i")]
-        result = summarize_calendar(receipts, samples, decisions)
+        details = {}
+        def collect(chain, samplemap, outcome):
+            details[chain[0].material_identity] = outcome
+
+        result = summarize_calendar(receipts, samples, decisions, collect)
+        counts = result["2026-12-02"]
+        self.assertEqual(len(details), counts["mid"])
+        self.assertEqual(details["M1"], "rejected")
+        for key in counts.keys() - {"mid"}:
+            self.assertEqual(list(details.values()).count(key), counts[key])
         self.assertEqual(list(result), ["2026-12-02"])
         self.assertEqual(result["2026-12-02"], {
-            "mid":8, "resampled":1, "accepted":1, "deviation":1,
-            "conditional":1, "rejected":1, "pending":1, "wip":3,
+            "mid":8, "accepted":2, "deviation":1,
+            "conditional":1, "rejected":1, "wip":3,
         })
 
-    def test_unapproved_or_mismatched_decision_not_final(self):
+    def test_missing_initial_or_mismatched_decision_not_final(self):
         receipts = [receipt("a", "M1"), receipt("b", "M2")]
-        samples = [sample("a", approved=False), sample("b")]
+        samples = [sample("a"), sample("b")]
+        samples[0].sample_type = "RETEST"
         result = summarize_calendar(receipts, samples, [decision("a"), decision("b", "REJECTED")])
         self.assertEqual(result["2026-12-02"]["wip"], 2)
         self.assertEqual(result["2026-12-02"]["accepted"], 0)

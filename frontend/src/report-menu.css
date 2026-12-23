@@ -1,0 +1,11 @@
+.app > aside .sqiSidebarSubmenu.reportMenu {margin-inline:6px 0;padding-left:4px}
+.app > aside .sqiSidebarSubmenu.reportMenu button {
+  width:100%;display:flex;align-items:center;gap:6px;text-align:left;
+  padding:7px 8px;white-space:normal;line-height:1.35;
+}
+.app > aside .reportMenu .reportGroup {justify-content:space-between;font-weight:600}
+.reportMenu .reportGroup[data-current=true] span {color:var(--lims-accent,inherit)}
+.reportMenu .reportGroup svg {flex:none}
+.reportMenu .reportGroup[aria-expanded=true] svg {transform:rotate(90deg)}
+.reportMenu .reportLinks {margin:2px 0 5px 6px;border-left:1px solid color-mix(in srgb,currentColor 18%,transparent);padding-left:5px}
+.reportMenu .reportLinks button+button {margin-top:2px}

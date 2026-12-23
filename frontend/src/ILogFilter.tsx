@@ -9,6 +9,9 @@ export const labels:Record<string,string> = {
   sample_status:'Sample status', changed_at:'Status date and time (IST)', user:'User'
 };
 export type FilterControls = {
+  columnLabels?:Record<string,string>;
+  optionsUrl?:string;
+
   api:string; fetcher:typeof fetch; from:string; to:string; storeIds:string|undefined; dateBasis:string; filters:Filters;
   apply:(key:string,value?:string[]|string)=>void;
 };
@@ -19,10 +22,10 @@ export function filterRequest(filters:Filters,signal:AbortSignal):RequestInit {
 
 export function FilterHeader({column,controls}:{column:string;controls?:FilterControls}) {
   const [anchor,setAnchor] = useState<DOMRect|null>(null);
-  const label = labels[column];
+  const label = controls?.columnLabels?.[column] ?? labels[column];
   const active = !!controls?.filters[column];
   if (!controls) return <th>{label}</th>;
-  return <th scope="col"><span className="gridHeaderContent">{label}
+  const content = <><span className="gridHeaderContent">{label}
     <button type="button" className={'gridHeaderFilterButton'+(active?' active':'')}
       aria-label={'Filter '+label+(active?' (active)':'')} aria-haspopup="dialog" aria-expanded={!!anchor}
       onClick={e=>setAnchor(e.currentTarget.getBoundingClientRect())}>
@@ -32,7 +35,8 @@ export function FilterHeader({column,controls}:{column:string;controls?:FilterCo
     </button>
   </span>
   {anchor && <FilterMenu controls={controls} column={column} anchor={anchor} close={()=>setAnchor(null)}/>}
-  </th>;
+  </>;
+  return controls.columnLabels ? content : <th scope="col">{content}</th>;
 }
 
 type Options = {values:string[]; more:boolean};
@@ -46,7 +50,7 @@ function FilterMenu({controls,column,anchor,close}:{
   const [selected,setSelected] = useState<string[]>(Array.isArray(initial)?initial:[]);
   const [options,setOptions] = useState<Options|null>(null);
   const [failed,setFailed] = useState(false);
-  const label = labels[column];
+  const label = controls?.columnLabels?.[column] ?? labels[column];
   useEffect(()=>{
     const dialog = ref.current!;
     dialog.showModal();
@@ -65,7 +69,10 @@ function FilterMenu({controls,column,anchor,close}:{
       if(from) params.set('date_from',from);
       if(to) params.set('date_to',to);
       try {
-        const response = await fetcher(api+'/reports/ilog/filter?'+params,filterRequest(filters,controller.signal));
+        const url = controls.optionsUrl
+          ? controls.optionsUrl+'&'+new URLSearchParams({options_for:column,option_search:query})
+          : api+'/reports/ilog/filter?'+params;
+        const response = await fetcher(url,filterRequest(filters,controller.signal));
         if(!response.ok) throw new Error();
         const result = await response.json();
         if(!controller.signal.aborted) setOptions(result);
@@ -74,7 +81,7 @@ function FilterMenu({controls,column,anchor,close}:{
       }
     },200);
     return ()=>{window.clearTimeout(timer);controller.abort()};
-  },[api,fetcher,filters,column,query,from,to,storeIds,dateBasis]);
+  },[api,fetcher,filters,column,query,from,to,storeIds,dateBasis,controls.optionsUrl]);
 
   const values = options?.values || [];
   const all = !!values.length && values.every(v=>selected.includes(v));
@@ -102,7 +109,7 @@ function FilterMenu({controls,column,anchor,close}:{
                 onChange={e=>toggle(values,e.target.checked)}/>
               {options.more?'Select first 100':query?'Select all matches':'Select all'}
             </label>
-            {values.map(value=><label key={value} style={{display:'flex',flexDirection:'row',alignItems:'center',gap:8,padding:5,cursor:'pointer'}}>
+            {values.map(value=><label key={value} style={{display:'flex',flexDirection:'row',alignItems:'center',gap:8,padding:5,cursor:'pointer',overflowWrap:'anywhere',whiteSpace:'normal'}}>
               <input type="checkbox" style={{width:16,height:16}} checked={selected.includes(value)}
                 onChange={e=>toggle([value],e.target.checked)}/>{value||'(Blanks)'}
             </label>)}

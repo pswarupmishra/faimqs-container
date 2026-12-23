@@ -1,0 +1,15 @@
+.permissionTree{margin:16px 0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));align-items:start}
+.permissionTree>p{grid-column:1/-1;margin:0}
+.permissionNode{border:1px solid #899bb64d;border-radius:12px;padding:12px}
+.permissionTree .permissionCheck{display:flex;align-items:center;gap:9px;flex-direction:row;padding:5px 0;cursor:pointer;font-size:.9rem}
+.permissionTree .permissionCheck input{width:16px;height:16px;margin:0;accent-color:#1466ca}
+.permissionNode>label,.permissionNode section>label{font-weight:650}
+.permissionNode summary{cursor:pointer;margin:5px 0 0 24px;font-size:.83rem}
+.permissionNode details[open] summary{padding-bottom:10px;border-bottom:1px solid #899bb64d}
+.permissionNode details div{margin-left:24px}
+.permissionNode section{margin:10px 0}
+.panel .userCreateForm{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.userSite select{width:100%;min-width:0}
+.userTable .userSite{width:clamp(190px,17vw,300px)}
+.userSite small{display:block;white-space:normal;margin-top:4px;line-height:1.35}
+.userTable .userSite select{max-width:100%;text-overflow:ellipsis}

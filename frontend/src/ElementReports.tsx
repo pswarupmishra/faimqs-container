@@ -1,3 +1,4 @@
+import PopupBrand from './PopupBrand';
 import React,{useEffect,useMemo,useRef,useState,useId} from 'react';
 import LocationTreeFilter from './LocationTreeFilter';
 import {useReportLocations} from './ReportScope';
@@ -32,7 +33,7 @@ function Details({rows,heading,close}:{rows:ElementPoint[];heading:string;close:
  const filtered=useMemo(()=>rows.filter(p=>[p.sample_no,p.receipt_no,p.mid,p.supplier,p.location,p.version,p.disposition].some(v=>String(v).toLowerCase().includes(search.toLowerCase()))),[rows,search]);
  const count=100,pages=Math.max(1,Math.ceil(filtered.length/count));
  return <dialog ref={ref} className="erDetails" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}} aria-label="Sample details">
-  <div className="erDetailsBody"><header><div><h2>Sample details</h2><p>{heading} · {rows.length.toLocaleString('en-IN')} observations</p></div><button autoFocus onClick={close} aria-label="Close sample details">×</button></header>
+  <div className="erDetailsBody"><header><div><PopupBrand/><h2>Sample details</h2><p>{heading} · {rows.length.toLocaleString('en-IN')} observations</p></div><button autoFocus onClick={close} aria-label="Close sample details">×</button></header>
    <label className="erDetailsSearch">Search samples <input placeholder="MR, MID, supplier, location…" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/></label>
    <div className="erTableWrap"><table><thead><tr>{['Sample','MR','MID','Sequence','Supplier','Location','Receipt time','Sample time','Analysis time (IST)','Value','Unit','Spec version','LSL','USL','Final','Result status','Evaluation','Disposition'].map(x=><th key={x}>{x}</th>)}</tr></thead>
    <tbody>{filtered.slice(page*count,(page+1)*count).map(p=><tr key={p.id}><td>{p.sample_no}</td><td>{p.receipt_no}</td><td>{p.mid}</td><td>{p.sequence} · {p.sample_type}</td><td>{p.supplier}</td><td>{p.location}</td><td>{dateTimeIST(p.receipt_date)}</td><td>{dateTimeIST(p.sample_date)}</td><td>{dateTimeIST(p.date)}</td><td className="erNumeric">{p.value}</td><td>{p.unit||'—'}</td><td>{p.version}</td><td>{p.lsl??'—'}</td><td>{p.usl??'—'}</td><td>{p.is_final?'Yes':'No'}</td><td>{p.result_status}</td><td>{p.evaluation_status}</td><td>{p.disposition}</td></tr>)}</tbody></table>{!filtered.length&&<p className="erEmpty">No matching samples.</p>}</div>

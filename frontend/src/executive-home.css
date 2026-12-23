@@ -396,3 +396,23 @@ dialog.sampleReconciliation {
 .executiveWaterfall .executiveWaterfallBar > text[fill="#8994a4"] {
   fill: #34465d;
 }
+
+/* Align the two lifecycle sections inside their shared card. */
+:root[data-app-theme] .executiveLocationCard .executiveWaterfall {
+  box-sizing:border-box;
+  padding:14px clamp(10px, 1.3vw, 18px) 16px;
+}
+:root[data-app-theme] .executiveLocationCard .executiveWaterfall > .midSankey {
+  padding-top:0;
+  margin-bottom:14px;
+}
+:root[data-app-theme] .executiveWaterfall .midHeading {
+  margin:0;
+  justify-content:space-between;
+}
+:root[data-app-theme] .executiveWaterfall > .midSankey > .midHeading + p,
+:root[data-app-theme] .executiveWaterfall > .midHeading + small {
+  display:block;
+  margin:6px 0 10px;
+  line-height:1.45;
+}

@@ -23,6 +23,8 @@ def launch(request:Request,db:Session=Depends(get_db)):
     token=request.headers.get('authorization','')[7:]
     auth=db.query(AuthSession).filter(AuthSession.token_hash==digest(token),AuthSession.expires_at>datetime.utcnow()).first()
     if not auth:raise HTTPException(401,'Sign in to FAIQM again')
+    if not auth.user.is_master:
+        raise HTTPException(403, 'Self-service reporting requires unrestricted location access')
     db.query(ReportingTicket).filter(ReportingTicket.expires_at<datetime.utcnow()).delete(synchronize_session=False)
     db.query(ReportingSession).filter(ReportingSession.expires_at<datetime.utcnow()).delete(synchronize_session=False)
     ticket=secrets.token_urlsafe(48)
@@ -33,7 +35,7 @@ class Token(BaseModel):token:str=Field(min_length=16,max_length=256)
 
 def authorized_session(db,id):
     auth=db.query(AuthSession).options(joinedload(AuthSession.user).joinedload(AppUser.group)).filter(AuthSession.id==id,AuthSession.expires_at>datetime.utcnow()).first()
-    if not auth or not auth.user.active or 'report' not in json.loads(auth.user.group.page_permissions_json or '[]'):raise HTTPException(403,'FAIQM reporting access expired or was revoked')
+    if not auth or not auth.user.is_master or not auth.user.active or not {'report','report:self-service'}.intersection(json.loads(auth.user.group.page_permissions_json or '[]')):raise HTTPException(403,'FAIQM reporting access expired or was revoked')
     return auth
 
 def identity(auth):return {'id':auth.user.id,'username':auth.user.username,'display_name':auth.user.display_name}

@@ -1,0 +1,15 @@
+:root {--report-width:min(1240px,94vw);--popup-edge:clamp(14px,2vw,24px)}
+:root :is(dialog,.analysisModal):is(.worklistDialog,.erDetails,.waterfallDetailsDialog,.alertsEvidenceDialog,.tatLogModal,.tatMappingModal,.samplingMatrixModal,.batchAnalysisWorkspace,.mrNetwork,.labWorkbench,.batchRecordPreview,.elementInsight,.supplierSummaryDialog,.specExcelDialog,.sampleReconciliation) {
+  box-sizing:border-box;width:var(--report-width);max-width:94vw;max-height:92dvh;
+  border-radius:16px;border:1px solid var(--lims-divider,#d8dee6);box-shadow:0 24px 72px #061a3933;
+}
+:root dialog.worklistDialog:not(:has(table,.mcTable)){width:min(680px,94vw)}
+:root dialog::backdrop,.modalBackdrop{background:rgba(9,26,53,.42);backdrop-filter:blur(4px)}
+:root :is(.worklistDialog>header,.erDetailsBody>header,.executiveKpiDialogHeader,.analysisModal>.panelTitle,.labWorkbenchHeader,.sqiBaselineHelpHeader){
+  padding:16px var(--popup-edge);gap:16px;border-bottom:1px solid var(--lims-divider,#d8dee6);
+}
+:root .worklistDialog>header{z-index:5}
+:root .worklistDialog>header h3{overflow-wrap:anywhere;font-size:calc(18px * var(--user-font-scale,1))}
+:root .worklistDialog>header button{width:36px;height:36px;flex:none;padding:0;border-radius:50%;font-size:20px}
+:root .worklistDialogBody{padding:18px var(--popup-edge)}
+:root .worklistDrillScroll{max-height:60dvh}

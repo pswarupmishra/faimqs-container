@@ -21,6 +21,11 @@ router=APIRouter(prefix='/api/v1/sqi',tags=['Supplier Quality Intelligence'])
 TTL=600
 _snapshots=OrderedDict(); _lock=Lock(); _slots=BoundedSemaphore(1)
 
+def snapshot_owner(request):
+    sites = getattr(request.state, 'sites', None)
+    return actor(request), None if sites is None else tuple(sorted(site['id'] for site in sites))
+
+
 def invalidate_snapshots():
     with _lock: _snapshots.clear()
 
@@ -301,7 +306,7 @@ def run(data:Filters,request:Request,db:Session=Depends(get_db)):
             for k in list(_snapshots):
                 if created-_snapshots[k][0]>TTL: del _snapshots[k]
             while _snapshots and (len(_snapshots)>=2 or sum(v[3] for v in _snapshots.values())+len(observations)>1_000_000): _snapshots.popitem(last=False)
-            _snapshots[token]=(created,actor(request),details,len(observations))
+            _snapshots[token]=(created,snapshot_owner(request),details,len(observations))
         return {'run_id':token,'expires_in':TTL,'filters':data.model_dump(mode='json'),'suppliers':list(suppliers.values()),'materials':list(material_map.values()),'attributes':list(attribute_map.values()),'cells':cells,'counts':{k:dict(v) for k,v in counts.items()},'observations':sum(c['count'] for c in cells),'elapsed_ms':round((monotonic()-began)*1000)}
     finally: _slots.release()
 
@@ -309,7 +314,7 @@ def run(data:Filters,request:Request,db:Session=Depends(get_db)):
 def drilldown(run_id:str,cell_id:str,request:Request,page:int=Query(1,ge=1),limit:int=Query(500,ge=50,le=1000)):
     with _lock:
         snapshot=_snapshots.get(run_id)
-        if not snapshot or monotonic()-snapshot[0]>TTL or snapshot[1]!=actor(request): raise HTTPException(410,'Analysis snapshot expired or unavailable. Run SQC Analysis again.')
+        if not snapshot or monotonic()-snapshot[0]>TTL or snapshot[1]!=snapshot_owner(request): raise HTTPException(410,'Analysis snapshot expired or unavailable. Run SQC Analysis again.')
         d=snapshot[2].get(cell_id)
     if d is None: raise HTTPException(404,'Cell not found')
     rows=d['rows'];offset=d['offset'];total=len(rows)-offset; pages=max(1,(total+limit-1)//limit);page=min(page,pages); first=offset+(page-1)*limit;last=min(len(rows),first+limit);violations=[]; flags=defaultdict(list)

@@ -11,7 +11,7 @@ router=APIRouter(prefix='/api/v1/config/superset-demo',tags=['Superset demonstra
 
 def admin(request):
     user=getattr(request.state,'user',None)
-    if not user or (not user.is_master and 'config' not in json.loads(user.group.page_permissions_json or '[]')):
+    if not user or (not user.is_master and not {'config','config:data'}.intersection(json.loads(user.group.page_permissions_json or '[]'))):
         raise HTTPException(403,'Configuration administrator access required')
     return user
 

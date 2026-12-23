@@ -1,3 +1,4 @@
+import Modal from './ReportDialog';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import LocationTreeFilter from './LocationTreeFilter';
 import {useReportLocations} from './ReportScope';
@@ -48,13 +49,7 @@ const bucketLabel=(key:string)=>colMap.get(key)?.label??key;
 const matching=(r:Row,key:string)=>r.mids.filter(m=>key==='total'||key==='date'||key==='supplier_name'||key==='material_name'||(key==='pending'?pendingKeys.has(m.bucket):m.bucket===key));
 const groupKey=(r:Row)=>[r.date,r.supplier_id,r.material_id];
 const stamp=(v:string|null)=>v?new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}):'Not recorded';
-function Modal({label,onClose,children}:{label:string;onClose:()=>void;children:React.ReactNode}){
- const ref=useRef<HTMLDialogElement>(null);
- useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close()},[]);
- return <dialog ref={ref} className="worklistDialog" aria-label={label} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===ref.current)onClose()}}>
-  <header><h3>{label}</h3><button type="button" autoFocus aria-label="Close dialog" onClick={onClose}>×</button></header>{children}
- </dialog>;
-}
+
 function WorkedExamples({column,rows,report,onClose}:{column:WorkColumn;rows:Row[];report:Report|null;onClose:()=>void}){
  return <Modal label={column.label+' — calculation logic'} onClose={onClose}>
    <div className="worklistDialogBody"><p>{column.logic}</p><p className="worklistMuted">As of {report?formatDate(report.as_of):'—'} · first {Math.min(3,rows.length)} rows of the currently filtered and sorted grid.</p>

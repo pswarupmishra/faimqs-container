@@ -1,3 +1,5 @@
+import UserLocationSelect,{type UserSite} from './UserLocationSelect';
+import './popup-layout.css';
 import {useAnalysisReport, AnalysisScope, ReferenceGrid} from './AnalysisReport';
 import {BatchPlot,BaselineNote,ConstructionNote} from './BatchPlot';
 import {DateUser} from './DateBasis';
@@ -28,12 +30,18 @@ import AlertsDashboard from "./AlertsDashboard";
 import LaboratoryWorkbench from "./LaboratoryWorkbench";
 import ReadingControls from "./ReadingControls";
 import SidebarIcon from "./SidebarIcon";
+import PagePermissions,{can,navigation,pageName} from "./PagePermissions";
+import ReportMenu,{reportInfo,reportGroups} from "./ReportMenu";
 import PageBreadcrumb,{BreadcrumbItem} from "./PageBreadcrumb";
 import SelfServiceReporting, {openSuperset} from "./SelfServiceReporting";
 import ILog from "./ILog";
 import TatReport from "./TatReport";
 import MidCalendarReport from "./MidCalendarReport";
+import MidLifecycleReport from "./MidLifecycleReport";
 import DailyReport from "./DailyReport";
+import MidLifecyclePrinciple from "./MidLifecyclePrinciple";
+import DayReview from "./DayReview";
+import PendingJobs from "./PendingJobs";
 import WorklistReport from "./WorklistReport";
 import ResamplingWorkload from "./ResamplingWorkload";
 import ElementReports from "./ElementReports";
@@ -217,37 +225,40 @@ function LoginPage({ onLogin }: { onLogin: (user: any) => void }) {
   return <div className="loginPage"><div className="loginVisual"><div className="loginBrand"><img src="/jsw-group-logo.webp" alt="JSW Group"/><span>FA-IQM</span></div><div><span className="eyebrow">FERRO ALLOY STORE</span><h1 className="loginProductTitle">Incoming Ferro Alloy<br/>Quality Management<span>and Predictive Insights</span></h1><p>Controlled receipts, laboratory quality, specifications and supplier insights in one secure workspace.</p><LoginJourney/></div><footer className="loginCredits"><small>Integrated Steel Plant · Quality Assurance</small><strong>Developed by VJNR MoM Team</strong><span>Credits: Niveditha, Bhuvana, Abhishek, SMS MES team</span></footer></div><form className="loginCard" onSubmit={submit}><span className="eyebrow">FAIQMS</span><h2>Welcome back</h2><p>Sign in with your FA-IQM credentials.</p>{error&&<div className="loginError">{error}</div>}<label>Username<input autoFocus autoComplete="username" value={username} onChange={event=>setUsername(event.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)} required/></label><button className="primary" disabled={busy}>{busy?"Signing in…":"Sign In"}</button></form></div>;
 }
 
-function ManagedUserRow({ user, groups, refresh, notify }: any) {
-  const [form,setForm]=useState({display_name:user.display_name,group_id:user.group_id,active:user.active,password:""});
+function ManagedUserRow({ user, groups, locations, refresh, notify }: any) {
+  const [form,setForm]=useState({display_name:user.display_name,group_id:user.group_id,active:user.active,password:"",store_ids:user.store_ids??(user.store_id?[user.store_id]:[])});
   const save=async()=>{const response=await apiFetch(API+`/admin/users/${user.id}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(form)});const body=await response.json();notify(response.ok?"User updated.":body.detail);if(response.ok){setForm({...form,password:""});refresh();}};
   const remove=async()=>{if(!confirm(`Delete user ${user.username}?`))return;const response=await apiFetch(API+`/admin/users/${user.id}`,{method:"DELETE"});const body=await response.json();notify(response.ok?"User deleted.":body.detail);if(response.ok)refresh();};
-  return <tr><td><b>{user.username}</b>{user.is_master&&<><br/><small>MASTER USER</small></>}</td><td><input value={form.display_name} onChange={event=>setForm({...form,display_name:event.target.value})}/></td><td><select disabled={user.is_master} value={form.group_id} onChange={event=>setForm({...form,group_id:event.target.value})}>{groups.map((group:any)=><option key={group.id} value={group.id}>{group.group_name}</option>)}</select></td><td><input autoComplete="new-password" placeholder="New password (optional)" type="password" value={form.password} onChange={event=>setForm({...form,password:event.target.value})}/></td><td><label className="check"><input disabled={user.is_master} type="checkbox" checked={form.active} onChange={event=>setForm({...form,active:event.target.checked})}/> Active</label></td><td><div className="rowActions"><button onClick={save}>Save</button><button className="danger" disabled={user.is_master} onClick={remove}>Delete</button></div></td></tr>;
+  return <tr><td><b>{user.username}</b>{user.is_master&&<><br/><small>MASTER USER</small></>}</td><td><input value={form.display_name} onChange={event=>setForm({...form,display_name:event.target.value})}/></td><td><select disabled={user.is_master} value={form.group_id} onChange={event=>setForm({...form,group_id:event.target.value})}>{groups.map((group:any)=><option key={group.id} value={group.id}>{group.group_name}</option>)}</select></td><td data-filter-value={user.is_master?"All locations":locations.filter((l:UserSite)=>form.store_ids.includes(l.id)).map((l:UserSite)=>[l.plant_name,l.sms_name,l.store_name].join(" / ")).join(", ")||"Unassigned"}><UserLocationSelect locations={locations} value={form.store_ids} username={user.username} optional={user.is_master} onChange={store_ids=>setForm({...form,store_ids})}/></td><td><input autoComplete="new-password" placeholder="New password (optional)" type="password" value={form.password} onChange={event=>setForm({...form,password:event.target.value})}/></td><td><label className="check"><input disabled={user.is_master} type="checkbox" checked={form.active} onChange={event=>setForm({...form,active:event.target.checked})}/> Active</label></td><td><div className="rowActions"><button onClick={save}>Save</button><button className="danger" disabled={user.is_master} onClick={remove}>Delete</button></div></td></tr>;
 }
 
-function UserManagement({ notify }: any) {
-  const [area,setArea]=useState("USERS"),[users,setUsers]=useState<any[]>([]),[groups,setGroups]=useState<any[]>([]),[pages,setPages]=useState<any[]>([]),
-    [userForm,setUserForm]=useState({username:"",display_name:"",password:"",group_id:""}),[groupForm,setGroupForm]=useState<any>({id:"",group_name:"",pages:[]});
-  const load=async()=>{const [userRows,groupRows,pageRows]=await Promise.all([apiFetch(API+"/admin/users").then(r=>r.json()),apiFetch(API+"/admin/groups").then(r=>r.json()),apiFetch(API+"/admin/pages").then(r=>r.json())]);setUsers(userRows);setGroups(groupRows);setPages(pageRows);setUserForm(current=>({...current,group_id:current.group_id||groupRows[0]?.id||""}));};
+function UserManagement({ notify, grants }: any) {
+  const [locations,setLocations]=useState<UserSite[]>([]);
+  const accounts=can(grants,'users','accounts'), manageGroups=can(grants,'users','groups');
+  const [area,setArea]=useState(accounts?"USERS":"GROUPS"),[users,setUsers]=useState<any[]>([]),[groups,setGroups]=useState<any[]>([]),[pages,setPages]=useState<any[]>([]),
+    [userForm,setUserForm]=useState({username:"",display_name:"",password:"",store_ids:[] as string[],group_id:""}),[groupForm,setGroupForm]=useState<any>({id:"",group_name:"",pages:[]});
+  const load=async()=>{const [userRows,groupRows,pageRows,sites]=await Promise.all([accounts?apiFetch(API+"/admin/users").then(r=>r.json()):[],apiFetch(API+"/admin/groups").then(r=>r.json()),manageGroups?apiFetch(API+"/admin/pages").then(r=>r.json()):[],accounts?apiFetch(API+"/admin/locations").then(r=>r.ok?r.json():[]):[]]);setLocations(sites);setUsers(userRows);setGroups(groupRows);setPages(pageRows);setUserForm(current=>({...current,group_id:current.group_id||groupRows[0]?.id||""}));};
   useEffect(()=>{load()},[]);
-  const addUser=async(event:any)=>{event.preventDefault();const response=await apiFetch(API+"/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(userForm)});const body=await response.json();notify(response.ok?"User created.":body.detail);if(response.ok){setUserForm({username:"",display_name:"",password:"",group_id:groups[0]?.id||""});load();}};
+  const addUser=async(event:any)=>{event.preventDefault();const response=await apiFetch(API+"/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(userForm)});const body=await response.json();notify(response.ok?"User created.":body.detail);if(response.ok){setUserForm({username:"",display_name:"",password:"",store_ids:[] as string[],group_id:groups[0]?.id||""});load();}};
   const saveGroup=async(event:any)=>{event.preventDefault();const response=await apiFetch(API+(groupForm.id?`/admin/groups/${groupForm.id}`:"/admin/groups"),{method:groupForm.id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(groupForm)});const body=await response.json();notify(response.ok?`User group ${groupForm.id?"updated":"created"}.`:body.detail);if(response.ok){setGroupForm({id:"",group_name:"",pages:[]});load();}};
   const editGroup=(group:any)=>setGroupForm({id:group.id,group_name:group.group_name,pages:[...group.pages]});
   const deleteGroup=async(group:any)=>{if(!confirm(`Delete group ${group.group_name}?`))return;const response=await apiFetch(API+`/admin/groups/${group.id}`,{method:"DELETE"});const body=await response.json();notify(response.ok?"User group deleted.":body.detail);if(response.ok)load();};
-  return <><div className="configTabs"><button className={area==="USERS"?"active":""} onClick={()=>setArea("USERS")}>Users</button><button className={area==="GROUPS"?"active":""} onClick={()=>setArea("GROUPS")}>User Groups & Page Access</button></div>
-    {area==="USERS"?<><section className="panel"><div className="panelTitle"><div><h2>Add User</h2><p className="muted">Create credentials and assign the user to an access group.</p></div></div><form className="userCreateForm" autoComplete="off" onSubmit={addUser}><label>Username<input autoComplete="off" value={userForm.username} onChange={event=>setUserForm({...userForm,username:event.target.value})} required/></label><label>Display Name<input autoComplete="off" value={userForm.display_name} onChange={event=>setUserForm({...userForm,display_name:event.target.value})} required/></label><label>Initial Password<input autoComplete="new-password" type="password" minLength={8} value={userForm.password} onChange={event=>setUserForm({...userForm,password:event.target.value})} required/></label><label>User Group<select value={userForm.group_id} onChange={event=>setUserForm({...userForm,group_id:event.target.value})} required>{groups.map(group=><option key={group.id} value={group.id}>{group.group_name}</option>)}</select></label><button className="primary">Add User</button></form></section><section className="panel"><h2>Users & Credentials</h2><div className="tablewrap"><FilterableTable className="userTable"><thead><tr><th>Username</th><th>Display Name</th><th>User Group</th><th>Reset Password</th><th>Status</th><th>Actions</th></tr></thead><tbody>{users.map(user=><ManagedUserRow key={user.id} user={user} groups={groups} refresh={load} notify={notify}/>)}</tbody></FilterableTable></div></section></>:<><section className="panel"><div className="panelTitle"><div><h2>{groupForm.id?"Edit User Group":"Add User Group"}</h2><p className="muted">Select every application page members of this group may access.</p></div>{groupForm.id&&<button onClick={()=>setGroupForm({id:"",group_name:"",pages:[]})}>Cancel Edit</button>}</div><form onSubmit={saveGroup}><label className="groupNameField">Group Name<input value={groupForm.group_name} onChange={event=>setGroupForm({...groupForm,group_name:event.target.value})} required/></label><div className="pagePermissionGrid">{pages.map(page=><label className="check" key={page.key}><input type="checkbox" checked={groupForm.pages.includes(page.key)} onChange={event=>setGroupForm({...groupForm,pages:event.target.checked?[...groupForm.pages,page.key]:groupForm.pages.filter((key:string)=>key!==page.key)})}/>{page.label}</label>)}</div><div className="actions"><button className="primary">{groupForm.id?"Save Group":"Add Group"}</button></div></form></section><section className="panel"><h2>Configured User Groups</h2><DataGrid rows={groups} searchText={group=>`${group.group_name} ${group.pages.join(" ")}`} sortOptions={[["Group",group=>group.group_name],["Users",group=>group.user_count]]}>{gridRows=><div className="tablewrap"><FilterableTable><thead><tr><th>Group</th><th>Accessible Pages</th><th>Users</th><th>Actions</th></tr></thead><tbody>{gridRows.map(group=><tr key={group.id}><td><b>{group.group_name}</b>{group.is_system&&<><br/><small>SYSTEM GROUP</small></>}</td><td><div className="permissionBadges">{group.pages.map((key:string)=><Badge key={key}>{pages.find(page=>page.key===key)?.label||key}</Badge>)}</div></td><td>{group.user_count}</td><td><div className="rowActions"><button onClick={()=>editGroup(group)}>Edit</button><button className="danger" disabled={group.is_system||group.user_count>0} onClick={()=>deleteGroup(group)}>Delete</button></div></td></tr>)}</tbody></FilterableTable></div>}</DataGrid></section></>}
+  return <><div className="configTabs">{accounts&&<button className={area==="USERS"?"active":""} onClick={()=>setArea("USERS")}>Users</button>}{manageGroups&&<button className={area==="GROUPS"?"active":""} onClick={()=>setArea("GROUPS")}>User Groups & Page Access</button>}</div>
+    {area==="USERS"?<><section className="panel"><div className="panelTitle"><div><h2>Add User</h2><p className="muted">Choose a group for page access and one or more stores for location access. The master user has access to all locations.</p></div></div><form className="userCreateForm" autoComplete="off" onSubmit={addUser}><label>Username<input autoComplete="off" value={userForm.username} onChange={event=>setUserForm({...userForm,username:event.target.value})} required/></label><label>Display Name<input autoComplete="off" value={userForm.display_name} onChange={event=>setUserForm({...userForm,display_name:event.target.value})} required/></label><label>Initial Password<input autoComplete="new-password" type="password" minLength={8} value={userForm.password} onChange={event=>setUserForm({...userForm,password:event.target.value})} required/></label><label>User Group<select value={userForm.group_id} onChange={event=>setUserForm({...userForm,group_id:event.target.value})} required>{groups.map(group=><option key={group.id} value={group.id}>{group.group_name}</option>)}</select></label><label>Plant / SMS / Store<UserLocationSelect locations={locations} value={userForm.store_ids} onChange={store_ids=>setUserForm({...userForm,store_ids})}/></label><button className="primary">Add User</button></form></section><section className="panel"><h2>Users & Credentials</h2><div className="tablewrap"><FilterableTable className="userTable"><thead><tr><th>Username</th><th>Display Name</th><th>User Group</th><th>Location access</th><th>Reset Password</th><th>Status</th><th>Actions</th></tr></thead><tbody>{users.map(user=><ManagedUserRow key={user.id} user={user} groups={groups} locations={locations} refresh={load} notify={notify}/>)}</tbody></FilterableTable></div></section></>:<><section className="panel"><div className="panelTitle"><div><h2>{groupForm.id?"Edit User Group":"Add User Group"}</h2><p className="muted">Select every application page members of this group may access.</p></div>{groupForm.id&&<button onClick={()=>setGroupForm({id:"",group_name:"",pages:[]})}>Cancel Edit</button>}</div><form onSubmit={saveGroup}><label className="groupNameField">Group Name<input value={groupForm.group_name} onChange={event=>setGroupForm({...groupForm,group_name:event.target.value})} required/></label><PagePermissions pages={pages} value={groupForm.pages} onChange={pages=>setGroupForm({...groupForm,pages})}/><div className="actions"><button className="primary">{groupForm.id?"Save Group":"Add Group"}</button></div></form></section><section className="panel"><h2>Configured User Groups</h2><DataGrid rows={groups} searchText={group=>`${group.group_name} ${group.pages.join(" ")}`} sortOptions={[["Group",group=>group.group_name],["Users",group=>group.user_count]]}>{gridRows=><div className="tablewrap"><FilterableTable><thead><tr><th>Group</th><th>Accessible Pages</th><th>Users</th><th>Actions</th></tr></thead><tbody>{gridRows.map(group=><tr key={group.id}><td><b>{group.group_name}</b>{group.is_system&&<><br/><small>SYSTEM GROUP</small></>}</td><td><div className="permissionBadges">{group.pages.map((key:string)=><Badge key={key}>{pageName(pages,key)}</Badge>)}</div></td><td>{group.user_count}</td><td><div className="rowActions"><button onClick={()=>editGroup(group)}>Edit</button><button className="danger" disabled={group.is_system||group.user_count>0} onClick={()=>deleteGroup(group)}>Delete</button></div></td></tr>)}</tbody></FilterableTable></div>}</DataGrid></section></>}
   </>;
 }
 
 function App() {
   const [openAlertBaseline,setOpenAlertBaseline]=useState(false);
-  const [reportSection,setReportSection]=useState("sample");
+  const [requestedReport,setReportSection]=useState("sample");
+
   const [selfServiceError,setSelfServiceError]=useState("");
   const [overviewFilter,setOverviewFilter]=useState("total");
   const overviewCategories:Record<string,string>={"Total Receipts":"total","Pending Sampling":"pending_sampling","Lab Pending":"lab_pending","Quality Review":"under_review","On Hold":"on_hold","Released":"released","Rejected":"rejected"};
-  const [attentionSection, setAttentionSection] = useState<"documents" | "workbook">("workbook");
-  const [sqiSection, setSqiSection] = useState<"documents" | "workbook">("workbook");
+  const [attentionChoice, setAttentionSection] = useState<"documents" | "workbook">("workbook");
+  const [sqiChoice, setSqiSection] = useState<"documents" | "workbook">("workbook");
   const [authUser,setAuthUser]=useState<any>(null),[authChecking,setAuthChecking]=useState(true),
-    [tab, setTab] = useState("home"),
+    [requestedTab, setTab] = useState("home"),
     [dash, setDash] = useState<AnyObj>({}),
     [receipts, setReceipts] = useState<any[]>([]),
     [blockedReceipts, setBlockedReceipts] = useState<any[]>([]),
@@ -276,6 +287,17 @@ function App() {
   });
   const [identityCheck,setIdentityCheck]=useState<any>(null),[identityError,setIdentityError]=useState(""),[receiptBusy,setReceiptBusy]=useState(false);
   const [batchHint,setBatchHint]=useState("");
+  const grants:string[]=authUser?.pages||[];
+  const allowedPages=navigation(grants);
+  const tab=allowedPages.includes(requestedTab)||(requestedTab==='detail'&&allowedPages.includes('receipts'))
+    ? requestedTab : allowedPages[0]||'';
+  const reportAllowed=(key:string)=> (key!=='self-service'||!!authUser?.is_master)&&can(grants,'report',key);
+  const reportSection=reportAllowed(requestedReport)?requestedReport:
+    reportGroups.flatMap(g=>g.items).find(([key])=>reportAllowed(key))?.[0]||'';
+  const report=reportInfo(reportSection);
+  const sqiSection=can(grants,'sqi',sqiChoice)?sqiChoice:sqiChoice==='workbook'?'documents':'workbook';
+  const attentionSection=can(grants,'attention',attentionChoice)?attentionChoice:attentionChoice==='workbook'?'documents':'workbook';
+
   useEffect(()=>{
     if(tab!=="new" || form.resample_of_id || form.auto_internal_batch===false || form.internal_batch_no)return;
     let active=true;
@@ -314,18 +336,23 @@ const r = await apiFetch(API + path);
     return r.json();
   };
   const load = async () => {
-    setDash(await get("/dashboard"));
-    setReceipts(await get("/receipts"));
-    setBlockedReceipts(await get("/receipts?release_state=BLOCKED&limit=5000"));
-    setMaterials(await get("/materials"));
-    setSuppliers(await get("/suppliers"));
-    setPlants(await get("/config/plants"));
-    setSmsLocations(await get("/config/sms-locations"));
-    setStores(await get("/config/store-locations"));
+    if(allowedPages.includes("dashboard"))setDash(await get("/dashboard"));
+    if(allowedPages.includes("dashboard")||allowedPages.includes("receipts")){
+      setReceipts(await get("/receipts"));
+      if(allowedPages.includes("receipts"))setBlockedReceipts(await get("/receipts?release_state=BLOCKED&limit=5000"));
+    }
+    if(["new","analysis","report","config"].some(k=>allowedPages.includes(k))){
+      setMaterials(await get("/materials"));
+      setSuppliers(await get("/suppliers"));
+    }
+    if(allowedPages.includes("new")){
+      setPlants(await get("/config/plants"));
+      setSmsLocations(await get("/config/sms-locations"));
+      setStores(await get("/config/store-locations"));
+    }
   };
   useEffect(()=>{const token=localStorage.getItem("faiqm_token");if(!token){setAuthChecking(false);return;}apiFetch(API+"/auth/me").then(async response=>{if(!response.ok)throw new Error();setAuthUser(await response.json());}).catch(()=>localStorage.removeItem("faiqm_token")).finally(()=>setAuthChecking(false));},[]);
   useEffect(()=>{if(authUser)load();},[authUser?.id]);
-  useEffect(()=>{if(authUser&&!authUser.pages?.includes(tab)&&!(tab==="detail"&&authUser.pages?.includes("receipts"))&& !(["home","summary","alerts"].includes(tab)&&authUser.pages?.includes("dashboard")))setTab(authUser.pages?.[0]||"")},[authUser,tab]);
   const logout=async()=>{await apiFetch(API+"/auth/logout",{method:"POST"}).catch(()=>null);localStorage.removeItem("faiqm_token");setAuthUser(null);setTab("home")};
   const createReceipt = async (e: any) => {
     e.preventDefault();
@@ -395,7 +422,6 @@ const r = await apiFetch(API + url, {
   };
   if(authChecking)return <div className="authLoading">Loading secure workspace…</div>;
   if(!authUser)return <LoginPage onLogin={setAuthUser}/>;
-  const allowedPages:string[]=authUser.pages||[];
   const title =
     tab === "summary"
       ? "Summary"
@@ -418,7 +444,7 @@ const r = await apiFetch(API + url, {
               : tab === "analysis"
                 ? "Batch & Quality Analysis"
               : tab === "report"
-                ? (reportSection==="resampling-workload"?"Resampling Workload":reportSection==="worklist"?"Worklist":reportSection==="daily"?"Daily Report":reportSection==="elements"?"Element Reports":reportSection==="calendar"?"MID Calendar":reportSection==="ilog"?"iLog":reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="tat-summary"?"TAT Summary":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
+                ? report.label
                 : tab === "users"
                   ? "User Management"
                 : tab === "docs"
@@ -426,15 +452,15 @@ const r = await apiFetch(API + url, {
                   : "Incoming Receipts";
   const navigateBreadcrumb=(page:string)=>{setTab(page);window.scrollTo({top:0,behavior:'instant'});};
   const breadcrumbs:BreadcrumbItem[]=[];
-  const canHome=allowedPages.includes('dashboard')||allowedPages.includes('home');
+  const canHome=allowedPages.includes('home');
   if(canHome)breadcrumbs.push({label:'Home',icon:'home',go:()=>navigateBreadcrumb('home')});
   if(tab==='detail'||tab==='new'){
     if(allowedPages.includes('receipts'))breadcrumbs.push({label:'Receipts',icon:'receipts',go:()=>navigateBreadcrumb('receipts')});
     breadcrumbs.push({label:tab==='detail'?'Batch Quality Record':'New Receipt',icon:'receipts'});
   }else if(tab==='report'){
-    breadcrumbs.push({label:'Report',icon:'report',go:()=>{setReportSection('sample');navigateBreadcrumb('report');}});
-    const section=reportSection==='resampling-workload'?{label:'Resampling Workload',icon:'report'}:reportSection==='worklist'?{label:'Worklist',icon:'report'}:reportSection==='daily'?{label:'Daily Report',icon:'report'}:reportSection==='elements'?{label:'Element Reports',icon:'analysis'}:reportSection==='calendar'?{label:'MID Calendar',icon:'tat'}:reportSection==='ilog'?{label:'iLog',icon:'report'}:reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='tat-summary'?{label:'TAT Summary',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
-    breadcrumbs.push(section);
+    breadcrumbs.push({label:'Reports',icon:'report',go:()=>{setReportSection('sample');navigateBreadcrumb('report');}});
+    breadcrumbs.push({label:report.group.label,icon:report.group.icon},
+      {label:report.label,icon:report.group.icon});
   }else if(tab==='sqi'||tab==='attention'){
     const section=tab==='sqi'?sqiSection:attentionSection;
     breadcrumbs.push({label:tab==='sqi'?'Supplier Quality Intelligence':'Attention Engine',icon:tab,go:()=>{if(tab==='sqi')setSqiSection('workbook');else setAttentionSection('workbook');navigateBreadcrumb(tab);}});
@@ -464,23 +490,30 @@ const r = await apiFetch(API + url, {
           ["analysis", "Analysis"],
           ["sqi", "Supplier Quality Intelligence"],
           ["attention", "Attention Engine"],
-          ["report", "Report"],
+          ["report", "Reports"],
           ["config", "Configuration"],
           ["docs", "Documentation"],
           ["users", "User Management"],
-        ].filter(([k])=>allowedPages.includes(k) || (["home","summary","alerts"].includes(k) && allowedPages.includes("dashboard")) || (k === "receipts" && allowedPages.includes("new"))).map(([k, l]) => (
+        ].filter(([k])=>allowedPages.includes(k) || (k === "receipts" && allowedPages.includes("new"))).map(([k, l]) => (
           <React.Fragment key={k}><button
             className={tab === k || (k === "receipts" && (tab === "new" || tab === "detail")) ? "active" : ""}
             onClick={() => setTab(k === "receipts" && !allowedPages.includes("receipts") ? "new" : k)}
           >
             <SidebarIcon name={k}/><span className="sidebarNavText">{l}</span>
           </button>{k === "sqi" && tab === "sqi" && <nav className="sqiSidebarSubmenu" aria-label="Supplier Quality Intelligence submenu">
-            <button type="button" className={sqiSection === "documents" ? "active" : ""} aria-current={sqiSection === "documents" ? "page" : undefined} onClick={() => { setSqiSection("documents"); window.scrollTo(0, 0); }}><SidebarIcon name="docs"/><span>Documents</span></button>
-            <button type="button" className={sqiSection === "workbook" ? "active" : ""} aria-current={sqiSection === "workbook" ? "page" : undefined} onClick={() => { setSqiSection("workbook"); window.scrollTo(0, 0); }}><SidebarIcon name="workbook"/><span>Workbook</span></button>
+            {can(grants,'sqi','documents')&&<button type="button" className={sqiSection === "documents" ? "active" : ""} aria-current={sqiSection === "documents" ? "page" : undefined} onClick={() => { setSqiSection("documents"); window.scrollTo(0, 0); }}><SidebarIcon name="docs"/><span>Documents</span></button>}
+            {can(grants,'sqi','workbook')&&<button type="button" className={sqiSection === "workbook" ? "active" : ""} aria-current={sqiSection === "workbook" ? "page" : undefined} onClick={() => { setSqiSection("workbook"); window.scrollTo(0, 0); }}><SidebarIcon name="workbook"/><span>Workbook</span></button>}
           </nav>}{k === "attention" && tab === "attention" && <nav className="sqiSidebarSubmenu" aria-label="Attention Engine submenu">
-            <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}><SidebarIcon name="docs"/><span>Documents</span></button>
-            <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}><SidebarIcon name="workbook"/><span>Workbook</span></button>
-          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["calendar","MID Calendar"],["daily","Daily Report"],["worklist","Worklist"],["resampling-workload","Resampling Workload"],["elements","Element Reports"],["ilog","iLog"],["tat","TAT Report"],["tat-summary","TAT Summary"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"||key==="tat-summary"||key==="calendar"?"tat":key==="supplier"||key==="elements"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
+            {can(grants,'attention','documents')&&<button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}><SidebarIcon name="docs"/><span>Documents</span></button>}
+            {can(grants,'attention','workbook')&&<button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}><SidebarIcon name="workbook"/><span>Workbook</span></button>}
+          </nav>}{k==="report"&&tab==="report"&&<ReportMenu allowed={reportAllowed} key={reportSection} section={reportSection} onSelect={key=>{
+            setReportSection(key);
+            window.scrollTo(0,0);
+            if(key==="self-service"){
+              setSelfServiceError("");
+              openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message));
+            }
+          }}/>}</React.Fragment>
         ))}
         <div className="asideFoot">
           FERRO ALLOY STORE
@@ -731,15 +764,15 @@ const r = await apiFetch(API + url, {
             resample={allowedPages.includes("new")?beginResampling:undefined}
           />
         )}
-        {tab === "config" && <ConfigPage notify={setMsg} refreshApp={load} />}{" "}
+        {tab === "config" && <ConfigPage grants={grants} notify={setMsg} refreshApp={load} />}{" "}
         {tab === "alerts" && <AlertsDashboard initialBaseline={openAlertBaseline} onBaselineOpened={()=>setOpenAlertBaseline(false)} api={API} fetcher={apiFetch} canManage={allowedPages.includes("config")}/>}
         {tab === "attention" && <>
-          {attentionSection === "documents" && <AttentionDocuments openWorkbook={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}/>}
-          <div hidden={attentionSection !== "workbook"}><AttentionPage notify={setMsg} resample={allowedPages.includes("new")?beginResampling:undefined}/></div>
+          {attentionSection === "documents" && <AttentionDocuments openWorkbook={can(grants,"attention","workbook")?()=>setAttentionSection("workbook"):undefined}/>}
+          {can(grants,'attention','workbook')&&<div hidden={attentionSection !== "workbook"}><AttentionPage notify={setMsg} resample={allowedPages.includes("new")?beginResampling:undefined}/></div>}
         </>}
         {tab === "sqi" && <>
-          {sqiSection === "documents" && <SqiDocuments openWorkbook={() => { setSqiSection("workbook"); window.scrollTo(0, 0); }}/>}
-          <div hidden={sqiSection !== "workbook"}><SupplierQualityIntelligence api={API} fetcher={apiFetch} /></div>
+          {sqiSection === "documents" && <SqiDocuments openWorkbook={can(grants,"sqi","workbook")?()=>setSqiSection("workbook"):undefined}/>}
+          {can(grants,'sqi','workbook')&&<div hidden={sqiSection !== "workbook"}><SupplierQualityIntelligence api={API} fetcher={apiFetch} /></div>}
         </>}
         {tab === "analysis" && (
           <AnalysisPage userId={authUser.id||authUser.username} resample={allowedPages.includes("new")?beginResampling:undefined} materials={materials} suppliers={suppliers} notify={setMsg} />
@@ -747,8 +780,8 @@ const r = await apiFetch(API + url, {
         {tab === "report" && (
           <ReportPage key={reportSection} userId={authUser.id||authUser.username} selfServiceError={selfServiceError} section={reportSection} resample={allowedPages.includes("new")?beginResampling:undefined} openReceipt={openReceipt} materials={materials} suppliers={suppliers} />
         )}
-        {tab === "docs" && <DocumentationPage />}
-        {tab === "users" && <UserManagement notify={setMsg} />}
+        {tab === "docs" && <DocumentationPage grants={grants} />}
+        {tab === "users" && <UserManagement grants={grants} notify={setMsg} />}
       </main></DateUser.Provider>
     </div>
   );
@@ -768,8 +801,7 @@ function DataModelDocumentation(){
   </>;
 }
 
-function DocumentationPage() {
-  const [section, setSection] = useState("overview");
+function DocumentationPage({grants}:{grants:string[]}) {
   const nav = [
     ["overview", "Overview"],
     ["configuration", "Configuration Guide"],
@@ -780,7 +812,8 @@ function DocumentationPage() {
     ["system-flow", "System Flow"],
     ["api", "API Documentation"],
     ["data-model", "Data Model"],
-  ];
+  ].filter(([key])=>can(grants,'docs',key));
+  const [section,setSection]=useState(nav[0]?.[0]);
   return (
     <div className="wikiLayout">
       <nav className="wikiNav">
@@ -832,6 +865,7 @@ function DocumentationPage() {
               />
             </div>
             <WikiSection title="Core principles">
+              <MidLifecyclePrinciple/>
               <ul>
                 <li>
                   Historical transactions never change when a specification is
@@ -1711,10 +1745,14 @@ function SupplierPerformanceReport({ materials, suppliers, scopeQuery }: any) {
 
 function ReportPage({section,...props}:any){
  if(section==='resampling-workload')return <ResamplingWorkload userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='day-review')return <DayReview userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='pending-jobs')return <PendingJobs userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='worklist')return <WorklistReport userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='daily')return <DailyReport userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='elements')return <ElementReports userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='calendar')return <MidCalendarReport userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='mid-lifecycle')return <MidLifecycleReport userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='mid-lifecycle-v2')return <MidLifecycleReport userId={props.userId} api={API} fetcher={apiFetch} compact/>;
  if(section==='ilog')return <ILog userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='self-service')return <SelfServiceReporting api={API} fetcher={apiFetch} error={props.selfServiceError}/>;
  return <AppReportPage key={section} section={section} {...props}/>;
@@ -2750,8 +2788,10 @@ function ReceiptTable({
     </DataGrid>
   );
 }
-function ConfigPage({ notify, refreshApp }: any) {
-  const [section, setSection] = useState("locations"),
+function ConfigPage({ notify, refreshApp, grants }: any) {
+  const allowed=(key:string)=>can(grants,'config',key);
+  const firstMaster=['locations','materials','suppliers','attributes','data'].find(allowed);
+  const [section, setSection] = useState(firstMaster||['specs','workflow','database','deployment'].find(allowed)||''),
     [mats, setMats] = useState<any[]>([]),
     [sups, setSups] = useState<any[]>([]),
     [locPlants, setLocPlants] = useState<any[]>([]),
@@ -2836,15 +2876,21 @@ function ConfigPage({ notify, refreshApp }: any) {
     [latestSpec, setLatestSpec] = useState<any>(null);
   const get = async (p: string) => (await apiFetch(API + p)).json();
   const reload = async () => {
-    setMats(await get("/config/materials"));
-    setSups(await get("/config/suppliers"));
-    setLocPlants(await get("/config/plants"));
-    setSmsRows(await get("/config/sms-locations"));
-    setStoreRows(await get("/config/store-locations"));
-    setGroups(await get("/config/attribute-groups"));
-    setAttrs(await get("/config/quality-attributes"));
-    setSpecs(await get("/config/specifications"));
-    setSpecLogs(await get("/config/specification-version-logs"));
+    if(allowed('materials')||allowed('specs'))setMats(await get("/config/materials"));
+    if(allowed('suppliers'))setSups(await get("/config/suppliers"));
+    if(allowed('locations')){
+      setLocPlants(await get("/config/plants"));
+      setSmsRows(await get("/config/sms-locations"));
+      setStoreRows(await get("/config/store-locations"));
+    }
+    if(allowed('attributes')||allowed('specs')){
+      setGroups(await get("/config/attribute-groups"));
+      setAttrs(await get("/config/quality-attributes"));
+    }
+    if(allowed('specs')){
+      setSpecs(await get("/config/specifications"));
+      setSpecLogs(await get("/config/specification-version-logs"));
+    }
     refreshApp();
   };
   useEffect(() => {
@@ -3070,21 +3116,9 @@ function ConfigPage({ notify, refreshApp }: any) {
   return (
     <>
       <div className="configTabs configPrimaryTabs">
-        <button
-          className={!isSpecSheet&&section!=="workflow"&&section!=="database"&&section!=="deployment" ? "active" : ""}
-          onClick={() => setSection("locations")}
-        >
-          Masters
-        </button>
-        <button
-          className={isSpecSheet ? "active" : ""}
-          onClick={() => setSection("specs")}
-        >
-          Quality Spec Sheet
-        </button>
-        <button className={section==="workflow"?"active":""} onClick={()=>setSection("workflow")}>Workflow Configuration</button>
-        <button className={section==="database"?"active":""} onClick={()=>setSection("database")}>Database Configuration</button>
-        <button className={section==="deployment"?"active":""} onClick={()=>setSection("deployment")}>Docker Deployment</button>
+        {firstMaster&&<button className={["locations","materials","suppliers","attributes","data"].includes(section)?"active":""} onClick={()=>setSection(firstMaster)}>Masters</button>}
+        {[["specs","Quality Spec Sheet"],["workflow","Workflow Configuration"],["database","Database Configuration"],["deployment","Docker Deployment"]].filter(([key])=>allowed(key)).map(([key,label])=>
+          <button key={key} className={section===key?"active":""} onClick={()=>setSection(key)}>{label}</button>)}
       </div>
       {newSpecOpen && (
         <div className="modalBackdrop">
@@ -3207,7 +3241,7 @@ function ConfigPage({ notify, refreshApp }: any) {
               ["suppliers", "Supplier"],
               ["attributes", "Quality Attributes"],
               ["data", "Data Management"],
-            ].map(([k, l]) => (
+            ].filter(([key])=>allowed(key)).map(([k, l]) => (
               <button
                 key={k}
                 className={section === k ? "active" : ""}

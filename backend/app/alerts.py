@@ -62,6 +62,8 @@ def persist_evaluation(db, result, username):
     snapshot['run_id'] = str(uuid4())
     snapshot['saved_at'] = datetime.utcnow().isoformat()
     snapshot['created_by'] = username
+    if 'stores' in db.info:
+        snapshot['_stores'] = sorted(db.info['stores'])
     db.add(AlertEvaluationRun(id=snapshot['run_id'], completed_at=datetime.fromisoformat(snapshot['saved_at']),
                              created_by=username, result=snapshot))
     db.commit()
@@ -218,8 +220,9 @@ def material_suppliers(db:Session=Depends(get_db)):
 
 @router.get('/evaluations/latest')
 def latest_evaluation(db:Session=Depends(get_db)):
-    row=db.query(AlertEvaluationRun).order_by(AlertEvaluationRun.completed_at.desc(),AlertEvaluationRun.id.desc()).first()
-    return row.result if row else None
+    scope = sorted(db.info['stores']) if 'stores' in db.info else None
+    runs = db.query(AlertEvaluationRun).order_by(AlertEvaluationRun.completed_at.desc(), AlertEvaluationRun.id.desc())
+    return next((row.result for row in runs.yield_per(5) if row.result.get('_stores') == scope), None)
 
 
 @router.post('/evaluate')

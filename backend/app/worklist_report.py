@@ -172,7 +172,7 @@ def receipt_snapshot(chain, samplemap, decisions, logs, saved, cutoff, live):
                     stamps.setdefault((event.stage, event.sample_id), event.changed_at)
                 else:
                     stamps[(event.stage, event.sample_id)] = event.changed_at
-        if key == "final_marking":
+        if key in ("final_marking", "on_hold"):
             stamp = max((v for (stage, _), v in stamps.items() if stage == 11), default=None)
         else:
             stamp = pending_since(key, sid, stamps)

@@ -2,6 +2,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from fastapi import Request
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -21,9 +22,11 @@ def SessionLocal():
     return sessionmaker(autocommit=False, autoflush=False, bind=get_engine())()
 
 
-def get_db():
+def get_db(request: Request):
+    from .location_access import restrict_session
     db = SessionLocal()
     try:
+        restrict_session(db, getattr(request.state, "sites", None))
         yield db
     finally:
         db.close()

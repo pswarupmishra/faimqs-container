@@ -1,0 +1,26 @@
+# MID Lifecycle Calendar (review branch)
+
+## Purpose
+The Report → MID Lifecycle screen shows the recorded lifecycle of one to five material identities, as a date-based process graph. It is a new read-only report, not a replacement for MID Calendar, iLog, or the receipt workflow.
+
+## Selection
+- Date from/to are inclusive **original sequence-0 material receipt dates**, in the app's MR date convention. Location selects the original receipt's store. The selection query is paginated (8 displayed rows, API cap 50).
+- Search MID, receipt/sample number, supplier, material, batch or GRN. Add AND conditions with a field, Contains/Equals, and value. Receipt/sample/batch/status/release-state filters match a member of the family; material, supplier and MID refer to original identity. Multiple conditions may match different members of a family. Status column displays the latest sequence's current inspection status.
+- Select up to five distinct MIDs across result pages and searches. Deselect to replace. Backend enforces the five-MID limit as well. Date filter is a selection scope only: after selecting, display all recorded events for the complete family, including resampling after the selected receipt date.
+
+## Calendar graph
+- One independent rolling calendar strip per selected MID. Its first event anchors a rolling 7-day window. Short lifecycles use only necessary dates; long histories continue down the **same page** and inactive weeks are labelled/omitted. Empty intervening dates remain visible. No month navigation is required.
+- Date is the actual workflow log timestamp interpreted in IST, not receipt date or status-update inference. All 11 recorded workflow stage numbers use the existing stage definitions. Final marking is separately identified as an additional recorded action, not a twelfth workflow stage nor a substitution for result approval.
+- One graph node per MID / IST date / stage. Repeated stage occurrences on the same date are grouped into a single node, with the count and the contributing sequence labels. S0 = initial; R1, R2, … = resampling. Colour is redundant with text; palette repeats for many sequences but labels stay unique.
+- Directional arrows connect adjacent distinct grouped nodes in order of first recorded occurrence. Within a day they point down; cross-date links route into the reserved gutter; continuation labels connect rolling windows. Grouping avoids loops and overlapping repeated arrows. This is a grouped chronological visualization, not a claim that repeated stages happened only once or that one distinct node is the direct predecessor in every resampling sequence.
+- Hover, keyboard focus or tap a node for exact event times, sequence, receipt/sample IDs, locked spec version, supplier/internal batch, recorded actor and actual workflow changes. All repeated occurrences remain available. Unknown or absent timestamps are not invented; only recorded timestamped events appear. Counts per sequence show recorded workflow stage coverage, not inferred completion.
+- The backend fetches only selected families and their workflow logs. No new database schema, indexes, partitions, data writes, or business logic.
+
+## Acceptance
+1. Verify date/identifier/AND filters, paging, location and one-to-five selection cap.
+2. Verify late resamples outside the search range are plotted, one MID remains one MID, exact timestamp/IST date and repeated stages group correctly, final marker distinct from stage approval.
+3. Verify tooltips, chronological arrows, date windows, long histories, responsive horizontal calendar scrolling, light/dark themes and keyboard interaction.
+4. Preview using synthetic data only. Main and the running database remain unchanged until separately approved.
+
+## Version 2 (compact)
+The distinct Report → MID Lifecycle v2 option shares the same search, read-only backend, and grouping semantics as v1. It uses numbered coloured stage symbols with a single stage legend rather than repeating labels. The small S0/Rn badges retain sequence identity, and repeated occurrences retain their count and exact tooltip evidence. Graph arrows follow a serpentine compact layout inside each active day and route to the next date without crossing other MIDs. Version 1 remains available unchanged.

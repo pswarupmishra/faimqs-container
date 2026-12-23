@@ -114,6 +114,11 @@ def daily_report(
         date_from = date_to = report_date
     if date_from is None or date_to is None or date_from > date_to or (date_to - date_from).days >= 3650:
         raise HTTPException(400, "Select 1–3650 receipt dates in order.")
+    report = receipt_paths(db, date_from, date_to, store_ids)
+    return {"date_from": date_from, "date_to": date_to, **group_daily(report)}
+
+
+def receipt_paths(db, date_from, date_to, store_ids):
     stores = parse_scope(store_ids)
     # Homepage MR date scope: filter the initial ferroalloy receipt, then include
     # every linked sequence, including resampling after the selected day.
@@ -142,8 +147,7 @@ def daily_report(
                        Sample.is_final).filter(Sample.receipt_id.in_(members)).all()
     dispositions = db.query(Disposition.id, Disposition.receipt_id, Disposition.disposition,
                             Disposition.decided_at).filter(Disposition.receipt_id.in_(members)).all()
-    return {"date_from": date_from, "date_to": date_to,
-            **group_daily(summarize_daily(receipts, samples, dispositions))}
+    return summarize_daily(receipts, samples, dispositions)
 
 # Flatten the grouped on-screen headings so every Excel filter has a unique label.
 OUTCOME_LABELS = {

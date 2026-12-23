@@ -43,6 +43,55 @@ def evaluate_series(rows, config, rules):
     return {**result,'status':'VIOLATION' if violations else 'CLEAR','violations':violations,'evidence':evidence}
 
 
+def _home_baseline_bounds(db, receipt_ids, basis, days, now):
+    """Conservative observation bounds for a finite Home baseline.
+
+    The Home date selector and the saved baseline may use different clocks.
+    Compute the bounds from the selected receipt family members using the
+    same observation clock as SQI, before filtering by approval/population.
+    This deliberately over-selects rather than dropping an eligible point.
+    The exact per-series baseline is still evaluated below.
+    """
+    from sqlalchemy import func, and_
+    from sqlalchemy.orm import aliased
+    from .models import Receipt, Sample, TestResult
+
+    ids = sorted(receipt_ids)
+    earliest = latest = None
+    # Keep bind parameter counts bounded even for very large date ranges.
+    for offset in range(0, len(ids), 10000):
+        chunk = ids[offset:offset + 10000]
+        if basis == 'mr':
+            original = aliased(Receipt)
+            clock = func.coalesce(original.receipt_datetime, Receipt.receipt_datetime)
+            query = db.query(func.min(clock), func.max(clock)).select_from(Receipt).outerjoin(
+                original, and_(original.material_identity == Receipt.material_identity,
+                               original.resample_sequence == 0))
+        elif basis == 'sample':
+            clock = Sample.sample_datetime
+            query = db.query(func.min(clock), func.max(clock)).select_from(Sample).join(
+                Receipt, Receipt.id == Sample.receipt_id)
+        elif basis == 'event':
+            clock = TestResult.entered_at
+            query = db.query(func.min(clock), func.max(clock)).select_from(TestResult).join(
+                Sample, Sample.id == TestResult.sample_id).join(Receipt, Receipt.id == Sample.receipt_id)
+        else:
+            # Legacy clock; retain the same behavior as extract.
+            clock = Receipt.receipt_datetime
+            query = db.query(func.min(clock), func.max(clock)).select_from(Receipt)
+        lo, hi = query.filter(Receipt.id.in_(chunk), clock < now).one()
+        if lo is not None:
+            earliest = lo if earliest is None else min(earliest, lo)
+            latest = hi if latest is None else max(latest, hi)
+    if earliest is None:
+        return None
+    window = timedelta(days=days)
+    lower = earliest - window if earliest - datetime.min >= window else datetime.min
+    # extract uses an exclusive upper bound, so retain every timestamp tie.
+    upper = min(now, latest + timedelta(microseconds=1))
+    return lower, upper
+
+
 def run_evaluation(db, *, location_scope=None, cohort_receipt_ids=None, include_history=True):
     from .alerts import get_baseline, get_rules
     from .models import Supplier, Material, QualityAttribute, Sample, Receipt
@@ -52,7 +101,16 @@ def run_evaluation(db, *, location_scope=None, cohort_receipt_ids=None, include_
     suppliers=[sid for (sid,) in db.query(Supplier.id).filter(Supplier.active==True).all()]
     population={'FIRST':'FIRST','FINAL':'FINAL','LAST':'ALL','ALL':'ALL'}[config['sample_selection']]
     basis=config.get('date_basis','mr') if config.get('window_type')=='LAST_DAYS' else 'legacy'
-    observations=extract(db,suppliers,datetime(1,1,1),now,population,context=False,date_basis=basis)
+    # Home returns only the latest tested point per series and its evidence.
+    # The detailed Alerts evaluation still needs complete history for its
+    # historical chart/windows; LAST_SAMPLES and ALL are unchanged.
+    if (not include_history and cohort_receipt_ids is not None
+            and config.get('window_type') == 'LAST_DAYS'):
+        bounds = _home_baseline_bounds(db, cohort_receipt_ids, basis, config['window_n'], now)
+        observations = (extract(db, suppliers, *bounds, population, context=False, date_basis=basis)
+                        if bounds is not None else [])
+    else:
+        observations=extract(db,suppliers,datetime(1,1,1),now,population,context=False,date_basis=basis)
     if config['sample_selection']=='LAST':
         # Rank every sample before filtering approval, so an unapproved latest sample
         # cannot silently fall back to an older approved measurement.

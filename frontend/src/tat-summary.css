@@ -11,7 +11,7 @@
 .tatSummaryTable{min-width:1720px}
 .tatSummaryTable th,.tatSummaryTable td{white-space:nowrap;vertical-align:middle}
 .tatSummaryTable .tatNameCell{white-space:normal;min-width:150px}
-.tatMidCell{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:calc(11px * var(--user-font-scale,1));max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.tatMidCell{font-size:calc(11px * var(--user-font-scale,1));max-width:210px;overflow:hidden;text-overflow:ellipsis}
 .tatProcessColumn{min-width:104px}
 .tatNumericColumn{text-align:right}
 .tatProcessValue{text-align:right;font-variant-numeric:tabular-nums}
@@ -35,25 +35,25 @@
 .tatMidLink:hover{text-decoration:underline}
 /* Apple-style popups, shared by gear config and MID event log */
 .tatAppleBackdrop{background:rgba(30,30,40,.32);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}
-.tatAppleModal{background:rgba(250,250,252,.92);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);border:1px solid rgba(255,255,255,.65);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.28),0 2px 10px rgba(0,0,0,.12);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;color:#1d1d1f;padding:26px}
+.tatAppleModal{background:rgba(250,250,252,.92);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);border:1px solid rgba(255,255,255,.65);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.28),0 2px 10px rgba(0,0,0,.12);color:#1d1d1f;padding:26px}
 .tatAppleModal>.panelTitle{background:transparent;border-bottom:1px solid rgba(60,60,67,.14);margin:-26px -26px 18px;padding:22px 26px 14px;border-radius:20px 20px 0 0}
-.tatAppleModal h2{color:#1d1d1f;font-weight:700;letter-spacing:-.02em;font-size:20px;word-break:break-all}
+.tatAppleModal h2{color:#1d1d1f;font-weight:700;letter-spacing:-.02em;font-size:calc(20px * var(--user-font-scale,1));word-break:break-all}
 .tatAppleModal .eyebrow{color:#6e6e73;letter-spacing:.08em}
 .tatAppleModal .muted{color:#6e6e73}
 .tatAppleModal button{border-radius:980px}
 .tatAppleModal .primary{background:#0071e3;border-color:#0071e3;color:#fff}
 .tatAppleModal select,.tatAppleModal input{border-radius:9px;border-color:rgba(60,60,67,.2);background:rgba(255,255,255,.85)}
 .tatAppleModal .tatMappingTable{background:transparent}
-.tatAppleModal .tatMappingTable th{color:#6e6e73;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.tatAppleModal .tatMappingTable th{color:#6e6e73;font-size:calc(11px * var(--user-font-scale,1));text-transform:uppercase;letter-spacing:.05em}
 .tatAppleModal .tatMappingTable td{border-bottom:1px solid rgba(60,60,67,.1);color:#1d1d1f}
 .tatAppleModal .tatMappingProcess{background:rgba(255,255,255,.75);border-color:rgba(60,60,67,.12);border-radius:14px}
 .tatLogModal{width:min(1080px,96vw)}
 .tatLogWrap{max-height:52vh;overflow:auto;border-radius:14px;background:rgba(255,255,255,.7)}
 .tatLogTable thead{position:sticky;top:0;background:rgba(245,245,247,.95);z-index:1}
-.tatLogTimestamp{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;white-space:nowrap}
+.tatLogTimestamp{font-size:calc(11px * var(--user-font-scale,1));white-space:nowrap}
 .tatLogFinal td{font-weight:700;color:#1d3690}
 .tatLogTotals{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.tatLogTotals span{background:rgba(0,113,227,.08);border-radius:12px;padding:8px 12px;font-size:11px;color:#3a3a3c;display:flex;flex-direction:column;gap:2px}
-.tatLogTotals b{font-size:14px;color:#1d1d1f;font-variant-numeric:tabular-nums}
+.tatLogTotals span{background:rgba(0,113,227,.08);border-radius:12px;padding:8px 12px;font-size:calc(11px * var(--user-font-scale,1));color:#3a3a3c;display:flex;flex-direction:column;gap:2px}
+.tatLogTotals b{font-size:calc(14px * var(--user-font-scale,1));color:#1d1d1f;font-variant-numeric:tabular-nums}
 .tatLogTotals .tatLogGrandTotal{background:#0071e3;color:#fff}
 .tatLogTotals .tatLogGrandTotal b{color:#fff}

@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import PopupBrand from './PopupBrand';
 import {themes,fonts,defaults,readAppearance,applyAppearance,Appearance} from './appearance';
 function Gear(){return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m10 3-.5 2.1-2 .9-1.9-.7-2 3.4L5 10.2v2.6l-1.4 1.5 2 3.4 1.9-.7 2 .9.5 2.1h4l.5-2.1 2-.9 1.9.7 2-3.4-1.4-1.5v-2.6l1.4-1.5-2-3.4-1.9.7-2-.9L14 3Z"/><circle cx="12" cy="11.5" r="3"/></svg>}
@@ -6,7 +6,7 @@ export default function ReadingControls({userId}:{userId:string}){
  const key=`faiqm-reading:${userId}`;
  const [preference,setPreference]=useState<Appearance>(()=>readAppearance(key));
  const [open,setOpen]=useState(false),dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
- useEffect(()=>{applyAppearance(preference);try{localStorage.setItem(key,JSON.stringify(preference));localStorage.setItem('faiqm-appearance:last',JSON.stringify(preference))}catch{}},[preference,key]);
+ useLayoutEffect(()=>{applyAppearance(preference);try{localStorage.setItem(key,JSON.stringify(preference));localStorage.setItem('faiqm-appearance:last',JSON.stringify(preference))}catch{}},[preference,key]);
  useEffect(()=>{if(!open)return;dialog.current?.showModal();const previous=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=previous}},[open]);
  const close=()=>{dialog.current?.close();setOpen(false);trigger.current?.focus()};
  return <><button ref={trigger} type="button" className="appearanceSettingsTrigger" onClick={()=>setOpen(true)} aria-haspopup="dialog" aria-label="Appearance settings" title="Appearance settings"><Gear/></button>

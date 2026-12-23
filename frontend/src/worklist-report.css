@@ -1,0 +1,30 @@
+.worklistMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.worklistMetrics>div{border:1px solid var(--dr-line);border-radius:12px;background:var(--dr-surface);padding:12px 16px;display:grid;gap:6px}
+.worklistMetrics span{font-size:12px;color:var(--dr-muted)}
+.worklistMetrics strong{font-size:25px;font-variant-numeric:tabular-nums}
+.worklistMetric-completed{color:var(--lims-success,#146b43)}
+.worklistMetric-pending{color:var(--lims-warning,#895100)}
+.worklistMetric-unknown{color:var(--dr-muted)}
+.dailyReport .worklistTable .worklistNumber{width:145px;min-width:145px;max-width:145px;text-align:center}
+.worklistColumnHeader{display:flex;align-items:center;justify-content:space-between;gap:3px;white-space:normal}
+.worklistColumnHeader .dailyGridHeaderContent{flex:1;min-width:0}
+.worklistColumnHeader .dailyGridHeaderContent>span{white-space:normal}
+.worklistInfo{padding:0!important;min-width:21px!important;width:21px;height:24px;flex:none;border:none!important;background:transparent!important;color:var(--lims-accent,#2865ad)!important;box-shadow:none!important;font-size:16px;line-height:1}
+.worklistCount{border:0!important;box-shadow:none!important;border-radius:6px!important;min-width:28px!important;padding:4px 9px!important;background:var(--dr-mark-bg)!important;color:var(--dr-mark-color)!important;font-weight:650;font-size:12px;cursor:pointer}
+.worklistCount:hover{text-decoration:underline}
+.worklistDialog{box-sizing:border-box;border:1px solid var(--lims-divider,#d8dee6);background:var(--lims-surface,var(--ap-card,#fff));color:var(--lims-ink,var(--ap-text,#1a1d23));border-radius:14px;max-width:min(900px,94vw);width:720px;max-height:86vh;padding:0;box-shadow:0 24px 64px #0004;overflow:auto}
+.worklistDialog::backdrop{background:rgba(0,0,0,.35)}
+.worklistDialog>header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--lims-divider,#d8dee6);padding:14px 20px;position:sticky;top:0;background:inherit;z-index:1}
+.worklistDialog h3{font-size:18px;margin:0}
+.worklistDialogBody{padding:16px 20px;font-size:13px;line-height:1.55}
+.worklistDialogBody p{margin:0 0 12px}
+.worklistMuted{font-size:12px;color:var(--lims-muted,#697280)}
+.worklistExample{border:1px solid var(--lims-divider,#d8dee6);border-radius:9px;padding:12px 14px;margin-top:10px}
+.worklistExampleTitle{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.worklistExampleTitle strong{font-size:16px;color:var(--lims-accent,#2865ad);text-align:right}
+.worklistExample p{margin:8px 0}
+.worklistExample details ul{padding-left:20px;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+.worklistExample summary{cursor:pointer}
+.worklistDrillScroll{overflow:auto}
+.worklistDrillScroll table{width:max-content;min-width:100%;font-size:12px}
+.worklistDrillScroll td{max-width:280px;overflow-wrap:anywhere}

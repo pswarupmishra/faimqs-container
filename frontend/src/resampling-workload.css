@@ -1,0 +1,40 @@
+.rwReport{gap:14px}
+.rwReport .dailyReportDate select{min-height:35px;margin:0}
+.rwContext{font-size:12px;line-height:1.5;color:var(--dr-muted);padding:0 4px}
+.rwMetrics{grid-template-columns:repeat(auto-fit,minmax(164px,1fr))}
+.rwMetricHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:4px}
+.rwMetricHeader span{font-size:12px;line-height:1.35}
+.rwMetricHeader .worklistInfo{height:20px}
+.rwDashboard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.rwChart{padding:14px 16px;min-width:0}
+.rwWide{grid-column:1/-1}
+.rwTitle{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:14px}
+.rwTitle h3{font-size:15px;margin:0;font-weight:650;letter-spacing:-.01em}
+.rwBars{display:grid;gap:9px;max-height:300px;overflow-y:auto;padding-right:4px}
+.rwBarRow{display:grid;grid-template-columns:minmax(110px,42%) minmax(0,1fr) minmax(30px,auto);gap:9px;align-items:center;font-size:12px}
+.rwBarRow span{overflow-wrap:anywhere}.rwBarRow b{text-align:right;font-variant-numeric:tabular-nums}
+.rwBarTrack{height:9px;background:var(--dr-subtle);border-radius:8px;overflow:hidden}
+.rwBarTrack>div{height:100%;background:var(--lims-accent,#477aa1);border-radius:8px}
+.rwMatrixControls{margin-left:auto;display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.rwMatrixControls label{display:grid;gap:3px;color:var(--dr-muted);font-size:11px}
+.rwMatrixControls input{width:70px;margin:0;min-height:31px}
+.rwMatrixControls select{margin:0;min-height:31px}
+.rwMatrixScroll{overflow:auto;max-height:420px;position:relative}
+.rwMatrix{border-collapse:separate;border-spacing:3px;width:max-content;min-width:100%;font-size:12px;margin:0}
+.rwMatrix th,.rwMatrix td{border:0;padding:7px 10px;min-width:100px;text-align:center;white-space:normal;max-width:170px;border-radius:4px}
+.rwMatrix th{background:var(--dr-subtle);font-weight:600;color:var(--dr-ink)}
+.rwMatrix thead{position:sticky;top:0;z-index:2}
+.rwMatrix th:first-child{position:sticky;left:0;z-index:1;min-width:185px;text-align:left}
+.rwMatrix thead th:first-child{z-index:3}
+.rwMatrix td button{display:block;width:100%;border:0!important;background:transparent!important;color:inherit!important;font-weight:650;box-shadow:none!important;padding:1px!important}
+.rwHeatNone{background:var(--dr-subtle);color:var(--dr-muted)}
+.rwHeatLow{background:#e7f4ea!important;color:#24633e!important}
+.rwHeatMedium{background:#fff0d3!important;color:#815300!important}
+.rwHeatHigh{background:#f9dfdf!important;color:#972b33!important}
+[data-app-theme=dark] .rwHeatLow{background:#234334!important;color:#a7e1b8!important}
+[data-app-theme=dark] .rwHeatMedium{background:#4d3a1e!important;color:#f4cb77!important}
+[data-app-theme=dark] .rwHeatHigh{background:#512f33!important;color:#ffc1bf!important}
+.rwLegend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--dr-muted)}
+.rwLegend span{border-radius:4px;padding:3px 9px}
+.rwOutcome th{min-width:112px}
+@media(max-width:800px){.rwDashboard{grid-template-columns:minmax(0,1fr)}.rwMatrixControls{margin-left:0;width:100%}.rwChart{padding:12px}.rwMetricHeader span{font-size:11px}}

@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+const directory=fs.mkdtempSync(path.join(os.tmpdir(),'faiqms-workload-math-'));
+execFileSync(fileURLToPath(new URL('../node_modules/.bin/tsc',import.meta.url)),['--ignoreConfig','--noCheck','--module','esnext','--target','es2020','--outDir',directory,fileURLToPath(new URL('../src/resamplingWorkloadMath.ts',import.meta.url))]);
+const source=fs.readFileSync(path.join(directory,'resamplingWorkloadMath.js'),'utf8');fs.rmSync(directory,{recursive:true,force:true});
+const {aggregateRows,worked,contributing}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const mid=(id,cycles,values={})=>({mid:id,cycles,pending_stage:'completed',initial_outcome:'REJECTED',latest_outcome:'ACCEPTED',extra_tat:null,resample_tat:null,store_id:'store',location:'Location',additional_mrs:cycles,additional_samples:cycles,additional_tests:cycles*3,lab_approved:0,lab_timed:0,lab_hours:0,elements:{Mn:{label:'Mn',count:cycles*3}},...values});
+const row=(date,mids)=>{const r={date,mids,supplier_id:'s',supplier_name:'Supplier',material_id:'m',material_name:'Ferro Silicon'};r.counts=aggregateRows([r],'mr').counts;return r};
+test('receipt cohort weighted rates, exact R bands, missing TAT and evidence',()=>{
+ const a=row('2026-12-17',[mid('a',0),mid('b',2,{extra_tat:10,resample_tat:8})]);const b=row('2026-12-18',[mid('c',4,{extra_tat:20,resample_tat:12,pending_stage:'final_marking'})]);
+ const result=aggregateRows([a,b],'mr');
+ assert.equal(result.counts.total,3);assert.equal(result.counts.resampled,2);
+ assert.equal(result.counts.rate,66.67);assert.equal(result.counts.workload_pct,200);
+ assert.equal(result.counts.r2,1);assert.equal(result.counts.r4plus,1);
+ assert.equal(result.counts.avg_extra_tat,15);assert.equal(result.counts.avg_resample_tat,10);
+ assert.equal(result.counts.additional_tests,18);assert.equal(result.elements[0].count,18);
+ assert.equal(result.stages.final_marking,1);assert.equal(result.counts.pending,1);
+ assert.equal(worked(a,'rate','mr'),'1 ÷ 2 × 100 = 50%');assert(contributing(b.mids[0],'r4plus'));
+ assert.equal(aggregateRows([],'mr').counts.avg_extra_tat,null);
+});
+test('activity totals deduplicate MIDs, outcomes, pending, TAT but sum units',()=>{
+ const m=mid('a',2,{extra_tat:12,resample_tat:10,pending_stage:'lab_approval',additional_mrs:1,additional_samples:1,additional_tests:2,elements:{Mn:{label:'Mn',count:2}}});
+ const a=row('2026-12-17',[m]),b=row('2026-12-18',[{...m,additional_mrs:1,additional_samples:1,additional_tests:3,elements:{Mn:{label:'Mn',count:3}}}]);
+ const all=aggregateRows([a,b],'activity');
+ assert.equal(all.counts.total,1);assert.equal(all.counts.r2,1);
+ assert.equal(all.counts.pending,1);assert.equal(all.counts.additional_mrs,2);
+ assert.equal(all.counts.additional_tests,5);assert.equal(all.counts.tat_n,1);
+ assert.equal(all.counts.avg_extra_tat,12);assert.equal(all.transitions[0].count,1);
+ assert.equal(all.counts.rate,null);assert.equal(all.counts.workload_pct,null);assert.equal(all.counts.r0,null);
+});

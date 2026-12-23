@@ -186,7 +186,7 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
   const groupStart=steps.findIndex(step=>step.pendingGroup);
   const groupWidth=grouped.length*gap-4;
   const groupTotal=fmt(grouped.reduce((sum,step)=>sum+step.value,0));
-  const headroom=grouped.length?38:0;
+  const headroom=grouped.length?48:0;
   function hierarchy(d:Lifecycle){
     const passBranches=passes.map(pass=>({...pass,children:outcomes.map(([key,label,color])=>({
       bucket:pass.bucket+':'+key,label,color,value:d.pass_outcomes[pass.bucket][key]
@@ -420,13 +420,15 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
     <small>{detailed?'Latest receipt stage for each MID. Select a bar for batch details.':'Sankey totals based on the latest receipt with a sample.'}</small>
     <div className="executiveWaterfallScroll" role="region" aria-label="Lifecycle waterfall">
       <svg viewBox={`0 ${-headroom} ${width} ${height+headroom}`} role="group" aria-label={steps.map(step=>step.label+' '+fmt(step.value)).join(', ')}>
-        {grouped.length>0 && <g className="pendingCallout" transform={`translate(${groupStart*gap+2},${2-headroom})`}>
-          <rect width={groupWidth} height={height+headroom-8} rx="6" fill="currentColor" fillOpacity=".065" stroke="currentColor" strokeOpacity=".32"/>
-          <path d={`M5 1 H${groupWidth-5}`} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
-          <text x={groupWidth/2} y="19" textAnchor="middle" fill="currentColor" fontWeight="600" fontSize={grouped.length===1?10:13}>
-            {grouped.length===1?'Pending final':'Pending final marking'}
-            <tspan x={groupWidth/2} dy="16" fontWeight="700">{groupTotal} MIDs</tspan>
-          </text>
+        {grouped.length>0 && <g className="pendingCallout" transform={`translate(${groupStart*gap+2},0)`} pointerEvents="none">
+          <rect width={groupWidth} height={height-8} fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="6 4"/>
+          <g transform={`translate(${groupWidth/2},0)`}>
+            <circle r="3" fill="currentColor"/>
+            <path d="M0 0 L18 -24 H42" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+            <text x="50" y="-19" fontSize="calc(13px * var(--user-font-scale,1))" fontWeight="500">
+              <tspan fontWeight="750">{groupTotal} MIDs</tspan> pending final marking
+            </text>
+          </g>
         </g>}
         <line x1="10" x2={width-10} y1={base} y2={base} stroke="#e8ecf2"/>
         {bars.map((b,i)=>{const x=(gap-bar)/2+i*gap;const color=b.final?'#7ba992':b.total?'#7f9fcb':b.pendingGroup?'#cf5360':!detailed&&i===3?'#c6a66a':'#b5bfcd';const words=b.label.split(' ');let lines:string[]=[];for(const word of words){if(!lines.length||lines[lines.length-1].length+word.length>14)lines.push(word);else lines[lines.length-1]+=' '+word}return <g key={i} role="button" tabIndex={0} className="executiveWaterfallBar" aria-label={`${b.label}: ${fmt(b.value)} MIDs. Show batch details`} onClick={()=>setSelected({bucket:b.key,label:b.label,value:b.value})} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected({bucket:b.key,label:b.label,value:b.value})}}}><rect x={i*gap} y="4" width={gap} height={height-12} fill="transparent"/><title>{b.label}: {fmt(b.value)}{b.total?'':` deducted; ${fmt(b.after)} remaining`}</title>{i>0&&<line x1={x-gap+bar} x2={x} y1={y(bars[i-1].after)} y2={y(bars[i-1].after)} stroke="#cfd7e2" strokeDasharray="3 3"/>}<rect x={x} y={y(b.high)} width={bar} height={b.value?Math.max(2,y(b.low)-y(b.high)):0} rx="3" fill={color}/><text x={x+bar/2} y={y(b.high)-8} textAnchor="middle" fill="#526177" fontSize="calc(11px * var(--user-font-scale,1))" fontWeight="550">{b.total||!b.value?'':'−'}{fmt(b.value)}</text><text x={x+bar/2} y={base+18} textAnchor="middle" fill="var(--faiqm-readable-label, #8994a4)" fontSize="calc(9px * var(--user-font-scale,1))">{lines.map((line,j)=><tspan key={j} x={x+bar/2} dy={j?16:0}>{line}</tspan>)}</text></g>})}
@@ -435,7 +437,7 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
     <div className="waterfallCompact" role="group" aria-label="Lifecycle reconciliation">
       {steps.map(({key,label,value,total,final,pendingGroup},index)=>
         <React.Fragment key={key}>
-        {index===groupStart && <strong className="pendingCallout">Pending final marking · {groupTotal} MIDs</strong>}
+        {index===groupStart && <strong className="pendingCallout">{groupTotal} MIDs pending final marking</strong>}
         <button type="button" className={pendingGroup?"pendingRow":undefined} onClick={()=>setSelected({bucket:key,label,value})}>
           <span>{label}</span>
           <i aria-hidden="true"><span style={{width:(data.total?100*value/data.total:0)+'%'}}/></i>
@@ -448,6 +450,6 @@ export default function ExecutiveWaterfall({data,excluded=0,drilldown}:{data?:Li
       <b>= {fmt(data.finalized)} completed</b>
     </p>
     {selected&&<WaterfallDetails scope={drilldown} bucket={selected.bucket} label={selected.label} expected={selected.value} close={()=>setSelected(null)}/>}
-    <small>Sampling done is a subtotal. {grouped.length>0 && <>The shaded stages account for all {groupTotal} MIDs pending final marking. </>}A newer resampling receipt without a sample retains the previous disposition in the Sankey.{excluded>0&&` ${fmt(excluded)} location-inconsistent MIDs excluded.`}</small>
+    <small>Sampling done is a subtotal. {grouped.length>0 && <>The dashed red outline groups all {groupTotal} MIDs pending final marking. </>}A newer resampling receipt without a sample retains the previous disposition in the Sankey.{excluded>0&&` ${fmt(excluded)} location-inconsistent MIDs excluded.`}</small>
   </section>;
 }

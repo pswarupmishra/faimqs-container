@@ -1,3 +1,5 @@
+import {useAnalysisReport, AnalysisScope, ReferenceGrid} from './AnalysisReport';
+import {BatchPlot,BaselineNote,ConstructionNote} from './BatchPlot';
 import {DateUser} from './DateBasis';
 import LocationTreeFilter,{type Location} from './LocationTreeFilter';
 import useLocationSelection from './useLocationSelection';
@@ -30,6 +32,11 @@ import PageBreadcrumb,{BreadcrumbItem} from "./PageBreadcrumb";
 import SelfServiceReporting, {openSuperset} from "./SelfServiceReporting";
 import ILog from "./ILog";
 import TatReport from "./TatReport";
+import MidCalendarReport from "./MidCalendarReport";
+import DailyReport from "./DailyReport";
+import WorklistReport from "./WorklistReport";
+import ResamplingWorkload from "./ResamplingWorkload";
+import ElementReports from "./ElementReports";
 import TatSummaryReport from "./TatSummaryReport";
 import {useReportScope} from "./ReportScope";
 import DatabaseConfiguration from "./DatabaseConfiguration";
@@ -39,6 +46,7 @@ import "./analysis-workspace.css";
 import "./clean-headers.css";
 import "./apple-theme.css";
 import "./app-themes.css";
+import "./lims-design.css";
 import "./appearance";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
@@ -409,7 +417,7 @@ const r = await apiFetch(API + url, {
               : tab === "analysis"
                 ? "Batch & Quality Analysis"
               : tab === "report"
-                ? (reportSection==="ilog"?"iLog":reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="tat-summary"?"TAT Summary":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
+                ? (reportSection==="resampling-workload"?"Resampling Workload":reportSection==="worklist"?"Worklist":reportSection==="daily"?"Daily Report":reportSection==="elements"?"Element Reports":reportSection==="calendar"?"MID Calendar":reportSection==="ilog"?"iLog":reportSection==="self-service"?"Self Service Reporting":reportSection==="tat"?"TAT Report":reportSection==="tat-summary"?"TAT Summary":reportSection==="supplier"?"Supplier Performance":"FA Sample Report")
                 : tab === "users"
                   ? "User Management"
                 : tab === "docs"
@@ -424,7 +432,7 @@ const r = await apiFetch(API + url, {
     breadcrumbs.push({label:tab==='detail'?'Batch Quality Record':'New Receipt',icon:'receipts'});
   }else if(tab==='report'){
     breadcrumbs.push({label:'Report',icon:'report',go:()=>{setReportSection('sample');navigateBreadcrumb('report');}});
-    const section=reportSection==='ilog'?{label:'iLog',icon:'report'}:reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='tat-summary'?{label:'TAT Summary',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
+    const section=reportSection==='resampling-workload'?{label:'Resampling Workload',icon:'report'}:reportSection==='worklist'?{label:'Worklist',icon:'report'}:reportSection==='daily'?{label:'Daily Report',icon:'report'}:reportSection==='elements'?{label:'Element Reports',icon:'analysis'}:reportSection==='calendar'?{label:'MID Calendar',icon:'tat'}:reportSection==='ilog'?{label:'iLog',icon:'report'}:reportSection==='tat'?{label:'TAT Report',icon:'tat'}:reportSection==='tat-summary'?{label:'TAT Summary',icon:'tat'}:reportSection==='supplier'?{label:'Supplier Performance',icon:'analysis'}:reportSection==='self-service'?{label:'Self Service Reporting',icon:'workbook'}:{label:'FA Sample Report',icon:'report'};
     breadcrumbs.push(section);
   }else if(tab==='sqi'||tab==='attention'){
     const section=tab==='sqi'?sqiSection:attentionSection;
@@ -471,7 +479,7 @@ const r = await apiFetch(API + url, {
           </nav>}{k === "attention" && tab === "attention" && <nav className="sqiSidebarSubmenu" aria-label="Attention Engine submenu">
             <button type="button" className={attentionSection === "documents" ? "active" : ""} aria-current={attentionSection === "documents" ? "page" : undefined} onClick={() => {setAttentionSection("documents"); window.scrollTo(0,0);}}><SidebarIcon name="docs"/><span>Documents</span></button>
             <button type="button" className={attentionSection === "workbook" ? "active" : ""} aria-current={attentionSection === "workbook" ? "page" : undefined} onClick={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}><SidebarIcon name="workbook"/><span>Workbook</span></button>
-          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["ilog","iLog"],["tat","TAT Report"],["tat-summary","TAT Summary"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"||key==="tat-summary"?"tat":key==="supplier"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
+          </nav>}{k==="report"&&tab==="report"&&<nav className="sqiSidebarSubmenu" aria-label="Report submenu">{[["sample","FA Sample Report"],["calendar","MID Calendar"],["daily","Daily Report"],["worklist","Worklist"],["resampling-workload","Resampling Workload"],["elements","Element Reports"],["ilog","iLog"],["tat","TAT Report"],["tat-summary","TAT Summary"],["supplier","Supplier Performance"],["self-service","Self Service Reporting"]].map(([key,label])=><button type="button" key={key} className={reportSection===key?'active':''} aria-current={reportSection===key?'page':undefined} onClick={()=>{setReportSection(key);window.scrollTo(0,0);if(key==="self-service"){setSelfServiceError("");openSuperset(API,apiFetch).catch(e=>setSelfServiceError(e.message))}}}><SidebarIcon name={key==="tat"||key==="tat-summary"||key==="calendar"?"tat":key==="supplier"||key==="elements"?"analysis":key==="self-service"?"workbook":"report"}/><span>{label}</span></button>)}</nav>}</React.Fragment>
         ))}
         <div className="asideFoot">
           FERRO ALLOY STORE
@@ -1312,6 +1320,47 @@ const ANALYSIS_REFERENCE_OPTIONS = [
 function AnalysisTrendChart({ series, selectedReference, spc }: any) {
   const [selectedPoint, setSelectedPoint] = useState<any>(null),
     [pointTab, setPointTab] = useState("SUPPLIER");
+  const selectPoint = (point: any, index: number) => {
+    setSelectedPoint({ ...point, chartIndex: index });
+    setPointTab("SUPPLIER");
+  };
+  return (
+    <div className="trendChartWrap">
+      {series.baseline ? <BatchPlot series={series} spc={spc} inspect={selectPoint}/> :
+        <LegacyTrend series={series} spc={spc} selectedReference={selectedReference} selectPoint={selectPoint}/>}
+    {selectedPoint && (
+      <div className="chartPointTooltip" style={{ left: `${Math.max(20, Math.min(80, (selectedPoint.chartIndex / Math.max(1,series.points.length-1)) * 100))}%` }}>
+        <div className="chartPointTooltipHead"><div><b>{selectedPoint.reference_id}</b><small>{selectedPoint.receipt_no} · {selectedPoint.sample_no}</small></div><button type="button" aria-label="Close point details" onClick={() => setSelectedPoint(null)}>×</button></div>
+        <div className="chartPointTabs">
+          <button type="button" className={pointTab === "SUPPLIER" ? "active" : ""} onClick={() => setPointTab("SUPPLIER")}>Supplier Information</button>
+          <button type="button" className={pointTab === "QUALITY" ? "active" : ""} onClick={() => setPointTab("QUALITY")}>Specification vs Actual</button>
+        </div>
+        {pointTab === "SUPPLIER" ? (
+          <div className="chartPointDetails">
+            <span>Supplier<b>{selectedPoint.supplier_code || "—"} · {selectedPoint.supplier_name || "—"}</b></span>
+            <span>Supplier Batch<b>{selectedPoint.supplier_batch_no || "—"}</b></span>
+            <span>Internal Batch<b>{selectedPoint.internal_batch_no || "—"}</b></span>
+            <span>Material<b>{selectedPoint.material_code || "—"} · {selectedPoint.material_name || "—"}</b></span>
+            <span>PO / GRN<b>{selectedPoint.po_no || "—"} / {selectedPoint.grn_no || "—"}</b></span>
+            <span>Vehicle<b>{selectedPoint.vehicle_no || "—"}</b></span><span>Sampling sequence<b>{selectedPoint.resample_sequence??0}</b></span><span>Material ID<b>{selectedPoint.material_identity||"—"}</b></span>
+            <span>Result Date<b>{selectedPoint.date ? new Date(selectedPoint.date).toLocaleString() : "—"}</b></span>
+            <span>Source Results<b>{selectedPoint.source_count || 1}</b></span>
+          </div>
+        ) : (
+          <div className="chartPointQuality">
+            <div><span>Attribute</span><b>{series.code} · {series.name}</b></div>
+            <div><span>Specification</span><b>{selectedPoint.specification_version || "—"}</b></div>
+            <div className="qualityComparison"><span>Minimum<b>{selectedPoint.lsl ?? "—"}</b></span><span>Aim<b>{selectedPoint.aim ?? "—"}</b></span><span>Maximum<b>{selectedPoint.usl ?? "—"}</b></span><span className={selectedPoint.status === "FAIL" ? "qualityActual fail" : "qualityActual pass"}>Actual<b>{selectedPoint.value} {series.uom || ""}</b></span></div>
+            <Badge>{selectedPoint.status || "PENDING"}</Badge>
+          </div>
+        )}
+      </div>
+    )}
+    </div>
+  );
+}
+
+function LegacyTrend({series,selectedReference,spc,selectPoint}:any){
   const width = 720,
     height = 210,
     pad = 34;
@@ -1352,13 +1401,7 @@ function AnalysisTrendChart({ series, selectedReference, spc }: any) {
         [points[points.length - 1]?.aim, "Aim", "#213a8f"],
         [points[points.length - 1]?.lsl, "LSL", "#d9485f"],
       ];
-  const selectPoint = (point: any, index: number) => {
-    setSelectedPoint({ ...point, chartIndex: index });
-    setPointTab("SUPPLIER");
-  };
-  return (
-    <div className="trendChartWrap">
-    <svg className="trendChart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${series.name} trend`}>
+  return <svg className="trendChart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${series.name} trend`}>
       {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
         <line key={ratio} x1={pad} x2={width - pad} y1={pad + ratio * (height - pad * 2)} y2={pad + ratio * (height - pad * 2)} className="chartGrid" />
       ))}
@@ -1379,37 +1422,7 @@ function AnalysisTrendChart({ series, selectedReference, spc }: any) {
       ))}
       <text x={pad} y={height - 7} className="chartAxisText">{points[0]?.reference_id || ""}</text>
       <text x={width - pad} y={height - 7} textAnchor="end" className="chartAxisText">{points[points.length - 1]?.reference_id || ""}</text>
-    </svg>
-    {selectedPoint && (
-      <div className="chartPointTooltip" style={{ left: `${Math.max(20, Math.min(80, (x(selectedPoint.chartIndex) / width) * 100))}%` }}>
-        <div className="chartPointTooltipHead"><div><b>{selectedPoint.reference_id}</b><small>{selectedPoint.receipt_no} · {selectedPoint.sample_no}</small></div><button type="button" aria-label="Close point details" onClick={() => setSelectedPoint(null)}>×</button></div>
-        <div className="chartPointTabs">
-          <button type="button" className={pointTab === "SUPPLIER" ? "active" : ""} onClick={() => setPointTab("SUPPLIER")}>Supplier Information</button>
-          <button type="button" className={pointTab === "QUALITY" ? "active" : ""} onClick={() => setPointTab("QUALITY")}>Specification vs Actual</button>
-        </div>
-        {pointTab === "SUPPLIER" ? (
-          <div className="chartPointDetails">
-            <span>Supplier<b>{selectedPoint.supplier_code || "—"} · {selectedPoint.supplier_name || "—"}</b></span>
-            <span>Supplier Batch<b>{selectedPoint.supplier_batch_no || "—"}</b></span>
-            <span>Internal Batch<b>{selectedPoint.internal_batch_no || "—"}</b></span>
-            <span>Material<b>{selectedPoint.material_code || "—"} · {selectedPoint.material_name || "—"}</b></span>
-            <span>PO / GRN<b>{selectedPoint.po_no || "—"} / {selectedPoint.grn_no || "—"}</b></span>
-            <span>Vehicle<b>{selectedPoint.vehicle_no || "—"}</b></span><span>Sampling sequence<b>{selectedPoint.resample_sequence??0}</b></span><span>Material ID<b>{selectedPoint.material_identity||"—"}</b></span>
-            <span>Result Date<b>{selectedPoint.date ? new Date(selectedPoint.date).toLocaleString() : "—"}</b></span>
-            <span>Source Results<b>{selectedPoint.source_count || 1}</b></span>
-          </div>
-        ) : (
-          <div className="chartPointQuality">
-            <div><span>Attribute</span><b>{series.code} · {series.name}</b></div>
-            <div><span>Specification</span><b>{selectedPoint.specification_version || "—"}</b></div>
-            <div className="qualityComparison"><span>Minimum<b>{selectedPoint.lsl ?? "—"}</b></span><span>Aim<b>{selectedPoint.aim ?? "—"}</b></span><span>Maximum<b>{selectedPoint.usl ?? "—"}</b></span><span className={selectedPoint.status === "FAIL" ? "qualityActual fail" : "qualityActual pass"}>Actual<b>{selectedPoint.value} {series.uom || ""}</b></span></div>
-            <Badge>{selectedPoint.status || "PENDING"}</Badge>
-          </div>
-        )}
-      </div>
-    )}
-    </div>
-  );
+    </svg>;
 }
 
 const WESTERN_ELECTRIC_RULES = [
@@ -1471,8 +1484,8 @@ function AnalysisObservationTable({ series, selectedReference }: any) {
     {(rows) => <div className="tablewrap analysisObservationTable"><FilterableTable>
       <caption>{series.code} · {series.name} observations ({series.uom || "No UOM"})</caption>
       <thead><tr><th>Reference</th><th>Result date</th><th>Sampling sequence</th><th>Supplier batch</th><th>Internal batch</th><th>Specification</th><th>LSL</th><th>Aim</th><th>USL</th><th>Actual</th><th>Status</th><th>Source results</th></tr></thead>
-      <tbody>{rows.map((point: any, index: number) => <tr key={index} className={point.reference_id === selectedReference ? "selectedObservation" : ""}>
-        <td><b>{point.reference_id}</b>{point.reference_id === selectedReference && <small className="selectedObservationLabel">Selected reference</small>}</td>
+      <tbody>{rows.map((point: any, index: number) => <tr key={index} className={(point.selected??(point.reference_id === selectedReference)) ? "selectedObservation" : ""}>
+        <td><b>{point.reference_id}</b>{(point.selected??(point.reference_id === selectedReference)) && <small className="selectedObservationLabel">Selected reference</small>}</td>
         <td>{point.date ? new Date(point.date).toLocaleString() : "—"}</td>
         <td>{point.resample_sequence ?? 0}{Number(point.resample_sequence) > 0 ? " · Resample" : " · Initial"}</td>
         <td>{point.supplier_batch_no || "—"}</td><td>{point.internal_batch_no || "—"}</td><td>{point.specification_version || "—"}</td>
@@ -1483,24 +1496,27 @@ function AnalysisObservationTable({ series, selectedReference }: any) {
   </DataGrid>;
 }
 
-function BatchAnalysisWorkspace({batch,series,loading,consolidation,referenceFields,close,refresh}:any){
+function BatchAnalysisWorkspace({baseline,changeBaseline,batch,series,loading,consolidation,referenceFields,close,refresh}:any){
   const dialog=React.useRef<HTMLDialogElement>(null),body=React.useRef<HTMLDivElement>(null);
   const [tab,setTab]=useState("overview"),[attribute,setAttribute]=useState(""),[view,setView]=useState("CHART"),[control,setControl]=useState(true);
   useEffect(()=>{dialog.current?.showModal()},[]);
   useEffect(()=>{body.current?.scrollTo({top:0})},[tab,attribute]);
   const current=series.find((row:any)=>row.attribute_id===attribute)||series[0];
   const fmt=(n:any)=>n==null?"—":Number(n).toLocaleString(undefined,{maximumFractionDigits:5});
-  const signals=series.reduce((n:number,row:any)=>n+westernElectricViolations(row).length,0);
+  const signals=current?.stats.sigma?westernElectricViolations(current).length:null;
   return <dialog ref={dialog} className="batchAnalysisWorkspace" aria-labelledby="batch-analysis-title" onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <header className="bawHeader"><div><PopupBrand/><span className="bawOverline">BATCH INTELLIGENCE / ANALYSIS WORKSPACE</span><h2 id="batch-analysis-title">{batch.reference_id}</h2><p>{batch.supplier_name}<span> / </span>{batch.material_name}</p></div><div className="bawHeaderActions"><span className="bawStatus">{batch.status?.replace(/_/g," ")}</span><button type="button" aria-label="Close batch analysis" onClick={close}>×</button></div></header>
     <nav className="bawTabs" role="tablist" aria-label="Batch analysis sections">{[["overview","SPC / SQC overview"],["technical","Technical analysis"],["statistics","Statistical analysis"]].map(([id,label])=><button type="button" key={id} id={`baw-tab-${id}`} role="tab" aria-selected={tab===id} aria-controls="baw-panel" onClick={()=>setTab(id)}>{label}</button>)}</nav>
     <div ref={body} className="bawBody" id="baw-panel" role="tabpanel" aria-labelledby={`baw-tab-${tab}`}>
-    <div className="bawContext"><span><b>{series.length}</b> numerical attributes</span><span><b>{batch.receipt_count}</b> matching receipts</span><span>Consolidation <b>{consolidation}</b></span><span className="bawContextEnd">{signals} Western Electric signals</span><button type="button" disabled={loading} onClick={refresh}>Refresh results</button></div>
+    <div className="bawContext"><span><b>{series.length}</b> numerical attributes</span><span><b>{batch.receipt_count}</b> matching receipts</span><span>Consolidation <b>{consolidation}</b></span><label>Baseline <select disabled={loading} value={baseline} onChange={e=>changeBaseline(e.target.value)}><option value="final">Last 30 · Final samples</option><option value="saved">Predictive Insights settings</option></select></label><span className="bawContextEnd">{signals==null?'Western Electric checks unavailable':signals+' Western Electric signals'}</span><button type="button" disabled={loading} onClick={refresh}>Refresh results</button></div>
     {loading?<div className="empty" role="status">Loading numerical analysis…</div>:!current?<div className="empty">No numerical test results are available for this population.</div>:<>
-    <div className="bawToolbar"><label>Numerical attribute<select value={current.attribute_id} onChange={e=>setAttribute(e.target.value)}>{series.map((row:any)=><option key={row.attribute_id} value={row.attribute_id}>{row.code} · {row.name}</option>)}</select></label><span>{current.stats.count} consolidated observations · {current.uom||"No unit"}</span>{tab==="overview"&&<div className="bawViewSwitch"><button aria-pressed={control} onClick={()=>setControl(true)}>SPC / SQC</button><button aria-pressed={!control} onClick={()=>setControl(false)}>Trend</button></div>}</div>
-    {tab==="overview"&&<><div className="bawMetrics">{[["Mean",fmt(current.stats.mean)],["Population sigma",fmt(current.stats.sigma)],["LCL / UCL",`${fmt(current.stats.lcl)} / ${fmt(current.stats.ucl)}`],["Cpk",fmt(current.stats.cpk)]].map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div><section className="bawChart"><div className="bawSectionTitle"><h3>{current.name}</h3><span>Chronological observations · selected reference highlighted</span></div><AnalysisTrendChart series={current} selectedReference={batch.reference_id} spc={control}/></section><p className="bawNote">Control limits describe the displayed population. Specification limits describe material requirements. These charts support investigation and do not change material disposition.</p></>}
-    {tab==="technical"&&<><section className="bawTechnicalContext"><h3>Population & traceability</h3><dl><div><dt>Reference identity</dt><dd>{referenceFields.map((field:string)=>ANALYSIS_REFERENCE_OPTIONS.find((row)=>row[0]===field)?.[1]).join(" + ")}</dd></div><div><dt>Consolidation policy</dt><dd>{consolidation=== "MEAN"?"Mean result per reference":consolidation==="LATEST"?"Latest result per reference":"All results per reference"}</dd></div><div><dt>Scope</dt><dd>Matching supplier and material population returned by the current analysis filters.</dd></div></dl></section><div className="bawSectionTitle"><h3>Observation evidence</h3><div className="bawViewSwitch"><button aria-pressed={view==="CHART"} onClick={()=>setView("CHART")}>Chart</button><button aria-pressed={view==="TABLE"} onClick={()=>setView("TABLE")}>Table</button></div></div>{view==="TABLE"?<AnalysisObservationTable series={current} selectedReference={batch.reference_id}/>:<AnalysisTrendChart series={current} selectedReference={batch.reference_id} spc={false}/>}</>}
-    {tab==="statistics"&&<><section className="bawStatSummary"><h3>Statistical summary</h3><div className="tablewrap"><FilterableTable><thead><tr><th>Attribute</th><th>n</th><th>Mean</th><th>Sigma</th><th>Minimum</th><th>Maximum</th><th>LCL</th><th>UCL</th><th>Cpk</th></tr></thead><tbody>{series.map((row:any)=><tr key={row.attribute_id}><td>{row.code} · {row.name}</td>{[row.stats.count,row.stats.mean,row.stats.sigma,row.stats.minimum,row.stats.maximum,row.stats.lcl,row.stats.ucl,row.stats.cpk].map((n:any,i:number)=><td key={i}>{fmt(n)}</td>)}</tr>)}</tbody></FilterableTable></div></section><details className="bawCalculation"><summary>Calculation method & interpretation</summary><p>Mean μ = Σx / n. Population sigma σ = √[Σ(x − μ)² / n]. Control limits = μ ± 3σ. Cpk is the minimum available specification distance divided by 3σ, using the latest observation’s specification limits. Cpk is unavailable when sigma is zero or specification limits are absent.</p><p>Statistics use the displayed consolidated population; these are descriptive estimates rather than an approved independent historical baseline. Rule counts include every detected window and can overlap.</p></details><WesternElectricPanel series={[current]}/></>}
+    <div className="bawToolbar"><label>Numerical attribute<select value={current.attribute_id} onChange={e=>setAttribute(e.target.value)}>{series.map((row:any)=><option key={row.attribute_id} value={row.attribute_id}>{row.code} · {row.name}</option>)}</select></label><span>{current.stats.count} historical observations · {current.uom||"No unit"}</span>{tab==="overview"&&<div className="bawViewSwitch"><button aria-pressed={control} onClick={()=>setControl(true)}>SPC / SQC</button><button aria-pressed={!control} onClick={()=>setControl(false)}>Trend</button></div>}</div>
+    <div className="plotNotice" role="status">{current.selected?<><b>Selected batch · {current.selected.value} {current.uom}</b> · Approved{current.selected.is_final?' · Marked final':' · Not marked final'} · Excluded from baseline</>:<><b>Selected batch result pending.</b> No approved {current.name} result for the latest sample on {current.receipt}. Only historical observations are shown.</>}
+    <BaselineNote series={current} mode={baseline}/>
+    {!current.stats.sigma&&<div>{current.stats.count<current.baseline.minimum_samples?`Controls, Cpk and rule checks need at least ${current.baseline.minimum_samples} historical observations. There are ${current.stats.count}.`:'Controls, Cpk and rule checks require nonzero variation.'}</div>}</div>
+    {tab==="overview"&&<><div className="bawMetrics">{[["Mean",fmt(current.stats.mean)],["Population sigma",fmt(current.stats.sigma)],["LCL / UCL",`${fmt(current.stats.lcl)} / ${fmt(current.stats.ucl)}`],["Cpk",fmt(current.stats.cpk)]].map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div><section className="bawChart"><div className="bawSectionTitle"><h3>{current.name}</h3><span>Hover or focus to inspect · Select a point for details</span></div><AnalysisTrendChart key={current.attribute_id} series={current} selectedReference={batch.reference_id} spc={control}/></section><ConstructionNote series={current} policy={consolidation}/></>}
+    {tab==="technical"&&<><section className="bawTechnicalContext"><h3>Population & traceability</h3><dl><div><dt>Reference identity</dt><dd>{referenceFields.map((field:string)=>ANALYSIS_REFERENCE_OPTIONS.find((row)=>row[0]===field)?.[1]).join(" + ")}</dd></div><div><dt>Consolidation policy</dt><dd>{consolidation=== "MEAN"?"Mean result per reference":consolidation==="LATEST"?"Latest result per reference":"All results per reference"}</dd></div><div><dt>Scope</dt><dd>Same supplier, material, plant, SMS and store before the selected receipt.</dd></div></dl></section><div className="bawSectionTitle"><h3>Observation evidence</h3><div className="bawViewSwitch"><button aria-pressed={view==="CHART"} onClick={()=>setView("CHART")}>Chart</button><button aria-pressed={view==="TABLE"} onClick={()=>setView("TABLE")}>Table</button></div></div>{view==="TABLE"?<AnalysisObservationTable series={{...current,points:current.selected?[...current.points,current.selected]:current.points}} selectedReference={batch.reference_id}/>:<AnalysisTrendChart key={current.attribute_id} series={current} selectedReference={batch.reference_id} spc={false}/>}</>}
+    {tab==="statistics"&&<><section className="bawStatSummary"><h3>Statistical summary</h3><div className="tablewrap"><FilterableTable><thead><tr><th>Attribute</th><th>n</th><th>Mean</th><th>Sigma</th><th>Minimum</th><th>Maximum</th><th>LCL</th><th>UCL</th><th>Cpk</th></tr></thead><tbody>{series.map((row:any)=><tr key={row.attribute_id}><td>{row.code} · {row.name}</td>{[row.stats.count,row.stats.mean,row.stats.sigma,row.stats.minimum,row.stats.maximum,row.stats.lcl,row.stats.ucl,row.stats.cpk].map((n:any,i:number)=><td key={i}>{fmt(n)}</td>)}</tr>)}</tbody></FilterableTable></div></section><details className="bawCalculation"><summary>Calculation method & interpretation</summary><p>Mean μ = Σx / n. Population sigma σ = √[Σ(x − μ)² / n]. Control limits = μ ± 3σ. Cpk is the minimum available specification distance divided by 3σ, using the selected receipt’s specification limits. Cpk is unavailable when sigma is zero or specification limits are absent.</p><p>Statistics use the eligible historical population and exclude the selected MID. Rule counts include every detected window and can overlap.</p></details>{current.stats.sigma>0&&<WesternElectricPanel series={[current]}/>}</>}
     </>}
     </div><footer className="bawFooter"><span>Read-only analysis · original test results preserved</span><button type="button" onClick={close}>Close workspace</button></footer>
   </dialog>;
@@ -1510,45 +1526,21 @@ function AnalysisPage({ materials, suppliers, notify, resample, userId }: any) {
   const [selectedLocations,setSelectedLocations]=useLocationSelection('analysis',userId,API);
   const [locations,setLocations]=useState<Location[]>([]),[locationsBusy,setLocationsBusy]=useState(true),[locationsError,setLocationsError]=useState(''),[locationAttempt,setLocationAttempt]=useState(0);
   useEffect(()=>{let active=true;setLocationsBusy(true);setLocationsError('');apiFetch(API+'/dashboard/locations').then(async r=>{if(!r.ok)throw Error('Unable to load locations');return r.json()}).then(rows=>{if(active)setLocations(rows)}).catch(e=>{if(active)setLocationsError(e.message)}).finally(()=>{if(active)setLocationsBusy(false)});return()=>{active=false}},[locationAttempt]);
-  const [referenceFields, setReferenceFields] = useState(["supplier_batch_no"]),
+  const [referenceFields, setReferenceFields] = useState(["material_identity"]),
     [consolidation, setConsolidation] = useState("ALL"),
     [filters, setFilters] = useState({ supplier_id: "", material_id: "", search: "" }),
-    [data, setData] = useState<any>({ batches: [], series: [] }),
-    [loading, setLoading] = useState(false),
     [selectedBatch, setSelectedBatch] = useState<any>(null),
     [detailSeries, setDetailSeries] = useState<any[]>([]),
+    [baseline,setBaseline] = useState("final"),
     [detailLoading, setDetailLoading] = useState(false),
     [analysisMode, setAnalysisMode] = useState("TREND"),
     [contextMenu, setContextMenu] = useState<any>(null);
-  const loadAnalysis = async () => {
-    setLoading(true);
-    const params = new URLSearchParams({
-      reference_fields: referenceFields.join(","),
-      consolidation,
-      include_series: "false",
-    });
-    if(selectedLocations!==null)params.set("store_ids",selectedLocations.join(","));
-    if (filters.supplier_id) params.set("supplier_id", filters.supplier_id);
-    if (filters.material_id) params.set("material_id", filters.material_id);
-    if (filters.search.trim()) params.set("search", filters.search.trim());
-    try {
-const response = await apiFetch(API + `/analysis/batches?${params}`);
-      const body = await response.json();
-      if (!response.ok) {
-        notify(body.detail || "Unable to load batch analysis");
-        return;
-      }
-      setData(body);
-    } catch {
-      notify("Unable to load batch analysis. Check that the backend service is running.");
-    } finally {
-      setLoading(false);
-    }
-  };
-  useEffect(() => {
-    loadAnalysis();
-  }, [referenceFields.join("|"), consolidation, selectedLocations?.join(",")??"*"]);
-  const openAnalysis = async (batch: any, mode: string, refresh = false) => {
+  const report=useAnalysisReport(API,apiFetch,referenceFields,selectedLocations,filters);
+  const {data,loading,reload:loadAnalysis}=report;
+  const gridRows=loading||report.error?[]:data.batches;
+  const detailRequest=React.useRef(0);
+  const openAnalysis = async (batch: any, mode: string, refresh = false, historyMode=baseline) => {
+    const request=++detailRequest.current;
     setSelectedBatch(batch);
     setAnalysisMode(mode);
     setContextMenu(null);
@@ -1556,21 +1548,18 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
     setDetailLoading(true);
     const params = new URLSearchParams({
       reference_fields: referenceFields.join(","), consolidation,
-      selected_reference: batch.reference_id, include_series: "true",
+      target_receipt_id:batch.latest_receipt_id, selected_reference: batch.reference_id, include_series: "true", baseline:historyMode,
     });
     if(selectedLocations!==null)params.set("store_ids",selectedLocations.join(","));
-    if (filters.supplier_id) params.set("supplier_id", filters.supplier_id);
-    if (filters.material_id) params.set("material_id", filters.material_id);
-    if (filters.search.trim()) params.set("search", filters.search.trim());
     try {
       const response = await apiFetch(API + `/analysis/batches?${params}`);
       const body = await response.json();
       if (!response.ok) throw new Error(body.detail || "Unable to load analysis detail");
-      setDetailSeries(body.series || []);
+      if(request===detailRequest.current)setDetailSeries(body.series || []);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Unable to load analysis detail");
     } finally {
-      setDetailLoading(false);
+      if(request===detailRequest.current)setDetailLoading(false);
     }
   };
   return (
@@ -1581,7 +1570,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
             <ReportHeading icon="layers">Reference Identity & Consolidation</ReportHeading>
             <p className="muted">Choose the receipt fields that identify a supplier batch before searching.</p>
           </div>
-          <Badge>{data.batches.length} REFERENCES</Badge>
+          <Badge>{loading||report.error?'—':data.counts.references?.toLocaleString()} REFERENCES</Badge>
         </div>
         <div className="analysisReferenceBar">
           <div className="referenceChecks">
@@ -1620,9 +1609,10 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
             <ReportHeading icon="filter">Find a Batch</ReportHeading>
             <p className="muted">Search using supplier and receipt attributes. Click for trends; right-click for SPC/SQC.</p>
           </div>
-          <button type="button" onClick={() => setFilters({ supplier_id: "", material_id: "", search: "" })}>Clear</button>
+          <button type="button" onClick={() => {report.clear();setFilters({ supplier_id: "", material_id: "", search: "" })}}>Clear</button>
         </div>
-        <div className="analysisLocationFilter"><LocationTreeFilter locations={locations} selected={selectedLocations} disabled={locationsBusy||!!locationsError} onChange={ids=>{setSelectedBatch(null);setData({batches:[],series:[]});setSelectedLocations(ids)}}/>{locationsError&&<p role="alert">{locationsError} <button onClick={()=>setLocationAttempt(n=>n+1)}>Retry locations</button></p>}</div>
+        <div className="analysisLocationFilter"><LocationTreeFilter locations={locations} selected={selectedLocations} disabled={locationsBusy||!!locationsError} onChange={ids=>{setSelectedBatch(null);setSelectedLocations(ids)}}/>{locationsError&&<p role="alert">{locationsError} <button onClick={()=>setLocationAttempt(n=>n+1)}>Retry locations</button></p>}</div>
+        <AnalysisScope report={report}/>
         <div className="analysisFilters">
           <label>Supplier<select value={filters.supplier_id} onChange={(event) => setFilters({ ...filters, supplier_id: event.target.value })}><option value="">All suppliers</option>{suppliers.map((supplier: any) => <option key={supplier.id} value={supplier.id}>{supplier.supplier_code} · {supplier.supplier_name}</option>)}</select></label>
           <label>Material<select value={filters.material_id} onChange={(event) => setFilters({ ...filters, material_id: event.target.value })}><option value="">All materials</option>{materials.map((material: any) => <option key={material.id} value={material.id}>{material.material_code} · {material.material_name}</option>)}</select></label>
@@ -1632,9 +1622,7 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
       </section>
       <section className="panel">
         <div className="panelTitle analysisSectionHeader"><div><ReportHeading icon="list">Matching Batch References</ReportHeading><p className="muted">Grouped by {referenceFields.map((field) => ANALYSIS_REFERENCE_OPTIONS.find((item) => item[0] === field)?.[1]).join(" + ")} · {consolidation}</p></div></div>
-        {data.truncated && <div className="groupNotice">Showing references from the latest {data.loaded_receipts.toLocaleString()} of {data.total_receipts.toLocaleString()} matching receipts. Use supplier, material, or receipt-attribute filters to narrow the analysis.</div>}
-        <DataGrid rows={data.batches} searchText={(batch) => `${batch.reference_id} ${batch.latest_receipt_no} ${batch.supplier_code} ${batch.supplier_name} ${batch.material_code} ${batch.material_name} ${batch.status}`} sortOptions={[["Receipt date", (batch) => batch.receipt_datetime], ["Reference ID", (batch) => batch.reference_id], ["Supplier", (batch) => batch.supplier_name], ["Material", (batch) => batch.material_name], ["Receipt matches", (batch) => batch.receipt_count]]} initialPageSize={25}>
-        {(gridRows) =>
+        <ReferenceGrid report={report}>
         <div className="tablewrap">
           <FilterableTable className="analysisTable">
             <thead><tr><th>Reference ID</th><th>Latest Receipt</th><th>Supplier</th><th>Material</th><th>Receipt Matches</th><th>Numeric Attributes</th><th>Status</th><th>Sampling / Material ID</th></tr></thead>
@@ -1644,13 +1632,12 @@ const response = await apiFetch(API + `/analysis/batches?${params}`);
               </tr>
             ))}</tbody>
           </FilterableTable>
-          {!gridRows.length && <div className="empty">{loading ? "Loading batch references…" : "No batches match the selected grid filter."}</div>}
+          {!report.error && !gridRows.length && <div className="empty">{loading ? "Loading batch references…" : "No batches match the selected grid filter."}</div>}
         </div>
-        }
-        </DataGrid>
+        </ReferenceGrid>
       </section>
       {contextMenu && <div className="analysisContextMenu" style={{ left: contextMenu.x, top: contextMenu.y }}><button type="button" onClick={() => openAnalysis(contextMenu.batch, "SPC")}>Open SPC / SQC Analysis</button><button type="button" onClick={() => setContextMenu(null)}>Cancel</button></div>}
-      {selectedBatch && <BatchAnalysisWorkspace batch={selectedBatch} series={detailSeries} loading={detailLoading} consolidation={consolidation} referenceFields={referenceFields} close={()=>setSelectedBatch(null)} refresh={()=>openAnalysis(selectedBatch,analysisMode,true)}/>}
+      {selectedBatch && <BatchAnalysisWorkspace baseline={baseline} changeBaseline={(value:string)=>{setBaseline(value);openAnalysis(selectedBatch,analysisMode,true,value)}} batch={selectedBatch} series={detailSeries} loading={detailLoading} consolidation={consolidation} referenceFields={referenceFields} close={()=>setSelectedBatch(null)} refresh={()=>openAnalysis(selectedBatch,analysisMode,true)}/>}
 
     </>
   );
@@ -1722,6 +1709,11 @@ function SupplierPerformanceReport({ materials, suppliers, scopeQuery }: any) {
 }
 
 function ReportPage({section,...props}:any){
+ if(section==='resampling-workload')return <ResamplingWorkload userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='worklist')return <WorklistReport userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='daily')return <DailyReport userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='elements')return <ElementReports userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='calendar')return <MidCalendarReport userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='ilog')return <ILog userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='self-service')return <SelfServiceReporting api={API} fetcher={apiFetch} error={props.selfServiceError}/>;
  return <AppReportPage key={section} section={section} {...props}/>;

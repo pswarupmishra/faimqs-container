@@ -1,0 +1,16 @@
+.batchPlot {font-size:calc(12px * var(--user-font-scale,1));padding-block:10px}
+.batchPlot svg {display:block;width:100%;max-height:340px;margin:8px auto}
+.batchPlot svg text {fill:currentColor;font-size:var(--ui-note);opacity:.8}
+.batchPlot g[role=button] {cursor:pointer}
+.plotControls {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.plotControls label {margin-left:auto;display:flex;gap:8px;align-items:center}
+.batchPlot button {font:inherit;color:inherit;background:color-mix(in srgb,currentColor 5%,transparent);padding:6px 10px;border:0;border-radius:8px;box-shadow:none;font-variant-numeric:tabular-nums}
+.plotControls i {display:inline-block;width:12px;height:2px;margin:0 6px 3px 0}
+.plotControls button[aria-pressed=false] {opacity:.55;text-decoration:line-through}
+.batchPlot .plotReadout {width:100%;text-align:left;overflow-wrap:anywhere}
+.bawBody .trendChartWrap:has(.batchPlot) .chartPointTooltip {position:static;transform:none;margin:10px auto;width:100%}
+.plotNote,.plotNotice {font-size:calc(12px * var(--user-font-scale,1));line-height:1.55;margin:12px 0}
+.plotNote summary {cursor:pointer;font-weight:600}
+.plotNotice {padding:9px 14px;border-left:3px solid #548ddf;background:#548ddf0c}
+.bawContext select {font:inherit;width:auto;max-width:100%;padding:4px 8px}
+.plotNotice .baselineNote {margin-top:4px;font-variant-numeric:tabular-nums}

@@ -1,5 +1,6 @@
 import unittest
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from app.analysis_report import references, csv_rows
 from decimal import Decimal
 
 from sqlalchemy import create_engine
@@ -37,6 +38,99 @@ class BatchAnalysisTests(unittest.TestCase):
 
     def tearDown(self):
         self.db.close()
+
+    def test_history_uses_full_location_and_excludes_selected_mid(self):
+        from app.alerts import AlertBaselineConfig
+        first, target = self.db.query(Receipt).order_by(Receipt.receipt_no).all()
+        first.supplier_batch_no = 'prior'
+        first.material_identity, target.material_identity = 'past', 'selected'
+        for receipt in (first, target):
+            sample = receipt.samples[0]
+            sample.sample_datetime = receipt.receipt_datetime
+            sample.sample_status = 'RESULTS_APPROVED'
+            sample.results[0].result_status = 'APPROVED'
+        first.samples[0].is_final = True
+        self.db.add(AlertBaselineConfig(id='global', sample_selection='FIRST'))
+        self.db.commit()
+
+        def chart(mode='final'):
+            return batch_analysis(selected_reference='LOT-1', search='LOT-1', receipt_limit=1,
+                                  baseline=mode, db=self.db)['series'][0]
+
+        row = chart()
+        self.assertEqual([10], [p['value'] for p in row['points']])
+        self.assertEqual(row['selected']['value'],20)
+        self.assertEqual(row['stats']['mean'],10)
+        self.assertIsNone(row['stats']['ucl'])
+        self.assertIsNone(row['stats']['cpk'])
+        first.samples[0].is_final = False
+        target.samples[0].results[0].result_status = 'DRAFT'
+        self.db.commit()
+        self.assertEqual(chart()['points'],[])
+        self.assertIsNone(chart()['selected'])
+        self.assertEqual(chart('saved')['stats']['count'],1)
+        first.store_id = 'other'
+        self.db.commit()
+        self.assertEqual(chart('saved')['stats']['count'],0)
+        first.store_id = target.store_id
+        target.resample_sequence = 1
+        self.db.flush()
+        first.material_identity = target.material_identity
+        self.db.commit()
+        self.assertEqual(chart('saved')['stats']['count'],0)
+
+    def test_control_limit_threshold_and_selected_specification(self):
+        from app.batch_history import statistics
+        limits = dict(lsl=0,usl=24)
+        points = [dict(value=i) for i in range(25)]
+        self.assertIsNone(statistics(points[:-1],limits,25)['lcl'])
+        stats = statistics(points,limits,25)
+        self.assertAlmostEqual(stats['ucl'],12+3*52**0.5)
+        self.assertAlmostEqual(stats['cpk'],12/(3*52**0.5))
+        self.assertIsNone(statistics(points[:1]*25,limits,25)['cpk'])
+
+    def test_reference_report_filters_before_grouping_and_paging(self):
+        first, last = self.db.query(Receipt).order_by(Receipt.receipt_no).all()
+        first.material_identity = last.material_identity = 'MID-TEST'
+        last.resample_sequence = 1
+        first.samples[0].sample_datetime = datetime(2026,1,1,12)
+        last.samples[0].sample_datetime = datetime(2026,1,2,12)
+        first.samples[0].sample_status = 'RESULTS_APPROVED'
+        first.samples[0].is_final = True
+        self.db.commit()
+        report = references(self.db,date_from=date(2026,1,1),date_to=date(2026,1,1))
+        self.assertEqual(report['counts'],dict(mids=1,receipts=2,samples=2,approved=1,final=1,references=1))
+        row = report['batches'][0]
+        self.assertEqual((row['latest_receipt_no'],row['receipt_count'],row['numeric_attributes']),('R2',2,1))
+        for args in [dict(approval='approved'),dict(sample_filter='final'),
+                     dict(date_basis='sample',date_from=date(2026,1,1),date_to=date(2026,1,1))]:
+            result = references(self.db,**args)
+            self.assertEqual(result['counts']['samples'],1)
+            self.assertEqual(result['batches'][0]['latest_receipt_no'],'R1')
+        self.assertEqual(references(self.db,sample_filter='latest',approval='approved')['batches'],[])
+        self.assertEqual(references(self.db,approval='unapproved')['counts']['receipts'],1)
+        self.assertEqual(references(self.db,headers='{"4":">=2"}')['counts']['references'],1)
+        self.assertEqual(references(self.db,headers='{"4":">2"}')['counts']['references'],0)
+        self.assertEqual(references(self.db,store_ids='')['counts']['references'],0)
+        page=references(self.db,reference_fields='receipt_no',page=2,size=1)
+        self.assertEqual(page['counts']['references'],2)
+        self.assertEqual(page['batches'][0]['latest_receipt_no'],'R1')
+        self.assertEqual(references(self.db,reference_fields='receipt_no',grid_search='R1')['counts']['references'],1)
+        self.assertIn('MID-TEST',''.join(csv_rows(report['batches'])))
+
+    def test_reference_report_beyond_old_cap_and_unsampled(self):
+        template=self.db.query(Receipt).first()
+        self.db.bulk_insert_mappings(Receipt,[dict(receipt_no=f'NEW-{i}',material_identity=f'MID-{i}',
+            supplier_id=template.supplier_id,material_id=template.material_id,specification_id=template.specification_id,
+            supplier_batch_no='Bulk',po_no='PO',internal_batch_no=f'B-{i}',quantity=1,receipt_datetime=datetime(2026,1,3)) for i in range(1001)])
+        self.db.commit()
+        report=references(self.db,reference_fields='receipt_no',size=25,page=41)
+        self.assertEqual(report['counts']['references'],1003)
+        self.assertEqual(len(report['batches']),3)
+        self.assertEqual(references(self.db,approval='unapproved')['counts']['references'],2)
+        result=batch_analysis(selected_reference='R1',reference_fields='receipt_no',baseline='final',
+                              target_receipt_id=report['batches'][-1]['latest_receipt_id'],db=self.db)
+        self.assertEqual(result['batches'][0]['reference_id'],'R1')
 
     def test_mid_search_and_consolidation(self):
         for sequence,receipt in enumerate(self.db.query(Receipt).order_by(Receipt.receipt_no)):

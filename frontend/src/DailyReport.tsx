@@ -34,19 +34,19 @@ const groups:Group[] = [
     {key:'lifecycle_pending',label:'Pending',tone:'deviation'},
   ]},
 ];
-type ReportRow = {receipt_id:string; received_at:string; supplier_name:string; material_name:string; material_identity:string; nodes:string[]};
-type Report = {date:string; rows:ReportRow[]; totals:Record<string,number>; excluded:number};
+type ReportRow = {date:string; supplier_id:string; supplier_name:string; material_id:string; material_name:string; counts:Record<string,number>};
+type Report = {date_from:string; date_to:string; rows:ReportRow[]; totals:Record<string,number>; excluded:number};
 const today = () => {
   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const part=(type:string)=>parts.find(p=>p.type===type)?.value;
   return [part('year'),part('month'),part('day')].join('-');
 };
 const formatCount=(n:number)=>n.toLocaleString('en-IN');
-// Original receipt dates are stored as local IST wall time, just as on the homepage.
-const receiptTime=(stamp:string)=>stamp.slice(11,19);
+const formatDate=(day:string)=>new Date(day+'T00:00:00Z').toLocaleDateString('en-IN',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
+const shiftDate=(day:string,days:number)=>{const date=new Date(day+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+days);return date.toISOString().slice(0,10)};
 
 export default function DailyReport({userId,api,fetcher}:{userId:string;api:string;fetcher:typeof fetch}){
-  const [day,setDay]=useState(today);
+  const [from,setFrom]=useState(today),[to,setTo]=useState(today);
   const [report,setReport]=useState<Report|null>(null),[loading,setLoading]=useState(true);
   const [error,setError]=useState(''),[attempt,setAttempt]=useState(0);
   const {locations,selected,change,busy,error:locationError,setAttempt:setLocationAttempt}=useReportLocations('report-daily',userId,api,fetcher);
@@ -54,7 +54,8 @@ export default function DailyReport({userId,api,fetcher}:{userId:string;api:stri
   useEffect(()=>{
     const controller=new AbortController();let active=true;
     setReport(null);setLoading(true);setError('');
-    const params=new URLSearchParams({date:day});if(stores!==null)params.set('store_ids',stores);
+    if(from>to){setError('Select an end date on or after the start date.');setLoading(false);return()=>{active=false;controller.abort()}}
+    const params=new URLSearchParams({date_from:from,date_to:to});if(stores!==null)params.set('store_ids',stores);
     fetcher(api+'/reports/daily?'+params,{signal:controller.signal})
       .then(async response=>{
         const body=await response.json();
@@ -65,20 +66,22 @@ export default function DailyReport({userId,api,fetcher}:{userId:string;api:stri
       .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Unable to load daily report.')})
       .finally(()=>{if(active)setLoading(false)});
     return()=>{active=false;controller.abort()};
-  },[day,stores,api,fetcher,attempt]);
+  },[from,to,stores,api,fetcher,attempt]);
   const totals=report?.totals;
   return <section className="dailyReport" aria-label="Daily report">
     <div className="dailyReportFilters">
       <LocationTreeFilter locations={locations} selected={selected} onChange={change} disabled={busy||!!locationError}/>
-      <label className="dailyReportDate">Receipt date (IST)<input type="date" value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/></label>
-      <button type="button" onClick={()=>setDay(today())}>Today</button>
+      <label className="dailyReportDate">From date (IST)<input type="date" value={from} onChange={e=>{if(e.target.value)setFrom(e.target.value)}}/></label>
+      <label className="dailyReportDate">To date (IST)<input type="date" min={from} value={to} onChange={e=>{if(e.target.value)setTo(e.target.value)}}/></label>
+      <button type="button" onClick={()=>{const day=today();setFrom(day);setTo(day)}}>Today</button>
+      <button type="button" onClick={()=>{const day=today();setFrom(shiftDate(day,-6));setTo(day)}}>Last 7 days</button>
     </div>
     {locationError&&<div className="dailyReportMessage" role="alert">{locationError} <button type="button" onClick={()=>setLocationAttempt(v=>v+1)}>Retry locations</button></div>}
     <section className="dailyReportPanel" aria-busy={loading}>
       <header className="dailyReportHeader">
-        <div><h2>{new Date(day+'T00:00:00Z').toLocaleDateString('en-IN',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})}</h2>
+        <div><h2>{formatDate(from)}{from!==to?' – '+formatDate(to):''}</h2>
           <span>{loading?'Loading receipts…':totals?formatCount(totals.total)+' unique MIDs':'Daily receipt cohort'}</span></div>
-        <small>Scroll horizontally to see every Sankey node. <b>1</b> = MID passes through the node; — = not applicable.</small>
+        <small>Counts of unique MIDs by date, supplier and ferroalloy. Scroll horizontally to see every Sankey node.</small>
       </header>
       {error?<div className="dailyReportMessage" role="alert">{error} <button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry</button></div>:
       <div className="dailyReportScroll" tabIndex={0} role="region" aria-label="Daily Sankey data, scroll horizontally for all columns">
@@ -86,29 +89,28 @@ export default function DailyReport({userId,api,fetcher}:{userId:string;api:stri
           <thead>
             <tr><th colSpan={4} scope="colgroup" className="dailyReportGroup">Original receipt</th>
               {groups.map(group=><th key={group.label} colSpan={group.nodes.length} scope="colgroup" className="dailyReportGroup dailyReportBoundary">{group.label}</th>)}</tr>
-            <tr><th scope="col" className="dailyReportTime">Receipt time</th><th scope="col" className="dailyReportSupplier">Supplier</th><th scope="col" className="dailyReportMaterial">Material</th><th scope="col" className="dailyReportMid">MID</th>
+            <tr><th scope="col" className="dailyReportTime">Date</th><th scope="col" className="dailyReportSupplier">Supplier name</th><th scope="col" className="dailyReportMaterial">Ferroalloy name</th><th scope="col" className="dailyReportMid">MID count</th>
               {groups.map(group=>group.nodes.map((node,i)=><th scope="col" key={node.key} className={'dailyReportNodeHeading'+(i===0?' dailyReportBoundary':'')}>{node.label}</th>))}</tr>
           </thead>
           <tbody>
-            {report&&<tr className="dailyReportTotals"><th scope="row" className="dailyReportTime">Total</th><td/><td/><td>{formatCount(report.totals.total)}</td>
+            {report&&<tr className="dailyReportTotals"><th scope="row" className="dailyReportTime">Total</th><td className="dailyReportSupplier"/><td className="dailyReportMaterial"/><td className="dailyReportMid">{formatCount(report.totals.total)}</td>
               {groups.map(group=>group.nodes.map((node,i)=><td key={node.key} className={'dailyReportNode'+(i===0?' dailyReportBoundary':'')}>{formatCount(report.totals[node.key]??0)}</td>))}</tr>}
             {report?.rows.map(row=>{
-              const membership=new Set(row.nodes);
-              return <tr key={row.receipt_id}>
-                <th scope="row" className="dailyReportTime"><time dateTime={row.received_at}>{receiptTime(row.received_at)}</time></th>
+              return <tr key={JSON.stringify([row.date,row.supplier_id,row.material_id])}>
+                <th scope="row" className="dailyReportTime"><time dateTime={row.date}>{formatDate(row.date)}</time></th>
                 <td className="dailyReportSupplier">{row.supplier_name}</td><td className="dailyReportMaterial">{row.material_name}</td>
-                <td className="dailyReportMid"><span title={row.material_identity}>{row.material_identity}</span></td>
+                <td className="dailyReportMid">{formatCount(row.counts.total)}</td>
                 {groups.map(group=>group.nodes.map((node,i)=><td key={node.key} className={'dailyReportNode'+(i===0?' dailyReportBoundary':'')}>
-                  {membership.has(node.key)?<span className={'dailyReportMark dr-'+node.tone}>1</span>:<span className="dailyReportInactive">—</span>}
+                  {row.counts[node.key]>0?<span className={'dailyReportMark dr-'+node.tone}>{formatCount(row.counts[node.key])}</span>:<span className="dailyReportInactive">0</span>}
                 </td>))}
               </tr>
             })}
           </tbody>
         </table>
-        {!loading&&report?.rows.length===0&&<div className="dailyReportMessage">No eligible MIDs were received on this date in the selected locations.</div>}
+        {!loading&&report?.rows.length===0&&<div className="dailyReportMessage">No eligible MIDs were received within the selected dates and locations.</div>}
         {loading&&<div className="dailyReportMessage" role="status">Loading daily receipt data…</div>}
       </div>}
-      <footer className="dailyReportFooter">The date and time refer to the original receipt (sequence 0). Later resamples update the same MID row. Disposition, final marking and lifecycle completion follow the homepage Sankey.{!!report?.excluded&&<strong> {formatCount(report.excluded)} MID(s) excluded because their original or linked receipt locations are incomplete or inconsistent.</strong>}</footer>
+      <footer className="dailyReportFooter">Each MID belongs to its original receipt date, supplier and ferroalloy (sequence 0). Later resamples update its original group, never the MID count. Disposition, final marking and lifecycle completion follow the homepage Sankey.{!!report?.excluded&&<strong> {formatCount(report.excluded)} MID(s) excluded because their original or linked receipt locations are incomplete or inconsistent.</strong>}</footer>
     </section>
   </section>;
 }

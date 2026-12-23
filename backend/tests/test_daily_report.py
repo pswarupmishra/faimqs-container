@@ -2,9 +2,10 @@ import unittest
 from datetime import datetime, timedelta
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from fastapi import HTTPException
 
 from app.database import Base
-from app.daily_report import daily_report, summarize_daily
+from app.daily_report import daily_report, group_daily, summarize_daily
 from app.demo_data import load_demo_data
 from app.executive_dimensions import PASS_OUTCOMES, MARKING, summarize_dimensions
 from app.executive_resampling import resampling_report
@@ -19,6 +20,27 @@ def row(mid, seq, **kw):
 
 
 class DailyReportTests(unittest.TestCase):
+    def test_group_by_original_date_supplier_material_not_receipt_or_location(self):
+        first = row('first', 0, inspection_status='ACCEPTED')
+        second = row('second', 0, store_id='another-store', inspection_status='REJECTED')
+        later = row('first', 1, inspection_status='ACCEPTED')
+        next_day = row('next-day', 0, receipt_datetime=START+timedelta(days=1))
+        other_grade = row('other-grade', 0, material_id='other-material', material_name='Ferro Chrome')
+        report = group_daily(summarize_daily(
+            [first, second, later, next_day, other_grade],
+            [sample(first), sample(later, kind='RETEST', final=True), sample(second, final=True)],
+            [decision(later, 'ACCEPTED'), decision(second, 'REJECTED')]))
+        self.assertEqual(len(report['rows']), 3)
+        merged = next(r for r in report['rows'] if r['date']==START.date() and r['material_id']=='m')
+        self.assertEqual(merged['counts']['total'], 2)
+        self.assertEqual(merged['counts']['single_pass'], 1)
+        self.assertEqual(merged['counts']['multi_pass'], 1)
+        self.assertEqual(merged['counts']['finalized'], 2)
+        self.assertEqual(merged['counts']['combined:ACCEPTED'], 1)
+        self.assertEqual(merged['counts']['combined:REJECTED'], 1)
+        for key, total in report['totals'].items():
+            self.assertEqual(sum(r['counts'][key] for r in report['rows']), total)
+
     def test_every_node_reconciles_with_homepage_and_duplicate_samples_count_once(self):
         receipts, samples, decisions = [], [], []
         for pass_key in ("single_pass", "multi_pass"):
@@ -78,16 +100,22 @@ class DailyReportTests(unittest.TestCase):
             repeat.receipt_datetime = START + timedelta(days=1, hours=2)
             db.commit()
             daily = daily_report(day, initial.store_id, db)
-            self.assertIn(initial.material_identity, [r["material_identity"] for r in daily["rows"]])
-            self.assertNotIn(initial.material_identity, [r["material_identity"] for r in daily_report(day+timedelta(days=1), initial.store_id, db)["rows"]])
+            self.assertTrue(any(r['supplier_id']==initial.supplier_id and r['material_id']==initial.material_id and r['date']==day for r in daily['rows']))
+            next_day = daily_report(day+timedelta(days=1), initial.store_id, db)
+            date_range = daily_report(store_ids=initial.store_id, db=db, date_from=day, date_to=day+timedelta(days=1))
+            for key, total in date_range['totals'].items():
+                self.assertEqual(total, daily['totals'][key]+next_day['totals'][key])
+                self.assertEqual(total, sum(r['counts'][key] for r in date_range['rows']))
+            with self.assertRaises(HTTPException):
+                daily_report(db=db, date_from=day+timedelta(days=1), date_to=day)
             self.assertEqual(daily_report(day, "", db)["rows"], [])
             self.assertEqual(daily_report(day, "unknown", db)["rows"], [])
             home = resampling_report(day, day, db)["locations"][initial.store_id]["dimensions"]["lifecycle"]
             self.assertEqual(daily["totals"]["total"], home["total"])
             self.assertEqual(daily["totals"]["multi_pass"], home["multi_pass"])
             self.assertEqual(daily["totals"]["finalized"], home["finalized"])
-            report_row = next(r for r in daily["rows"] if r["material_identity"] == initial.material_identity)
-            self.assertEqual(report_row["received_at"], initial.receipt_datetime)
+            report_row = next(r for r in daily["rows"] if r['supplier_id']==initial.supplier_id and r['material_id']==initial.material_id)
+            self.assertEqual(report_row["date"], initial.receipt_datetime.date())
             self.assertEqual(report_row["supplier_name"], initial.supplier.supplier_name)
             self.assertEqual(report_row["material_name"], initial.material.material_name)
         finally:

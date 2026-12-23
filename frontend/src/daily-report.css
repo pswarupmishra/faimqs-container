@@ -19,7 +19,8 @@
 .dailyReport .dailyReportTable thead .dailyReportTime{z-index:4}
 .dailyReport .dailyReportTable .dailyReportSupplier{width:160px;min-width:160px;max-width:160px;white-space:normal;overflow-wrap:anywhere}
 .dailyReport .dailyReportTable .dailyReportMaterial{width:145px;min-width:145px;max-width:145px;white-space:normal;overflow-wrap:anywhere}
-.dailyReport .dailyReportTable .dailyReportMid{width:196px;min-width:196px;max-width:196px;white-space:normal;overflow-wrap:anywhere;font-size:11px}
+.dailyReport .dailyReportTable .dailyReportMid{width:104px;min-width:104px;max-width:104px;text-align:center;font-weight:650;white-space:nowrap}
+@media(min-width:1000px){.dailyReport .dailyReportTable .dailyReportSupplier{position:sticky;left:106px;z-index:1}.dailyReport .dailyReportTable .dailyReportMaterial{position:sticky;left:266px;z-index:1;border-right:1px solid var(--dr-line)}.dailyReport .dailyReportTable thead .dailyReportSupplier,.dailyReport .dailyReportTable thead .dailyReportMaterial{z-index:4}}
 .dailyReport .dailyReportTable .dailyReportNodeHeading{width:104px;min-width:104px;max-width:104px;text-align:center;vertical-align:middle;white-space:normal;overflow-wrap:normal}
 .dailyReport .dailyReportTable .dailyReportNode{text-align:center;width:104px}
 .dailyReport .dailyReportTable .dailyReportTotals th,.dailyReport .dailyReportTable .dailyReportTotals td{font-weight:700;background:var(--dr-subtle)}

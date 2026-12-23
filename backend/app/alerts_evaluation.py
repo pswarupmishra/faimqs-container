@@ -29,7 +29,11 @@ def evaluate_series(rows, config, rules):
     result.update(mean=center,sigma=sigma)
     if sigma<=0:
         return {**result,'status':'ZERO_VARIATION','reason':'Baseline has zero moving-range variation'}
-    sequence=baseline+[current]; hits=evaluate([float(r.value) for r in sequence],center,sigma)
+    # Only a rule ending at the current point can fire. Keep the full baseline
+    # for mean/sigma, then vectorize only the widest rule window.
+    width = max(rule[0] for rule in RULES.values())
+    sequence = baseline[-(width-1):] + [current]
+    hits = evaluate(np.append(values[-(width-1):], float(current.value)), center, sigma)
     violations=[]
     for code in RULES:
         rule=rules[code]
@@ -52,7 +56,7 @@ def run_evaluation(db, *, location_scope=None, cohort_receipt_ids=None, include_
     suppliers=[sid for (sid,) in db.query(Supplier.id).filter(Supplier.active==True).all()]
     population={'FIRST':'FIRST','FINAL':'FINAL','LAST':'ALL','ALL':'ALL'}[config['sample_selection']]
     basis=config.get('date_basis','mr') if config.get('window_type')=='LAST_DAYS' else 'legacy'
-    observations=extract(db,suppliers,datetime(1,1,1),now,population,context=False,date_basis=basis)
+    observations=extract(db,suppliers,datetime(1,1,1),now,population,context=False,date_basis=basis,compact=not include_history)
     if config['sample_selection']=='LAST':
         # Rank every sample before filtering approval, so an unapproved latest sample
         # cannot silently fall back to an older approved measurement.
@@ -70,7 +74,10 @@ def run_evaluation(db, *, location_scope=None, cohort_receipt_ids=None, include_
         if location_scope is not None and location is None: continue
         groups[(location,r.supplier_id,r.material_id,r.attribute_id)].append(r)
     checks=[]
-    for (location,supplier_id,material_id,attribute_id),rows in groups.items():
+    # Stable series order across the full and per-sample projections. Locations
+    # sharing a series retain chronological first appearance.
+    for location,supplier_id,material_id,attribute_id in sorted(groups, key=lambda key:key[1:]):
+        rows=groups[(location,supplier_id,material_id,attribute_id)]
         if cohort_receipt_ids is not None:
             eligible=[i for i,r in enumerate(rows) if r.receipt_id in cohort_receipt_ids]
             if not eligible: continue
@@ -105,8 +112,10 @@ def run_evaluation(db, *, location_scope=None, cohort_receipt_ids=None, include_
 def location_criticality(db, start, end, date_basis="mr"):
     """Same rule engine and saved policy, independently scoped per Home location."""
     from .models import Receipt, Material, Supplier
-    rows=db.query(Receipt.id,Receipt.material_identity,Receipt.resample_sequence,Receipt.receipt_datetime,
-                  Receipt.plant_id,Receipt.sms_id,Receipt.store_id,Receipt.material_id).all()
+    from .performance import projected_rows
+    query=db.query(Receipt.id,Receipt.material_identity,Receipt.resample_sequence,Receipt.receipt_datetime,
+                   Receipt.plant_id,Receipt.sms_id,Receipt.store_id,Receipt.material_id)
+    rows=projected_rows(query) if db.get_bind().dialect.name == "postgresql" else query.all()
     cohort={r.material_identity for r in rows if r.resample_sequence==0 and start<=r.receipt_datetime<end}
     if date_basis != 'mr':
         from .date_scope import date_scope

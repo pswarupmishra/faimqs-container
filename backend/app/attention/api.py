@@ -37,11 +37,25 @@ def update_config(payload:dict=Body(...),db:Session=Depends(get_db)):
 
 @router.get("/reference-profiler")
 def reference_profiler(db:Session=Depends(get_db)):
-    receipts=db.query(Receipt).all(); total=len(receipts); result=[]
-    for field in REFERENCE_FIELDS:
-        values=[str(getattr(x,field) or "").strip() for x in receipts]; populated=[x for x in values if x]; counts=defaultdict(int)
-        for value in populated: counts[value]+=1
-        result.append({"field":field,"total":total,"populated":len(populated),"populated_percent":round(100*len(populated)/total,1) if total else 0,"distinct":len(counts),"duplicate_records":sum(v-1 for v in counts.values() if v>1),"max_records_per_reference":max(counts.values(),default=0),"examples":list(counts)[:3]})
+    # Project only reference text. Loading Receipt entities also computes
+    # workflow eligibility for every receipt, which this profile never uses.
+    counts = [defaultdict(int) for _ in REFERENCE_FIELDS]
+    total = 0
+    columns = [getattr(Receipt, field) for field in REFERENCE_FIELDS]
+    for row in db.query(*columns).yield_per(2048):
+        total += 1
+        for counter, raw in zip(counts, row):
+            value = str(raw or "").strip()
+            if value:
+                counter[value] += 1
+    result = []
+    for field, counter in zip(REFERENCE_FIELDS, counts):
+        populated = sum(counter.values())
+        result.append({"field": field, "total": total, "populated": populated,
+                       "populated_percent": round(100*populated/total, 1) if total else 0,
+                       "distinct": len(counter), "duplicate_records": populated-len(counter),
+                       "max_records_per_reference": max(counter.values(), default=0),
+                       "examples": list(counter)[:3]})
     return result
 
 @router.post("/reference-profiler/preview")

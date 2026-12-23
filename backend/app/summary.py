@@ -2,7 +2,7 @@
 from datetime import date,datetime,time,timedelta
 from typing import Literal
 from fastapi import APIRouter,Depends,HTTPException,Query
-from sqlalchemy import func,case,and_,or_
+from sqlalchemy import func,case,and_,or_,select
 from sqlalchemy.orm import Session,aliased
 from .database import get_db
 from .models import Receipt,Supplier,Material,Sample,Disposition
@@ -39,51 +39,54 @@ def cohort(db,date_from,date_to,store_ids=None,date_basis="mr"):
     if date_from>date_to:raise HTTPException(400,'From date must be on or before To date.')
     if (date_to-date_from).days>=3650:raise HTTPException(400,'Select a period of no more than 3,650 days.')
     initial=aliased(Receipt)
-    identity=func.coalesce(func.nullif(Receipt.material_identity,''),Receipt.id)
-    ranked=db.query(Receipt.id.label('id'),identity.label('identity'),
-        func.row_number().over(partition_by=identity,order_by=(Receipt.resample_sequence.desc(),Receipt.receipt_datetime.desc(),Receipt.id.desc())).label('rank')).subquery()
-    latest=aliased(Receipt)
-    initial_identity=func.coalesce(func.nullif(initial.material_identity,''),initial.id)
     query=(db.query(initial).select_from(initial)
-        .join(ranked,and_(ranked.c.identity==initial_identity,ranked.c.rank==1)).join(latest,latest.id==ranked.c.id)
         .join(Supplier,Supplier.id==initial.supplier_id).join(Material,Material.id==initial.material_id)
         .filter(initial.resample_sequence==0,*date_scope(date_from,date_to,date_basis,initial,lifecycle=True)))
     if store_ids is not None:
         ids=list(dict.fromkeys(value.strip() for value in store_ids.split(',') if value.strip()))
         if len(ids)>500:raise HTTPException(400,'Select no more than 500 store locations.')
         query=query.filter(initial.store_id.in_(ids))
-    return initial,latest,query
+    return initial,query
 
 
 def with_quality(db,initial,query):
-    """Mirror Sankey pass_result. Rank sampled receipts before checking their decision."""
+    """Partition only selected MID families. Include all their later resamples."""
+    original=func.coalesce(func.nullif(initial.material_identity,''),initial.id)
+    selected=query.with_entities(original.label('mid')).cte('selected_mids')
     identity=func.coalesce(func.nullif(Receipt.material_identity,''),Receipt.id)
+    members=db.query(Receipt.id,identity.label('mid'),Receipt.resample_sequence,
+        Receipt.receipt_datetime,Receipt.inspection_status,Receipt.receipt_no).filter(
+        identity.in_(select(selected.c.mid))).cte('family_members')
+    m=members.c
+    order=(m.resample_sequence.desc(),m.receipt_datetime.desc(),m.id.desc())
+    latest_rank=db.query(m.id,m.mid,func.row_number().over(
+        partition_by=m.mid,order_by=order).label('rn')).subquery()
+    latest=aliased(Receipt)
+    query=query.join(latest_rank,and_(latest_rank.c.mid==original,latest_rank.c.rn==1)).join(latest,latest.id==latest_rank.c.id)
+    # Rank sampled receipts separately. Unsampled resamples retain the prior decision.
     per_receipt=db.query(Sample.receipt_id,func.count().label('n'),
         func.max(case((Sample.sample_type=='INITIAL',1),else_=0)).label('has_initial')
-    ).group_by(Sample.receipt_id).subquery()
-    ranked=db.query(identity.label('mid'),Receipt.id,Receipt.resample_sequence,
-        Receipt.inspection_status,Receipt.receipt_no,
-        func.sum(per_receipt.c.n).over(partition_by=identity).label('samples'),
-        func.max(case((Receipt.resample_sequence==0,per_receipt.c.has_initial),else_=0)).over(partition_by=identity).label('started'),
-        func.row_number().over(partition_by=identity,order_by=(
-            Receipt.resample_sequence.desc(),Receipt.receipt_datetime.desc(),Receipt.id.desc())).label('rn')
-    ).join(per_receipt,per_receipt.c.receipt_id==Receipt.id).subquery()
+    ).filter(Sample.receipt_id.in_(select(m.id))).group_by(Sample.receipt_id).subquery()
+    ranked=db.query(m.mid,m.id,m.resample_sequence,m.inspection_status,m.receipt_no,
+        func.sum(per_receipt.c.n).over(partition_by=m.mid).label('samples'),
+        func.max(case((m.resample_sequence==0,per_receipt.c.has_initial),else_=0)).over(partition_by=m.mid).label('started'),
+        func.row_number().over(partition_by=m.mid,order_by=order).label('rn')
+    ).select_from(members).join(per_receipt,per_receipt.c.receipt_id==m.id).subquery()
     decisions=db.query(Disposition.receipt_id,Disposition.disposition,
         func.row_number().over(partition_by=Disposition.receipt_id,
-            order_by=(Disposition.decided_at.desc(),Disposition.id.desc())).label('rn')).subquery()
+            order_by=(Disposition.decided_at.desc(),Disposition.id.desc())).label('rn')).filter(Disposition.receipt_id.in_(select(m.id))).subquery()
     sampled=db.query(ranked.c.mid,ranked.c.id,ranked.c.receipt_no,ranked.c.resample_sequence,ranked.c.samples,
         case((and_(ranked.c.started==1,ranked.c.inspection_status==decisions.c.disposition,
                    decisions.c.disposition.in_(OUTCOMES)),decisions.c.disposition)).label('outcome')
     ).select_from(ranked).outerjoin(decisions,and_(decisions.c.receipt_id==ranked.c.id,decisions.c.rn==1)
     ).filter(ranked.c.rn==1).subquery()
-    original=func.coalesce(func.nullif(initial.material_identity,''),initial.id)
-    return sampled.c,query.outerjoin(sampled,sampled.c.mid==original)
+    return latest,sampled.c,query.outerjoin(sampled,sampled.c.mid==original)
 
 
 @router.get('/summary')
 def summary(date_from:date,date_to:date,db:Session=Depends(get_db),basis:Literal['mr','sampling']='mr',store_ids:str|None=None,date_basis:DateBasis="mr"):
-    initial,latest,query=cohort(db,date_from,date_to,store_ids,date_basis)
-    quality,query=with_quality(db,initial,query)
+    initial,query=cohort(db,date_from,date_to,store_ids,date_basis)
+    latest,quality,query=with_quality(db,initial,query)
     final_samples=db.query(Sample.receipt_id.label('receipt_id')).filter(Sample.is_final==True).distinct().subquery()
     query=query.outerjoin(final_samples,final_samples.c.receipt_id==latest.id)
     rows=(query.with_entities(initial.supplier_id.label('supplier_id'),Supplier.supplier_code,Supplier.supplier_name,
@@ -105,7 +108,7 @@ def summary(date_from:date,date_to:date,db:Session=Depends(get_db),basis:Literal
     result=summarize(rows)
     if basis=='sampling':
         # Aggregate samples separately so one-to-many joins never inflate MR context.
-        original,current,sample_query=cohort(db,date_from,date_to,store_ids,date_basis)
+        original,sample_query=cohort(db,date_from,date_to,store_ids,date_basis)
         member=aliased(Receipt)
         original_identity=func.coalesce(func.nullif(original.material_identity,''),original.id)
         member_identity=func.coalesce(func.nullif(member.material_identity,''),member.id)
@@ -141,9 +144,9 @@ def supplier_details(supplier_id:str,date_from:date,date_to:date,bucket:str,sear
     if bucket not in {'total',*OUTCOMES.values(),'pending'}:raise HTTPException(400,'Unknown summary outcome.')
     if not db.get(Supplier,supplier_id):raise HTTPException(404,'Supplier not found.')
     if basis=='sampling':return sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit,store_ids,date_basis)
-    initial,latest,query=cohort(db,date_from,date_to,store_ids,date_basis)
+    initial,query=cohort(db,date_from,date_to,store_ids,date_basis)
     query=query.filter(initial.supplier_id==supplier_id)
-    quality,query=with_quality(db,initial,query)
+    latest,quality,query=with_quality(db,initial,query)
     if bucket=='pending':query=query.filter(quality.outcome.is_(None))
     elif bucket!='total':query=query.filter(quality.outcome==next(status for status,key in OUTCOMES.items() if key==bucket))
     bucket_total=query.count()
@@ -152,7 +155,7 @@ def supplier_details(supplier_id:str,date_from:date,date_to:date,bucket:str,sear
         query=query.filter(or_(*[column.icontains(term,autoescape=True) for column in
             (initial.receipt_no,latest.receipt_no,Material.material_code,Material.material_name,
              initial.supplier_batch_no,initial.internal_batch_no,initial.material_identity,latest.inspection_status,quality.receipt_no,quality.outcome)]))
-    total=query.count()
+    total=query.count() if term else bucket_total
     page=query.with_entities(initial,latest,Material,quality.id,quality.receipt_no,quality.outcome).order_by(initial.receipt_datetime.desc(),initial.id.desc()).offset(offset).limit(limit).all()
     ids=[row[3] for row in page if row[3]];samplemap={}
     for sample in db.query(Sample).filter(Sample.receipt_id.in_(ids)).order_by(Sample.sample_datetime,Sample.id).all():
@@ -169,7 +172,7 @@ def supplier_details(supplier_id:str,date_from:date,date_to:date,bucket:str,sear
 
 
 def sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit,store_ids,date_basis):
-    original,latest,query=cohort(db,date_from,date_to,store_ids,date_basis)
+    original,query=cohort(db,date_from,date_to,store_ids,date_basis)
     member=aliased(Receipt)
     original_identity=func.coalesce(func.nullif(original.material_identity,''),original.id)
     member_identity=func.coalesce(func.nullif(member.material_identity,''),member.id)
@@ -182,7 +185,7 @@ def sampling_details(db,supplier_id,date_from,date_to,bucket,search,offset,limit
         query=query.filter(or_(*[column.icontains(term,autoescape=True) for column in
             (original.receipt_no,member.receipt_no,Sample.sample_no,Material.material_code,Material.material_name,
              member.supplier_batch_no,member.internal_batch_no,original.material_identity,member.inspection_status)]))
-    total=query.count()
+    total=query.count() if term else bucket_total
     page=query.with_entities(original,member,Material,Sample).order_by(Sample.sample_datetime.desc(),Sample.id.desc()).offset(offset).limit(limit).all()
     rows=[{'sample_id':sample.id,'sample_no':sample.sample_no,'sampled_at':sample.sample_datetime.isoformat()+'Z' if sample.sample_datetime else None,
            'original_mr':initial.receipt_no,'received_at':initial.receipt_datetime.isoformat()+'Z',

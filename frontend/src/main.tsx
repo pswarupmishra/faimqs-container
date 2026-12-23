@@ -3,44 +3,44 @@ import {BatchPlot,BaselineNote,ConstructionNote} from './BatchPlot';
 import {DateUser} from './DateBasis';
 import LocationTreeFilter,{type Location} from './LocationTreeFilter';
 import useLocationSelection from './useLocationSelection';
-import DataModelGraph from './DataModelGraph';
+const DataModelGraph = React.lazy(() => import('./DataModelGraph'));
 import FilterableTable,{GridHeaderFilterContext,headerFilteredIndices,HeaderFilters} from './FilterableTable';
 import WorkflowStatusDocumentation,{WorkingGuideDownload,UpdatedWorkflowGuide} from "./WorkflowStatusDocumentation";
 import SystemFlowDocumentation from "./SystemFlowDocumentation";
 import DeviationAcceptance from './DeviationAcceptance';
-import DeploymentTopology from './DeploymentTopology';
+const DeploymentTopology = React.lazy(() => import('./DeploymentTopology'));
 import SpecificationExcel from './SpecificationExcel';
 import ElementInsight from './ElementInsight';
 import LoginJourney from './LoginJourney';
-import Summary from "./Summary";
+const Summary = React.lazy(() => import("./Summary"));
 import ExecutiveHome from "./ExecutiveHome";
 import PopupBrand from "./PopupBrand";
 import React, { useEffect, useState } from "react";
 import qrcode from "qrcode-generator";
 import { createRoot } from "react-dom/client";
 import "./style.css";
-import SupplierQualityIntelligence from "./SupplierQualityIntelligence";
-import SqiDocuments from "./SqiDocuments";
+const SupplierQualityIntelligence = React.lazy(() => import("./SupplierQualityIntelligence"));
+const SqiDocuments = React.lazy(() => import("./SqiDocuments"));
 import AttentionSeverityHelp from "./AttentionSeverityHelp";
-import AttentionDocuments from "./AttentionDocuments";
+const AttentionDocuments = React.lazy(() => import("./AttentionDocuments"));
 import SupersetDemo from "./SupersetDemo";
-import AlertsDashboard from "./AlertsDashboard";
+const AlertsDashboard = React.lazy(() => import("./AlertsDashboard"));
 import LaboratoryWorkbench from "./LaboratoryWorkbench";
 import ReadingControls from "./ReadingControls";
 import SidebarIcon from "./SidebarIcon";
 import PageBreadcrumb,{BreadcrumbItem} from "./PageBreadcrumb";
 import SelfServiceReporting, {openSuperset} from "./SelfServiceReporting";
-import ILog from "./ILog";
-import TatReport from "./TatReport";
-import MidCalendarReport from "./MidCalendarReport";
-import DailyReport from "./DailyReport";
-import WorklistReport from "./WorklistReport";
-import ResamplingWorkload from "./ResamplingWorkload";
-import ElementReports from "./ElementReports";
-import TatSummaryReport from "./TatSummaryReport";
+const ILog = React.lazy(() => import("./ILog"));
+const TatReport = React.lazy(() => import("./TatReport"));
+const MidCalendarReport = React.lazy(() => import("./MidCalendarReport"));
+const DailyReport = React.lazy(() => import("./DailyReport"));
+const WorklistReport = React.lazy(() => import("./WorklistReport"));
+const ResamplingWorkload = React.lazy(() => import("./ResamplingWorkload"));
+const ElementReports = React.lazy(() => import("./ElementReports"));
+const TatSummaryReport = React.lazy(() => import("./TatSummaryReport"));
 import {useReportScope} from "./ReportScope";
 import DatabaseConfiguration from "./DatabaseConfiguration";
-import WorkflowConfiguration from "./WorkflowConfiguration";
+const WorkflowConfiguration = React.lazy(() => import("./WorkflowConfiguration"));
 import "./compact-theme.css";
 import "./analysis-workspace.css";
 import "./clean-headers.css";
@@ -50,6 +50,7 @@ import "./lims-design.css";
 import "./grid-headers.css";
 import "./appearance";
 
+const gridCollator = new Intl.Collator(undefined, { numeric: true });
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 const API_ROOT = API.replace(/\/api\/v1\/?$/, "");
 const apiFetch = (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -108,13 +109,14 @@ function DataGrid({
     [page, setPage] = useState(1);
   const headerIndices=Object.values(headerFilters).some(Boolean)?headerFilteredIndices(children(rows),headerFilters):null;
   const headerMatches=headerIndices===null?null:new Set(headerIndices);
+  const needle = query.trim().toLowerCase();
+  const activeFilters = sortOptions.map(([,getter], index) => ({
+    getter, value: (columnFilters[index] || "").trim().toLowerCase()
+  })).filter(item => item.value);
   const filtered = rows.filter((row,rowIndex) => {
     if(headerMatches&&!headerMatches.has(rowIndex))return false;
-    if (!searchText(row).toLowerCase().includes(query.trim().toLowerCase())) return false;
-    return sortOptions.every(([, getValue], index) => {
-      const filter = (columnFilters[index] || "").trim().toLowerCase();
-      return !filter || String(getValue(row) ?? "").toLowerCase().includes(filter);
-    });
+    if (needle && !searchText(row).toLowerCase().includes(needle)) return false;
+    return activeFilters.every(({getter,value}) => String(getter(row) ?? "").toLowerCase().includes(value));
   });
   const getter = sortOptions[Number(sortKey)]?.[1] || (() => "");
   const sorted = [...filtered].sort((left, right) => {
@@ -123,9 +125,7 @@ function DataGrid({
     const comparison =
       typeof a === "number" && typeof b === "number"
         ? a - b
-        : String(a ?? "").localeCompare(String(b ?? ""), undefined, {
-            numeric: true,
-          });
+        : gridCollator.compare(String(a ?? ""), String(b ?? ""));
     return direction === "asc" ? comparison : -comparison;
   });
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
@@ -313,18 +313,39 @@ function App() {
 const r = await apiFetch(API + path);
     return r.json();
   };
-  const load = async () => {
-    setDash(await get("/dashboard"));
-    setReceipts(await get("/receipts"));
-    setBlockedReceipts(await get("/receipts?release_state=BLOCKED&limit=5000"));
-    setMaterials(await get("/materials"));
-    setSuppliers(await get("/suppliers"));
-    setPlants(await get("/config/plants"));
-    setSmsLocations(await get("/config/sms-locations"));
-    setStores(await get("/config/store-locations"));
-  };
+  // Only fetch the active workspace. Never reuse receipt data across sessions.
+  const [loadedPage,setLoadedPage] = useState("");
+  const [pageError,setPageError] = useState(false);
+  const [retryPage,setRetryPage] = useState(0);
+  const needsData = ["dashboard","receipts","new","analysis","report"].includes(tab);
+  const pageKey = authUser && needsData ? JSON.stringify([authUser.id, tab, retryPage]) : "";
+  useEffect(() => {
+    setLoadedPage("");
+    setPageError(false);
+    if (!pageKey) return;
+    const controller = new AbortController();
+    const {signal} = controller;
+    const read = async (path:string, save:(data:any)=>void) => {
+      const response = await apiFetch(API + path, {signal});
+      if (!response.ok) throw Error(path);
+      const data = await response.json();
+      if (!signal.aborted) save(data);
+    };
+    const requests = [];
+    if (tab === "dashboard") requests.push(read("/dashboard",setDash));
+    if (tab === "dashboard" || tab === "receipts") requests.push(read("/receipts",setReceipts));
+    if (tab === "receipts") requests.push(read("/receipts?release_state=BLOCKED&limit=5000",setBlockedReceipts));
+    if (["new","analysis","report"].includes(tab)) {
+      requests.push(read("/materials",setMaterials),read("/suppliers",setSuppliers));
+    }
+    if (tab === "new") requests.push(read("/config/plants",setPlants),
+      read("/config/sms-locations",setSmsLocations),read("/config/store-locations",setStores));
+    Promise.all(requests).then(() => {
+      if (!signal.aborted) setLoadedPage(pageKey);
+    }).catch(() => { if (!signal.aborted) setPageError(true); });
+    return () => controller.abort();
+  },[pageKey,tab]);
   useEffect(()=>{const token=localStorage.getItem("faiqm_token");if(!token){setAuthChecking(false);return;}apiFetch(API+"/auth/me").then(async response=>{if(!response.ok)throw new Error();setAuthUser(await response.json());}).catch(()=>localStorage.removeItem("faiqm_token")).finally(()=>setAuthChecking(false));},[]);
-  useEffect(()=>{if(authUser)load();},[authUser?.id]);
   useEffect(()=>{if(authUser&&!authUser.pages?.includes(tab)&&!(tab==="detail"&&authUser.pages?.includes("receipts"))&& !(["home","summary","alerts"].includes(tab)&&authUser.pages?.includes("dashboard")))setTab(authUser.pages?.[0]||"")},[authUser,tab]);
   const logout=async()=>{await apiFetch(API+"/auth/logout",{method:"POST"}).catch(()=>null);localStorage.removeItem("faiqm_token");setAuthUser(null);setTab("home")};
   const createReceipt = async (e: any) => {
@@ -350,7 +371,6 @@ const r = await apiFetch(API + "/receipts", {
       setMsg("Receipt created. The suggestion was already in use, so the assigned internal batch is "+created.internal_batch_no+".");
     setForm({...form,resample_of_id:undefined,internal_batch_no:"",auto_internal_batch:undefined});
     if(created.resample_sequence>0&&authUser.pages?.includes("receipts"))await openReceipt(created.id);else setTab("receipts");
-    load();
     }catch(e){setMsg(e instanceof Error?e.message:"Unable to create receipt")}finally{setReceiptBusy(false)}
   };
   const openReceipt = async (id: string) => {
@@ -371,7 +391,6 @@ const r = await apiFetch(API + url, {
     }
     setMsg("Action completed.");
     if (selected) openReceipt(selected.id);
-    load();
     return d;
   };
   const openTests = async (s: any) =>
@@ -502,6 +521,10 @@ const r = await apiFetch(API + url, {
             {msg} ×
           </div>
         )}
+        <React.Suspense fallback={<p role="status">Loading page…</p>}>
+        {pageKey && loadedPage !== pageKey ? (pageError ?
+          <p role="alert">Unable to load page data. <button onClick={()=>setRetryPage(n=>n+1)}>Retry</button></p>
+          : <p role="status">Loading data…</p>) : <>
         {tab === "home" && <ExecutiveHome userId={authUser.id||authUser.username} api={API} fetcher={apiFetch} openWorkflow={allowedPages.includes("receipts")?async(id)=>{if(!authUser.pages?.includes("receipts"))return;const response=await apiFetch(API+"/receipts/"+encodeURIComponent(id));if(!response.ok)return;setSelected(await response.json());setTests([]);setTab("detail")}:undefined} openBaseline={()=>{setOpenAlertBaseline(true);setTab("alerts")}}/> }
         {tab === "summary" && <Summary userId={authUser.id||authUser.username} api={API} fetcher={apiFetch} renderBatch={record=><BatchRecordPreviewContent r={record}/>}/>}
         {tab === "dashboard" && (
@@ -731,7 +754,7 @@ const r = await apiFetch(API + url, {
             resample={allowedPages.includes("new")?beginResampling:undefined}
           />
         )}
-        {tab === "config" && <ConfigPage notify={setMsg} refreshApp={load} />}{" "}
+        {tab === "config" && <ConfigPage notify={setMsg} />}{" "}
         {tab === "alerts" && <AlertsDashboard initialBaseline={openAlertBaseline} onBaselineOpened={()=>setOpenAlertBaseline(false)} api={API} fetcher={apiFetch} canManage={allowedPages.includes("config")}/>}
         {tab === "attention" && <>
           {attentionSection === "documents" && <AttentionDocuments openWorkbook={() => {setAttentionSection("workbook"); window.scrollTo(0,0);}}/>}
@@ -749,6 +772,8 @@ const r = await apiFetch(API + url, {
         )}
         {tab === "docs" && <DocumentationPage />}
         {tab === "users" && <UserManagement notify={setMsg} />}
+        </>}
+        </React.Suspense>
       </main></DateUser.Provider>
     </div>
   );
@@ -2207,14 +2232,27 @@ function AttentionPage({ notify, resample }: any) {
   const [evaluating, setEvaluating] = useState(false);
   const get = async (path: string) => (await apiFetch(API + path)).json();
   const load = async () => {
-    setSummary(await get(`/attention/summary?view=${view}`));
-    setEvents(await get("/attention/events"));
-    setConfig(await get("/attention/config"));
-    setProfiler(await get("/attention/reference-profiler"));
+    await Promise.all([
+      get(`/attention/summary?view=${view}`).then(setSummary),
+      get("/attention/events").then(setEvents),
+      get("/attention/config").then(setConfig),
+    ]);
   };
   useEffect(() => {
     load();
   }, [view]);
+  useEffect(() => {
+    if (area !== "config") return;
+    const controller = new AbortController();
+    apiFetch(API + "/attention/reference-profiler", {signal:controller.signal})
+      .then(async response => {
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) setProfiler(data);
+      })
+      .catch(() => { if (!controller.signal.aborted) notify("Unable to load the reference profiler."); });
+    return () => controller.abort();
+  }, [area,notify]);
   const evaluate = async () => {
     setEvaluating(true);
     notify("Attention rule evaluation is running. The large demo dataset may take several seconds.");
@@ -2679,7 +2717,7 @@ function ReceiptTable({
   emptyText?: string;
 }) {
   const [searchQuery,setSearchQuery]=useState(''),[searchRows,setSearchRows]=useState<any[]|null>(null),[searchBusy,setSearchBusy]=useState(false),[searchError,setSearchError]=useState('');
-  useEffect(()=>{if(!remoteSearch||(!searchQuery.trim()&&!overview)){setSearchRows(null);setSearchBusy(false);setSearchError('');return}let active=true;setSearchBusy(true);setSearchError('');setSearchRows([]);const timer=setTimeout(()=>{remoteSearch(API+'/receipts?search='+encodeURIComponent(searchQuery.trim())+(overview?'&overview='+encodeURIComponent(overview):'')).then(async response=>{if(!response.ok)throw new Error('Unable to search receipts');return response.json()}).then(body=>{if(active)setSearchRows(body)}).catch(error=>{if(active)setSearchError(error.message)}).finally(()=>{if(active)setSearchBusy(false)})},250);return()=>{active=false;clearTimeout(timer)}},[searchQuery,remoteSearch,overview]);
+  useEffect(()=>{if(!remoteSearch||(!searchQuery.trim()&&(!overview||overview==='total'))){setSearchRows(null);setSearchBusy(false);setSearchError('');return}let active=true;setSearchBusy(true);setSearchError('');setSearchRows([]);const timer=setTimeout(()=>{remoteSearch(API+'/receipts?search='+encodeURIComponent(searchQuery.trim())+(overview?'&overview='+encodeURIComponent(overview):'')).then(async response=>{if(!response.ok)throw new Error('Unable to search receipts');return response.json()}).then(body=>{if(active)setSearchRows(body)}).catch(error=>{if(active)setSearchError(error.message)}).finally(()=>{if(active)setSearchBusy(false)})},250);return()=>{active=false;clearTimeout(timer)}},[searchQuery,remoteSearch,overview]);
   return (
     <DataGrid
       onSearchChange={remoteSearch?setSearchQuery:undefined}
@@ -2750,7 +2788,7 @@ function ReceiptTable({
     </DataGrid>
   );
 }
-function ConfigPage({ notify, refreshApp }: any) {
+function ConfigPage({ notify }: any) {
   const [section, setSection] = useState("locations"),
     [mats, setMats] = useState<any[]>([]),
     [sups, setSups] = useState<any[]>([]),
@@ -2836,16 +2874,17 @@ function ConfigPage({ notify, refreshApp }: any) {
     [latestSpec, setLatestSpec] = useState<any>(null);
   const get = async (p: string) => (await apiFetch(API + p)).json();
   const reload = async () => {
-    setMats(await get("/config/materials"));
-    setSups(await get("/config/suppliers"));
-    setLocPlants(await get("/config/plants"));
-    setSmsRows(await get("/config/sms-locations"));
-    setStoreRows(await get("/config/store-locations"));
-    setGroups(await get("/config/attribute-groups"));
-    setAttrs(await get("/config/quality-attributes"));
-    setSpecs(await get("/config/specifications"));
-    setSpecLogs(await get("/config/specification-version-logs"));
-    refreshApp();
+    await Promise.all([
+      get("/config/materials").then(setMats),
+      get("/config/suppliers").then(setSups),
+      get("/config/plants").then(setLocPlants),
+      get("/config/sms-locations").then(setSmsRows),
+      get("/config/store-locations").then(setStoreRows),
+      get("/config/attribute-groups").then(setGroups),
+      get("/config/quality-attributes").then(setAttrs),
+      get("/config/specifications").then(setSpecs),
+      get("/config/specification-version-logs").then(setSpecLogs),
+    ]);
   };
   useEffect(() => {
     reload();

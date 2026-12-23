@@ -15,10 +15,11 @@ from collections import defaultdict
 from decimal import Decimal
 from statistics import mean, pstdev
 from typing import Optional, Literal
+from starlette.concurrency import run_in_threadpool
 from fastapi import FastAPI, Depends, HTTPException, Query, Request, UploadFile, File, Form
 from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session, joinedload, aliased
+from sqlalchemy.orm import Session, joinedload, aliased, defer
 from sqlalchemy import func, and_, or_, inspect, text, case
 from sqlalchemy.exc import IntegrityError
 from .database import Base, get_engine, get_db, SessionLocal
@@ -63,7 +64,14 @@ async def lifespan(app):
     seed_alert_defaults()
     seed_workflow_defaults()
     provision_reporting()
-    yield
+    from .performance import ensure_indexes
+    import asyncio
+    # Make health checks available while the first concurrent builds finish.
+    indexes = asyncio.create_task(run_in_threadpool(ensure_indexes, get_engine()))
+    try:
+        yield
+    finally:
+        await indexes
 
 
 app = FastAPI(title="FA-IQM API", version="0.1.0", lifespan=lifespan)
@@ -157,6 +165,14 @@ async def authenticate_api(request:Request,call_next):
         return await call_next(request)
     authorization=request.headers.get("authorization","")
     token=authorization[7:] if authorization.lower().startswith("bearer ") else ""
+    # Synchronous pool checkout and SQL must not stall unrelated HTTP requests.
+    denied = await run_in_threadpool(authorize_request, request, path, token)
+    if denied is not None:
+        return denied
+    return await call_next(request)
+
+
+def authorize_request(request, path, token):
     db=SessionLocal()
     try:
         token_digest=hashlib.sha256(token.encode()).hexdigest() if token else ""
@@ -181,8 +197,7 @@ async def authenticate_api(request:Request,call_next):
         request.state.user=session.user
         # User and group are eagerly loaded. Release the pooled connection
         # before the endpoint obtains its own session.
-        db.close()
-        return await call_next(request)
+        return None
     finally: db.close()
 
 def require_user_management(request:Request):
@@ -512,10 +527,17 @@ def create_quality_attribute(data: QualityAttributeCreate, db: Session=Depends(g
 def specifications(db: Session=Depends(get_db)):
     rows=current_master_query(db, Specification, "specification").options(joinedload(Specification.material),joinedload(Specification.attributes).joinedload(SpecificationAttribute.attribute)).order_by(Specification.effective_from.desc()).all()
     now=datetime.utcnow()
+    # Reuse the unarchived specifications already fetched, including historical winners.
+    current = {}
+    for spec in rows:
+        if spec.status in ("APPROVED","APPROVED_HISTORY") and spec.created_at and spec.created_at <= now:
+            prior = current.get(spec.material_id)
+            if prior is None or spec.created_at > prior.created_at:
+                current[spec.material_id] = spec
     return [{"id":x.id,"material_id":x.material_id,"material_code":x.material.material_code,"material_name":x.material.material_name,"material_description":x.material.material_description,
              "version":x.version,"status":x.status,
              "effective_from":x.effective_from,"effective_to":x.effective_to,"created_at":x.created_at,"approved_at":x.approved_at,
-             "is_current":x.status=="APPROVED" and resolve_spec(db,x.material_id,transaction_at=now) is not None and resolve_spec(db,x.material_id,transaction_at=now).id==x.id,
+             "is_current":x.status=="APPROVED" and current.get(x.material_id) is x,
              "attributes":[{"id":a.id,"attribute_id":a.attribute_id,"code":a.attribute.attribute_code,"name":a.attribute.attribute_name,"data_type":a.attribute.data_type,"uom":a.attribute.uom,"mandatory":a.mandatory,"lsl":float(a.lsl) if a.lsl is not None else None,"aim_value":float(a.aim_value) if a.aim_value is not None else None,"usl":float(a.usl) if a.usl is not None else None,"target_value":a.target_value,"display_sequence":a.display_sequence} for a in sorted(x.attributes,key=lambda z:z.display_sequence)]} for x in rows]
 
 @app.get("/api/v1/config/specifications/excel/template")
@@ -691,7 +713,8 @@ def receipt_overview_conditions():
 
 @app.get("/api/v1/receipts", response_model=list[ReceiptOut])
 def receipts(limit: int = Query(500, ge=1, le=5000), release_state: Optional[str] = None, search: Optional[str] = None, overview: Optional[str] = None, db: Session=Depends(get_db)):
-    query = db.query(Receipt).options(joinedload(Receipt.material), joinedload(Receipt.supplier), joinedload(Receipt.specification), joinedload(Receipt.samples))
+    query = db.query(Receipt).options(joinedload(Receipt.material), joinedload(Receipt.supplier), joinedload(Receipt.specification).load_only(Specification.version),
+        joinedload(Receipt.samples).load_only(Sample.sample_no), defer(Receipt.can_mark_final))
     if overview and overview!='total':
         condition=receipt_overview_conditions().get(overview)
         if condition is None: raise HTTPException(400,'Unknown overview filter')
@@ -1402,4 +1425,6 @@ def executive_locations(db: Session=Depends(get_db)):
 
 @app.get("/api/v1/dashboard")
 def dashboard(db:Session=Depends(get_db)):
-    return {'total':db.query(Receipt).count(),**{key:db.query(Receipt).filter(condition).count() for key,condition in receipt_overview_conditions().items()}}
+    counts = [func.count().filter(condition).label(key)
+              for key, condition in receipt_overview_conditions().items()]
+    return dict(db.query(func.count().label("total"), *counts).select_from(Receipt).one()._mapping)

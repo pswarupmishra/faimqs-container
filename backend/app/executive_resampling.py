@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .date_scope import DateBasis, date_scope
 from .database import get_db
+from .performance import projected_rows, home_snapshot
 from .models import Receipt, Sample, Disposition, Material, TestResult, SpecificationAttribute
 from .executive_dimensions import summarize_dimensions
 
@@ -60,13 +61,17 @@ def summarize_resampling(receipts,samples,dispositions,start,end):
 @router.get('/resampling')
 def resampling_report(date_from:date,date_to:date,db:Session=Depends(get_db),date_basis:DateBasis="mr"):
     if date_from>date_to or (date_to-date_from).days>=3650:raise HTTPException(400,'Select 1–3650 calendar days in order')
-    start=datetime.combine(date_from,datetime.min.time());end=datetime.combine(date_to+timedelta(days=1),datetime.min.time())
+    return home_snapshot(db, "resampling", date_from, date_to, date_basis,
+                         lambda: _resampling(db,date_from,date_to,date_basis))
+
+
+def _resampling(db,date_from,date_to,date_basis):
     cohort=select(Receipt.material_identity).where(Receipt.resample_sequence==0,*date_scope(date_from,date_to,date_basis,Receipt,lifecycle=True))
-    receipts=db.query(Receipt.id,Receipt.material_identity,Receipt.resample_sequence,Receipt.receipt_datetime,Receipt.plant_id,Receipt.sms_id,Receipt.store_id,Receipt.material_id,Receipt.inspection_status,Receipt.release_state,Receipt.supplier_id,Receipt.specification_id,Material.material_name).join(Material,Material.id==Receipt.material_id).filter(Receipt.material_identity.in_(cohort),Material.material_category=='FERRO_ALLOY').all()
+    receipts=projected_rows(db.query(Receipt.id,Receipt.material_identity,Receipt.resample_sequence,Receipt.receipt_datetime,Receipt.plant_id,Receipt.sms_id,Receipt.store_id,Receipt.material_id,Receipt.inspection_status,Receipt.release_state,Receipt.supplier_id,Receipt.specification_id,Material.material_name).join(Material,Material.id==Receipt.material_id).filter(Receipt.material_identity.in_(cohort),Material.material_category=='FERRO_ALLOY'))
     receipt_ids=select(Receipt.id).where(Receipt.material_identity.in_(cohort))
-    samples=db.query(Sample.receipt_id,Sample.sample_status,Sample.sample_type,Sample.is_final).filter(Sample.receipt_id.in_(receipt_ids)).all()
-    dispositions=db.query(Disposition.id,Disposition.receipt_id,Disposition.disposition,Disposition.decided_at).filter(Disposition.receipt_id.in_(receipt_ids)).all()
-    results=db.query(Sample.receipt_id,TestResult.result_status,TestResult.evaluation_status,SpecificationAttribute.attribute_id).join(TestResult,TestResult.sample_id==Sample.id).join(SpecificationAttribute,SpecificationAttribute.id==TestResult.specification_attribute_id).filter(Sample.receipt_id.in_(receipt_ids)).all()
+    samples=projected_rows(db.query(Sample.receipt_id,Sample.sample_status,Sample.sample_type,Sample.is_final).filter(Sample.receipt_id.in_(receipt_ids)))
+    dispositions=projected_rows(db.query(Disposition.id,Disposition.receipt_id,Disposition.disposition,Disposition.decided_at).filter(Disposition.receipt_id.in_(receipt_ids)))
+    results=projected_rows(db.query(Sample.receipt_id,TestResult.result_status,TestResult.evaluation_status,SpecificationAttribute.attribute_id).join(TestResult,TestResult.sample_id==Sample.id).join(SpecificationAttribute,SpecificationAttribute.id==TestResult.specification_attribute_id).filter(Sample.receipt_id.in_(receipt_ids)))
     # The query already selected complete families on the requested clock.
     start=end=None
     locations=summarize_resampling(receipts,samples,dispositions,start,end)
@@ -80,4 +85,5 @@ def criticality_report(date_from:date,date_to:date,db:Session=Depends(get_db),da
     from .alerts_evaluation import location_criticality
     if date_from>date_to or (date_to-date_from).days>=3650:raise HTTPException(400,'Select 1–3650 calendar days in order')
     start=datetime.combine(date_from,datetime.min.time());end=datetime.combine(date_to+timedelta(days=1),datetime.min.time())
-    return {'evidence_version':1,'locations':location_criticality(db,start,end,date_basis)}
+    return home_snapshot(db, "criticality", date_from, date_to, date_basis,
+                         lambda: {'evidence_version':1,'locations':location_criticality(db,start,end,date_basis)})

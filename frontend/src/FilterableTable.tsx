@@ -40,7 +40,7 @@ export default function FilterableTable({children,onVisibleRowIndices,...props}:
  const external=useContext(GridHeaderFilterContext),[local,setLocal]=useState<HeaderFilters>({}),[opened,setOpened]=useState<string|null>(null);
  const filters=external?.filters||local,change=external?.change||setLocal;
  const sections=flatten(children),body=sections.find(section=>section.type==='tbody'),rows=body?flatten((body.props as any).children):[];
- const visible=external?rows.map((row,index)=>({row,index})):matching(rows,filters);
+ const visible=external||!Object.values(filters).some(Boolean)?rows.map((row,index)=>({row,index})):matching(rows,filters);
  const signature=visible.map(item=>item.index).join(','),notify=useRef(onVisibleRowIndices);notify.current=onVisibleRowIndices;
  useEffect(()=>{notify.current?.(signature?signature.split(',').map(Number):[])},[signature]);
  const occupied:number[]=[];

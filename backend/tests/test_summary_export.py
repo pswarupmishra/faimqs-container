@@ -13,7 +13,7 @@ def payload(basis='mr', perspective='suppliers', graph='pareto'):
     return dict(perspective=perspective, basis=basis, graph_type=graph,
                 date_from='2026-11-21', date_to='2026-12-20',
                 location_scope='Plant / Shop / Store', search='Narmada', rows=[dict(
-                    name='Narmada Metallurgical', code='SUP007', total=799, samples=1401,
+                    name='Narmada Metallurgical', code='SUP007', mid_count=790, total=799, samples=1401,
                     resampled=518, pending=668, released=121 if basis=='mr' else 132,
                     final_marked=115, accepted=85 if basis=='mr' else 89,
                     deviation=27 if basis=='mr' else 34, conditional=9,
@@ -39,9 +39,10 @@ class SummaryExportTests(unittest.TestCase):
                 self.assertEqual(['Summary grid','Quality chart values','Report basis'],book.sheetnames)
                 grid=book['Summary grid']
                 self.assertEqual(2,grid.max_row)
-                self.assertEqual(16,grid.max_column)
+                self.assertEqual(17,grid.max_column)
+                self.assertEqual('MID count', grid['C1'].value)
                 self.assertEqual('Supplier' if perspective=='suppliers' else 'Material',grid['A1'].value)
-                expected=[data['rows'][0][key] for key in ('total','samples','resampled','pending','released',
+                expected=[data['rows'][0][key] for key in ('mid_count','total','samples','resampled','pending','released',
                           'final_marked','accepted','accepted_first_pass','deviation','deviation_first_pass',
                           'conditional','conditional_first_pass','rejected','rejected_first_pass')]
                 self.assertEqual(expected,[cell.value for cell in grid[2][2:]])

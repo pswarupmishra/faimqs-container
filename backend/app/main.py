@@ -39,6 +39,7 @@ from .database_configuration import router as database_configuration_router
 from .deployment_topology import router as deployment_topology_router
 from .tat_report import router as tat_report_router
 from .calendar_report import router as calendar_report_router
+from .mid_lifecycle import router as mid_lifecycle_router
 from .daily_report import router as daily_report_router
 from .worklist_report import router as worklist_report_router
 from .resampling_workload import router as resampling_workload_router
@@ -71,6 +72,7 @@ app.include_router(attention_router)
 app.include_router(alerts_router)
 app.include_router(tat_report_router)
 app.include_router(calendar_report_router)
+app.include_router(mid_lifecycle_router)
 app.include_router(daily_report_router)
 app.include_router(worklist_report_router)
 app.include_router(resampling_workload_router)

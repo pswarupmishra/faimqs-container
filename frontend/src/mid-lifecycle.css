@@ -64,7 +64,7 @@
 .mlMatches .mlCompletion{display:inline-block;min-width:3em;text-align:center;padding:3px 8px;border-radius:20px;background:var(--ml-subtle);color:var(--ml-muted);font-weight:600}.mlMatches .mlCompletion[data-complete=true]{background:#dcf7eb;color:#106947}.midLifecycle .mlMatches :is(th,td){padding-inline:6px}
 
 /* Disposition quality check: the icon is a sibling of the existing event button.
-   Expanded comparisons live below the week, outside the graph and its arrows. */
+   Expanded comparisons live below the whole MID calendar, outside the graph and its arrows. */
 .midLifecycle .mlQualityNode{position:relative;width:100%;min-width:0;z-index:2}
 .mlDaysWide .mlQualityNode{max-width:320px}
 .midLifecycle .mlQualityNode .mlNodeSequences{padding-right:20px}
@@ -80,7 +80,7 @@
 .midLifecycle .mlCompactNodeGrid button.mlQualityButton{top:2px;left:2px;right:auto;bottom:auto;width:19px!important;height:19px!important;min-width:19px!important;min-height:19px!important}
 .midLifecycle button.mlQualityButton:hover,.midLifecycle button.mlQualityButton[aria-expanded=true]{background:color-mix(in srgb,var(--ml-quality) 14%,var(--ml-surface))!important}
 .midLifecycle button.mlQualityButton:focus-visible{outline:2px solid var(--ml-quality);outline-offset:1px}
-/* A single shared legend for both calendar versions; icons reuse the node colours. */
+/* Compact legend directly in each MID card; icons reuse the graph colours. */
 .midLifecycle .mlQualityLegend{display:flex;align-items:center;flex-wrap:wrap;flex:1 0 100%;gap:4px 12px;padding-top:5px;border-top:1px solid var(--ml-line);font-size:calc(11px * var(--user-font-scale,1));line-height:1.3;color:var(--ml-ink)}
 .mlQualityLegend>strong{font-weight:650;white-space:nowrap}
 .mlQualityLegendItem{display:inline-flex;align-items:center;gap:4px;min-width:0}

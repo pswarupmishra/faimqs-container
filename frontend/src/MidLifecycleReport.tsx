@@ -76,7 +76,7 @@ function WeekCalendar({week,daysCount,nodes,previous,next,showTooltip,quality}:{
     const track=rect.height-13;
     paths.push({d:`M ${x1} ${y1} V ${track} H ${x2-5} V ${y2} H ${x2}`,color:'#91a0b0'});
    }
-   setLines(paths);
+   setLines(old=>old.length===paths.length&&old.every((p,i)=>p.d===paths[i].d&&p.color===paths[i].color)?old:paths);
   };
   measure();const resize=new ResizeObserver(measure);resize.observe(el);return()=>resize.disconnect();
  },[byDay]);
@@ -134,7 +134,7 @@ function CompactWeekCalendar({week,daysCount,nodes,previous,next,showTooltip,qua
     const track=rect.height-12,x2=b.left-rect.left;
     result.push(`M ${cx(a)} ${a.bottom-rect.top} V ${track} H ${x2-6} V ${cy(b)} H ${x2}`);
    }
-   setPaths(result);
+   setPaths(old=>old.length===result.length&&old.every((path,i)=>path===result[i])?old:result);
   };
   measure();const resize=new ResizeObserver(measure);resize.observe(el);return()=>resize.disconnect();
  },[byDay,columns]);
@@ -159,6 +159,15 @@ function CompactWeekCalendar({week,daysCount,nodes,previous,next,showTooltip,qua
 
 function FamilyCalendar({family,index,showTooltip,remove,quality,api,fetcher,closeQuality,compact=false}:{family:Family;index:number;showTooltip:(node:Node,anchor:HTMLElement)=>void;remove:()=>void;quality:QualityControls;api:string;fetcher:typeof fetch;closeQuality:()=>void;compact?:boolean}){
  const nodes=useMemo(()=>nodesFor(family),[family]),first=nodes[0]?.day,last=nodes[nodes.length-1]?.day, weeks=useMemo(()=>first?[...new Set(nodes.map(n=>windowStart(first,n.day)))]:[],[nodes,first]);
+ // Keep per-week node arrays stable when only the selected disposition changes.
+ // The connector effects depend on these arrays and should not remeasure on selection.
+ const weekModels=useMemo(()=>weeks.map((week,i)=>({
+  week,skipped:i>0?Math.round((Date.parse(week)-Date.parse(weeks[i-1]))/(7*86400000))-1:0,
+  daysCount:Math.min(7,Math.round((Date.parse(last)-Date.parse(week))/86400000)+1),
+  nodes:nodes.filter(n=>windowStart(first,n.day)===week),
+  previous:i>0?nodes.filter(n=>n.day<week).slice(-1)[0]:null,
+  next:i<weeks.length-1?nodes.find(n=>n.day>=weeks[i+1])||null:null
+ })),[weeks,nodes,first,last]);
  const activeNode=nodes.find(n=>n.id===quality.activeNodeId);
  const qualitySets=useMemo<QualitySampleSet[]>(()=>{
   const bySequence=new Map<number,QualitySampleSet>(family.sequences.map(s=>[s.sequence,{sequence:s.sequence,receipt_no:s.receipt_no,events:[]}]));
@@ -174,8 +183,10 @@ function FamilyCalendar({family,index,showTooltip,remove,quality,api,fetcher,clo
   <div className="mlFamilyMetrics"><div><small>Sequences</small><strong>{family.sequences.length}</strong></div><div><small>Recorded events</small><strong>{records}</strong></div><div><small>Graph nodes</small><strong>{nodes.length}</strong></div><button type="button" className="mlRemove" onClick={remove} aria-label={'Remove '+family.mid}>×</button></div></header>
   <div className="mlFamilySummary"><span className="mlStatus">{fmt(family.latest_status)}</span><span>Original receipt: {dateLabel(family.receipt_date)}</span>{nodes.length>0&&<span>Event range: {dateLabel(nodes[0].day)} – {dateLabel(nodes[nodes.length-1].day)}</span>}
    <div className="mlSequenceLegend">{family.sequences.map(s=><span key={s.sequence}><Sequence seq={s.sequence}/><span title={s.receipt_no+' · '+fmt(s.status)}>{s.recorded_stages.length}/11 stages</span></span>)}</div>
+   {qualitySets.some(set=>set.events.length>0)&&<QualityCheckLegend/>}
   </div>
-  {nodes.length===0?<div className="mlEmpty">No timestamped workflow events recorded; no stage dates are inferred.</div>:<div className="mlCalendarScroll">{weeks.map((week,i)=><React.Fragment key={week}>{i>0&&Date.parse(week)-Date.parse(weeks[i-1])>7*86400000&&<div className="mlSkipped">⋯ {Math.round((Date.parse(week)-Date.parse(weeks[i-1]))/(7*86400000))-1} inactive week(s) omitted · no recorded events</div>}<Calendar week={week} daysCount={Math.min(7,Math.round((Date.parse(last)-Date.parse(week))/86400000)+1)} nodes={nodes.filter(n=>windowStart(first,n.day)===week)} previous={i>0?nodes.filter(n=>n.day<week).slice(-1)[0]:null} next={i<weeks.length-1?nodes.find(n=>n.day>=weeks[i+1])||null:null} showTooltip={showTooltip} quality={quality}/>{activeNode&&windowStart(first,activeNode.day)===week&&<DispositionQuality key={activeNode.id} mid={family.mid} sets={qualitySets} initialSequence={activeNode.events[0].sequence} initialEventId={activeNode.events[0].id} api={api} fetcher={fetcher} onClose={closeQuality}/>}</React.Fragment>)}</div>}
+  {nodes.length===0?<div className="mlEmpty">No timestamped workflow events recorded; no stage dates are inferred.</div>:<div className="mlCalendarScroll">{weekModels.map(({week,skipped,...model})=><React.Fragment key={week}>{skipped>0&&<div className="mlSkipped">⋯ {skipped} inactive week(s) omitted · no recorded events</div>}<Calendar week={week} {...model} showTooltip={showTooltip} quality={quality}/></React.Fragment>)}</div>}
+  {activeNode&&<DispositionQuality mid={family.mid} sets={qualitySets} requestedSequence={activeNode.events[0].sequence} requestedEventId={activeNode.events[0].id} api={api} fetcher={fetcher} onClose={closeQuality}/>}
   {family.missing_timestamps>0&&<p className="mlFootnote">{family.missing_timestamps} records have no date and cannot be plotted.</p>}
  </article>;
 }
@@ -238,9 +249,9 @@ export default function MidLifecycleReport({userId,api,fetcher,compact=false}:{u
   </section>
   <section className="mlSelectionBar"><div><b>Lifecycle calendar</b><small>{selected.length} of 5 selected · complete date range · one node per stage / day / MID</small></div>{selected.length>0&&<button onClick={()=>{setSelected([]);setTip(null)}}>Clear selection</button>}</section>
   {selected.length===0?<div className="mlEmpty mlSelectPrompt">Select one or more matching MIDs to view their lifecycle calendars.</div>:<><div className="mlSelectedChips">{selected.map((m,i)=><span key={m.mid} title={m.mid}><b>{i+1}</b>{m.material} · {m.receipt_no}<button onClick={()=>toggle(m)} aria-label={'Remove selected '+m.mid}>×</button></span>)}</div>
-   {compact&&<StageLegend/>}<div className="mlGraphNote"><span><Sequence seq={0}/> Initial</span><span><Sequence seq={1}/> First resampling</span><span><Sequence seq={2}/> Second resampling</span><span>↓ / → First occurrence order</span><span>×n · Repeated actions grouped</span><span>Hover or tap nodes for exact event history.</span><QualityCheckLegend/></div>
+   {compact&&<StageLegend/>}<div className="mlGraphNote"><span><Sequence seq={0}/> Initial</span><span><Sequence seq={1}/> First resampling</span><span><Sequence seq={2}/> Second resampling</span><span>↓ / → First occurrence order</span><span>×n · Repeated actions grouped</span><span>Hover or tap nodes for exact event history.</span></div>
    {lifeError&&<div role="alert" className="mlEmpty">{lifeError}</div>}
-   {lifeBusy?<div role="status" className="mlEmpty">Loading selected lifecycle histories…</div>:families.map((family,i)=><FamilyCalendar key={family.mid} family={family} index={i} compact={compact} showTooltip={(node,anchor)=>setTip({node,anchor})} remove={()=>setSelected(old=>old.filter(m=>m.mid!==family.mid))} api={api} fetcher={fetcher} quality={{activeNodeId:qualitySelection?.mid===family.mid?qualitySelection.nodeId:null,onQuality:node=>{setTip(null);setQualitySelection(old=>old?.mid===family.mid&&old.nodeId===node.id?null:{mid:family.mid,nodeId:node.id})}}} closeQuality={()=>{document.querySelector<HTMLButtonElement>('.midLifecycle .mlQualityButton[aria-expanded=true]')?.focus();setQualitySelection(null)}}/>)}
+   {lifeBusy?<div role="status" className="mlEmpty">Loading selected lifecycle histories…</div>:families.map((family,i)=><FamilyCalendar key={family.mid} family={family} index={i} compact={compact} showTooltip={(node,anchor)=>setTip({node,anchor})} remove={()=>setSelected(old=>old.filter(m=>m.mid!==family.mid))} api={api} fetcher={fetcher} quality={{activeNodeId:qualitySelection?.mid===family.mid?qualitySelection.nodeId:null,onQuality:node=>{setTip(null);setQualitySelection(old=>old?.mid===family.mid&&old.nodeId===node.id?null:{mid:family.mid,nodeId:node.id})}}} closeQuality={()=>{document.querySelector<HTMLButtonElement>('.midLifecycle .mlQualityButton[aria-expanded=true]')?.focus({preventScroll:true});setQualitySelection(null)}}/>)}
    <p className="mlFootnote">Graph arrows connect distinct stage nodes by their first recorded timestamp. Repeated actions on the same date are grouped, not lost; colours and sequence labels distinguish resampling. Later repeated events are in the node details. Only recorded, timestamped events are plotted. Empty dates are not inferred.</p>
   </>}
   {tip&&<NodeTooltip node={tip.node} anchor={tip.anchor} onClose={()=>setTip(null)}/>}

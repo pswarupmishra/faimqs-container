@@ -28,10 +28,10 @@ const dateTime=(value:string)=>new Date(value).toLocaleString('en-IN',{timeZone:
 const sequence=(n:number)=>n===0?'S0':'R'+n;
 
 function ComparisonTable({tests}:{tests:Test[]}){
- return <div className="tablewrap mlQualityTableScroll"><FilterableTable className="comparisonTable mlQualityTable">
-  <thead><tr><th>Attribute</th><th>Unit</th><th>Minimum</th><th>Aim / Required</th><th>Maximum</th><th>Actual</th><th>Evaluation</th></tr></thead>
+ return <div className="tablewrap mlQualityTableScroll"><FilterableTable className="mlQualityTable">
+  <thead><tr><th>Attribute</th><th>Min</th><th>Aim / Target</th><th>Max</th><th>Actual</th><th>Evaluation</th></tr></thead>
   <tbody>{tests.map(test=><tr className={test.evaluation==='FAIL'?'comparisonFail':test.evaluation==='PASS'?'comparisonPass':'comparisonPending'} key={test.specification_attribute_id}>
-   <td><b>{test.code}</b><br/><small>{test.name}</small></td><td>{test.uom||'—'}</td><td>{test.lsl??'—'}</td><td>{test.aim_value??test.target_value??'—'}</td><td>{test.usl??'—'}</td><td className="actualValue">{test.result??'Pending'}</td><td><span className="badge" data-status={test.evaluation}>{test.evaluation}</span></td>
+   <td><b>{test.code}</b>{test.uom&&' · '+test.uom}<br/><small>{test.name}</small></td><td>{test.lsl??'—'}</td><td>{test.aim_value??test.target_value??'—'}</td><td>{test.usl??'—'}</td><td className="actualValue">{test.result??'Pending'}</td><td><span className="badge" data-status={test.evaluation}>{test.evaluation}</span></td>
   </tr>)}</tbody></FilterableTable>{!tests.length&&<div className="mlEmpty">No quality attributes are available for comparison.</div>}</div>;
 }
 
@@ -52,7 +52,7 @@ export function DispositionQuality({mid,day,api,fetcher,onClose}:{mid:string;day
  },[mid,day,api,fetcher,retry]);
  const event=events.find(e=>e.event_id===eventId),sample=event?.samples.find(s=>s.sample_id===sampleId)||event?.samples[0];
  return <section ref={panel} id="ml-disposition-quality" className="mlQualityPanel" aria-label="Disposition quality check" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
-  <header className="mlQualityHeader"><div><h3>Specification vs Actual</h3>{event&&<p>{event.receipt_no} · {sequence(event.sequence)} · {dateTime(event.changed_at)} · Specification {event.spec_version}</p>}</div>
+  <header className="mlQualityHeader"><div><h3>Specification vs Actual</h3>{event&&<p>{sample&&sample.sample_no+' · '}{event.receipt_no}</p>}</div>
    {event&&<span className="mlQualityStatus" data-quality={event.status}>{qualityLabel[event.status]}</span>}
    <button type="button" className="mlQualityClose" onClick={onClose} aria-label="Close quality comparison">×</button>
   </header>
@@ -61,7 +61,13 @@ export function DispositionQuality({mid,day,api,fetcher,onClose}:{mid:string;day
     {events.length>1&&<label>Disposition event <select value={eventId} onChange={e=>{setEventId(e.target.value);setSampleId('')}}>{events.map(e=><option key={e.event_id} value={e.event_id}>{sequence(e.sequence)} · {e.receipt_no} · {dateTime(e.changed_at)} · {qualityLabel[e.status]}</option>)}</select></label>}
     {event.samples.length>1&&<label>Sample <select value={sample?.sample_id||''} onChange={e=>setSampleId(e.target.value)}>{event.samples.map(s=><option key={s.sample_id} value={s.sample_id}>{s.sample_no} · {qualityLabel[s.status]}</option>)}</select></label>}
    </div>}
-   {sample?<><div className="mlQualitySample"><b>Sample: {sample.sample_no}</b><span className="mlQualityStatus" data-quality={sample.status}>{qualityLabel[sample.status]}</span></div><ComparisonTable key={event.event_id+'-'+sample.sample_id} tests={sample.tests}/></>:<div className="mlEmpty">No sample approval was recorded for this disposition. No quality result has been inferred.</div>}
+   <dl className="mlQualityInfo">
+    <div><dt>Specification version</dt><dd>{event.spec_version}</dd></div>
+    <div><dt>Sequence</dt><dd>{sequence(event.sequence)}</dd></div>
+    <div><dt>Disposition date (IST)</dt><dd><time dateTime={event.changed_at}>{dateTime(event.changed_at).replace(/ IST$/,'')}</time></dd></div>
+    {sample&&sample.status!==event.status&&<div className="mlQualitySampleStatus"><dt>Sample evaluation</dt><dd><span className="mlQualityStatus" data-quality={sample.status}>{qualityLabel[sample.status]}</span></dd></div>}
+   </dl>
+   {sample?<ComparisonTable key={event.event_id+'-'+sample.sample_id} tests={sample.tests}/>:<div className="mlEmpty">No sample approval was recorded for this disposition. No quality result has been inferred.</div>}
   </>}
  </section>;
 }

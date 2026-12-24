@@ -80,35 +80,46 @@
 .midLifecycle .mlCompactNodeGrid button.mlQualityButton{top:2px;left:2px;right:auto;bottom:auto;width:19px!important;height:19px!important;min-width:19px!important;min-height:19px!important}
 .midLifecycle button.mlQualityButton:hover,.midLifecycle button.mlQualityButton[aria-expanded=true]{background:color-mix(in srgb,var(--ml-quality) 14%,var(--ml-surface))!important}
 .midLifecycle button.mlQualityButton:focus-visible{outline:2px solid var(--ml-quality);outline-offset:1px}
-.mlQualityPanel{box-sizing:border-box;width:100%;min-width:0;border-block:1px solid var(--ml-line);background:var(--ml-surface);padding:12px 16px;display:grid;gap:9px;color:var(--ml-ink)}
-.mlQualityHeader{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.mlQualityHeader>div{flex:1;min-width:0}
-.midLifecycle .mlQualityHeader h3{font-size:calc(14px * var(--user-font-scale,1));font-weight:650}
-.mlQualityHeader p,.mlQualitySample,.mlQualitySelectors{font-size:calc(12px * var(--user-font-scale,1));color:var(--ml-muted)}
-.mlQualityHeader p{margin-top:3px;overflow-wrap:anywhere}
-.mlQualityStatus{display:inline-flex;align-items:center;white-space:normal;border-radius:5px;padding:3px 7px;color:var(--ml-quality);background:color-mix(in srgb,var(--ml-quality) 10%,var(--ml-surface));font-size:calc(11px * var(--user-font-scale,1));font-weight:650}
-.midLifecycle button.mlQualityClose{min-width:26px;min-height:26px;height:26px;padding:0 6px;font-size:17px;line-height:1}
-.mlQualitySelectors,.mlQualitySample{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.mlQualitySelectors label{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+/* Compact inline card, matching the MID Network comparison density. */
+.midLifecycle .mlQualityPanel{box-sizing:border-box;width:calc(100% - 20px);max-width:720px;min-width:0;margin:10px auto;border:1px solid var(--ml-line);border-radius:10px;background:var(--ml-surface);padding:10px 12px;display:grid;gap:8px;color:var(--ml-ink);box-shadow:0 2px 8px #16233e0b}
+.midLifecycle .mlQualityHeader{display:flex;position:static;align-items:flex-start;gap:8px;flex-wrap:wrap;min-height:0;padding:0;margin:0;border:0;background:transparent;box-shadow:none}
+.mlQualityHeader>div{flex:1 1 220px;min-width:0}
+.midLifecycle .mlQualityHeader h3{margin:0;font-size:calc(16px * var(--user-font-scale,1));line-height:1.25;font-weight:650}
+.mlQualityHeader p,.mlQualitySelectors{font-size:calc(11px * var(--user-font-scale,1));color:var(--ml-muted)}
+.midLifecycle .mlQualityHeader p{margin:3px 0 0;line-height:1.3;overflow-wrap:anywhere}
+.mlQualityStatus{display:inline-flex;align-items:center;white-space:normal;border-radius:99px;padding:3px 7px;color:var(--ml-quality);background:color-mix(in srgb,var(--ml-quality) 10%,var(--ml-surface));font-size:calc(10px * var(--user-font-scale,1));font-weight:650}
+.midLifecycle button.mlQualityClose{flex:0 0 24px;min-width:24px;min-height:24px!important;height:24px;padding:0;font-size:16px;line-height:1;border-radius:50%}
+.mlQualitySelectors{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mlQualitySelectors label{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;margin:0}
 .mlQualitySelectors select{min-width:0;max-width:100%;font-size:inherit}
-.mlQualitySample b{color:var(--ml-ink)}
-.mlQualityTableScroll{width:100%;min-width:0;overflow-x:auto}
-.midLifecycle .mlQualityTable{min-width:690px;width:100%;font-size:calc(12px * var(--user-font-scale,1));border-collapse:collapse}
-.midLifecycle .mlQualityTable th{background:var(--ml-subtle);color:var(--ml-ink);white-space:nowrap}
-.midLifecycle .mlQualityTable :is(th,td){padding:7px 10px;border-bottom:1px solid var(--ml-line);font-size:inherit}
-.midLifecycle .mlQualityTable td small{font-size:calc(11px * var(--user-font-scale,1))}
-.midLifecycle .mlQualityTable tr.comparisonFail td{background:color-mix(in srgb,#c52e40 7%,var(--ml-surface));color:var(--ml-ink)}
-.midLifecycle .mlQualityTable tr.comparisonFail .actualValue{background:color-mix(in srgb,#c52e40 15%,var(--ml-surface));color:#c52e40}
+.midLifecycle .mlQualityInfo{display:grid;grid-template-columns:minmax(90px,1fr) minmax(60px,.6fr) minmax(160px,1.7fr);gap:6px 10px;margin:0;padding:8px 10px;border-radius:7px;background:var(--ml-subtle)}
+.mlQualityInfo>div{min-width:0}
+.midLifecycle .mlQualityInfo dt{margin:0 0 3px;font-size:calc(10px * var(--user-font-scale,1));font-weight:400;color:var(--ml-muted);line-height:1.2}
+.midLifecycle .mlQualityInfo dd{margin:0;font-size:calc(11px * var(--user-font-scale,1));font-weight:600;color:var(--ml-ink);line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mlQualitySampleStatus{grid-column:1/-1}
+.mlQualityTableScroll{width:100%;min-width:0;overflow-x:auto;margin:0}
+.midLifecycle .mlQualityTable{min-width:580px;width:100%;margin:0;font-size:calc(12px * var(--user-font-scale,1));border-collapse:collapse;line-height:1.25;font-variant-numeric:tabular-nums}
+.midLifecycle .mlQualityTable th{background:var(--ml-subtle);color:var(--ml-ink);font-weight:600;white-space:nowrap}
+.midLifecycle .mlQualityPanel .mlQualityTable :is(th,td){padding:5px 7px!important;vertical-align:middle;border-bottom:1px solid var(--ml-line);font-size:calc(12px * var(--user-font-scale,1))!important;line-height:1.25!important}
+.midLifecycle .mlQualityTable td:first-child{min-width:112px}
+.midLifecycle .mlQualityPanel .mlQualityTable td small{font-size:calc(10px * var(--user-font-scale,1))!important;color:var(--ml-muted);line-height:1.25}
+.midLifecycle .mlQualityTable td:nth-child(5){font-weight:650}
+.midLifecycle .mlQualityPanel .mlQualityTable .badge{font-size:calc(10px * var(--user-font-scale,1));padding:3px 7px;border-radius:99px;line-height:1.2}
+.midLifecycle .mlQualityTable .gridHeaderContent{display:inline-flex;gap:2px}
+.midLifecycle .mlQualityTable .gridHeaderFilterButton{flex:0 0 17px;width:17px!important;min-height:18px!important;padding:2px!important}
+.midLifecycle .mlQualityTable tr.comparisonFail td{color:var(--ml-ink)}
+.midLifecycle .mlQualityTable tr.comparisonFail .actualValue{color:#c52e40}
 .midLifecycle .mlQualityTable tr.comparisonPass .actualValue{color:#15803d}
 .midLifecycle .mlQualityTable tr.comparisonPending .actualValue{color:var(--ml-muted)}
+.midLifecycle .mlQualityPanel .mlEmpty{padding:12px;text-align:center}
+@media(max-width:600px){.midLifecycle .mlQualityPanel{width:calc(100% - 12px);margin:6px auto;padding:8px}.midLifecycle .mlQualityInfo{grid-template-columns:1fr 1fr}.mlQualityInfo>div:nth-child(3){grid-column:1/-1}}
 :root[data-app-theme=dark] .midLifecycle [data-quality=PASS]{--ml-quality:#6dd6a0}
 :root[data-app-theme=dark] .midLifecycle [data-quality=FAIL]{--ml-quality:#ff8795}
 :root[data-app-theme=dark] .midLifecycle [data-quality=PENDING]{--ml-quality:#f8bd6b}
 :root[data-app-theme=dark] .midLifecycle .mlQualityTable tr.comparisonFail .actualValue{color:#ff8795}
 :root[data-app-theme=dark] .midLifecycle .mlQualityTable tr.comparisonPass .actualValue{color:#6dd6a0}
 /* Keep comparison meaning visible under the application's global dark table rules. */
-:root[data-app-theme=dark] .midLifecycle .mlQualityTable tr.comparisonFail td{background:color-mix(in srgb,#ff8795 8%,var(--ml-surface))!important}
-:root[data-app-theme=dark] .midLifecycle .mlQualityTable tr.comparisonFail .actualValue{background:color-mix(in srgb,#ff8795 15%,var(--ml-surface))!important;color:#ff8795!important}
+:root[data-app-theme=dark] .midLifecycle .mlQualityTable tr.comparisonFail .actualValue{color:#ff8795!important}
 :root[data-app-theme=dark] .midLifecycle .mlQualityTable tr.comparisonPass .actualValue{color:#6dd6a0!important}
 :root[data-app-theme=dark] .midLifecycle .mlQualityTable .badge[data-status=PASS]{background:#173d2c!important;color:#6dd6a0!important;border-color:#32674b!important}
 :root[data-app-theme=dark] .midLifecycle .mlQualityTable .badge[data-status=FAIL]{background:#4a2530!important;color:#ff8795!important;border-color:#85404e!important}

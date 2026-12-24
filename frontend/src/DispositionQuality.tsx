@@ -11,14 +11,18 @@ export function combinedQuality(statuses: QualityStatus[]): QualityStatus {
  return statuses.some(s=>s!=='NO_DATA')?'PENDING':'NO_DATA';
 }
 
+function QualityCheckIcon({status}:{status:QualityStatus}){
+ return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+   <path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/><rect x="9" y="2" width="6" height="4" rx="1"/>
+   {status==='FAIL'?<path d="m9 11 6 6m0-6-6 6"/>:status==='PENDING'?<path d="M12 10v5m0 3h.01"/>:status==='NO_DATA'?<path d="M9 14h6"/>:<path d="m8 14 3 3 5-6"/>}
+  </svg>;
+}
 export function QualityCheckButton({status,expanded,onClick}:{status:QualityStatus;expanded:boolean;onClick:()=>void}){
  const label='Quality check: '+qualityLabel[status];
- return <button type="button" className="mlQualityButton" data-quality={status} aria-label={label} title={label} aria-expanded={expanded} aria-controls={expanded?'ml-disposition-quality':undefined} onClick={onClick}>
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-   <path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/><rect x="9" y="2" width="6" height="4" rx="1"/>
-   {status==='FAIL'?<><path d="m9 11 6 6m0-6-6 6"/></>:status==='PENDING'?<><path d="M12 10v5m0 3h.01"/></>:status==='NO_DATA'?<path d="M9 14h6"/>:<path d="m8 14 3 3 5-6"/>}
-  </svg>
- </button>;
+ return <button type="button" className="mlQualityButton" data-quality={status} aria-label={label} title={label} aria-expanded={expanded} aria-controls={expanded?'ml-disposition-quality':undefined} onClick={onClick}><QualityCheckIcon status={status}/></button>;
+}
+export function QualityCheckLegend(){
+ return <div className="mlQualityLegend" role="group" aria-label="Quality check legend"><strong>Quality check</strong>{(Object.keys(qualityLabel) as QualityStatus[]).map(status=><span className="mlQualityLegendItem" key={status} data-quality={status}><QualityCheckIcon status={status}/><span>{qualityLabel[status]}</span></span>)}</div>;
 }
 
 type Test={specification_attribute_id:string;code:string;name:string;uom:string|null;lsl:number|null;aim_value:number|null;target_value:string|null;usl:number|null;result:number|string|null;evaluation:string};
@@ -31,7 +35,7 @@ function ComparisonTable({tests}:{tests:Test[]}){
  return <div className="tablewrap mlQualityTableScroll"><FilterableTable className="mlQualityTable">
   <thead><tr><th>Attribute</th><th>Min</th><th>Aim / Target</th><th>Max</th><th>Actual</th><th>Evaluation</th></tr></thead>
   <tbody>{tests.map(test=><tr className={test.evaluation==='FAIL'?'comparisonFail':test.evaluation==='PASS'?'comparisonPass':'comparisonPending'} key={test.specification_attribute_id}>
-   <td><b>{test.code}</b>{test.uom&&' · '+test.uom}<br/><small>{test.name}</small></td><td>{test.lsl??'—'}</td><td>{test.aim_value??test.target_value??'—'}</td><td>{test.usl??'—'}</td><td className="actualValue">{test.result??'Pending'}</td><td><span className="badge" data-status={test.evaluation}>{test.evaluation}</span></td>
+   <td><span className="mlQualityAttribute"><span><b>{test.code}</b>{test.uom&&' · '+test.uom}</span><small>{test.name}</small></span></td><td>{test.lsl??'—'}</td><td>{test.aim_value??test.target_value??'—'}</td><td>{test.usl??'—'}</td><td className="actualValue">{test.result??'Pending'}</td><td><span className="badge" data-status={test.evaluation}>{test.evaluation}</span></td>
   </tr>)}</tbody></FilterableTable>{!tests.length&&<div className="mlEmpty">No quality attributes are available for comparison.</div>}</div>;
 }
 

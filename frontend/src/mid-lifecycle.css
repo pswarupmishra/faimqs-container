@@ -86,7 +86,7 @@
 .mlQualityLegendItem{display:inline-flex;align-items:center;gap:4px;min-width:0}
 .mlQualityLegendItem>svg{flex-shrink:0;color:var(--ml-quality)}
 /* Full-width inline comparison with compact MID Network-style rows. */
-.midLifecycle .mlQualityPanel{box-sizing:border-box;width:100%;max-width:none;min-width:0;margin:0;border:0;border-block:1px solid var(--ml-line);border-radius:0;background:var(--ml-surface);padding:10px 12px;display:grid;gap:8px;color:var(--ml-ink);box-shadow:none}
+.midLifecycle .mlQualityPanel{box-sizing:border-box;width:100%;max-width:none;min-width:0;margin:0;border:0;border-top:3px solid var(--ml-accent);border-bottom:1px solid var(--ml-line);border-radius:0;background:var(--ml-surface);padding:10px 12px;display:grid;gap:8px;color:var(--ml-ink);box-shadow:none}
 .midLifecycle .mlQualityHeader{display:flex;position:static;align-items:flex-start;gap:8px;flex-wrap:wrap;min-height:0;padding:0;margin:0;border:0;background:transparent;box-shadow:none}
 .mlQualityHeader>div{flex:1 1 220px;min-width:0}
 .midLifecycle .mlQualityHeader h3{margin:0;font-size:calc(16px * var(--user-font-scale,1));line-height:1.25;font-weight:650}

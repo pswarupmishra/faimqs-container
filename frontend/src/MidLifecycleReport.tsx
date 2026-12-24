@@ -4,9 +4,10 @@ import {createPortal} from 'react-dom';
 import LocationTreeFilter from './LocationTreeFilter';
 import {useReportLocations} from './ReportScope';
 import './mid-lifecycle.css';
+import {DispositionQuality, QualityCheckButton, QualityCheckLegend, combinedQuality, type QualityStatus, type QualitySampleSet} from './DispositionQuality';
 
 type Match={full_lifecycle:'Yes'|'No';mid:string;receipt_no:string;receipt_date:string;material:string;supplier:string;supplier_batch:string;sequences:number;latest_status:string};
-type Event={id:string;day:string;changed_at:string;stage:number;action:string;final_mark:boolean;sequence:number;receipt_no:string;sample_no:string|null;actor:string|null;changes:{field:string;before:string|null;after:string|null}[];spec_version:string;supplier_batch:string;internal_batch:string;grn:string|null;receipt_status:string};
+type Event={id:string;day:string;changed_at:string;stage:number;action:string;final_mark:boolean;sequence:number;receipt_no:string;sample_no:string|null;actor:string|null;changes:{field:string;before:string|null;after:string|null}[];spec_version:string;supplier_batch:string;internal_batch:string;grn:string|null;receipt_status:string;quality_status?:QualityStatus};
 type Family={mid:string;material:string;supplier:string;original_receipt:string;receipt_date:string;latest_status:string;sequences:{sequence:number;receipt_no:string;status:string;recorded_stages:number[]}[];events:Event[];missing_timestamps:number};
 type Rule={field:string;operator:string;value:string};
 type Node={id:string;day:string;stage:number;action:string;final:boolean;events:Event[];sequences:number[]};
@@ -51,7 +52,14 @@ function NodeTooltip({node,anchor,onClose}:{node:Node;anchor:HTMLElement;onClose
  </div>,document.body);
 }
 
-function WeekCalendar({week,daysCount,nodes,previous,next,showTooltip}:{week:string;daysCount:number;nodes:Node[];previous:Node|null;next:Node|null;showTooltip:(node:Node,anchor:HTMLElement)=>void}){
+type QualityControls={activeNodeId:string|null;onQuality:(node:Node)=>void};
+function QualityNode({node,quality,children,style}:{node:Node;quality:QualityControls;children:React.ReactNode;style?:React.CSSProperties}){
+ if(node.stage!==11||node.final)return <>{children}</>;
+ const status=combinedQuality(node.events.map(e=>e.quality_status||'NO_DATA'));
+ return <div className="mlQualityNode" style={style}>{children}<QualityCheckButton status={status} expanded={quality.activeNodeId===node.id} onClick={()=>quality.onQuality(node)}/></div>;
+}
+
+function WeekCalendar({week,daysCount,nodes,previous,next,showTooltip,quality}:{week:string;daysCount:number;nodes:Node[];previous:Node|null;next:Node|null;showTooltip:(node:Node,anchor:HTMLElement)=>void;quality:QualityControls}){
  const ref=useRef<HTMLDivElement>(null);
  const [lines,setLines]=useState<{d:string;color:string}[]>([]);
  const byDay=useMemo(()=>new Map(Array.from({length:daysCount},(_,i)=>{const day=offset(week,i);return [day,nodes.filter(n=>n.day===day)] as const})),[week,daysCount,nodes]);
@@ -78,11 +86,12 @@ function WeekCalendar({week,daysCount,nodes,previous,next,showTooltip}:{week:str
    <div className={"mlDays"+(daysCount<=4?" mlDaysWide":"")} style={{gridTemplateColumns:`repeat(${daysCount},minmax(0,1fr))`}} ref={ref}>
     <svg className="mlConnectors" aria-hidden="true"><defs><marker id={marker} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#91a0b0"/></marker></defs>{lines.map((l,i)=><path key={i} d={l.d} fill="none" stroke={l.color} strokeWidth="1.5" strokeLinejoin="round" markerEnd={'url(#'+marker+')'}/>)}</svg>
     {[...byDay].map(([day,list],i)=><div className={'mlDay'+(list.length?' mlDayActive':'')} key={day}><div className="mlDayHead"><span>{WEEKDAYS[(new Date(day+'T00:00:00Z').getUTCDay()+6)%7]}</span><b>{dateLabel(day)}</b>{list.length>0&&<small>{list.length}</small>}</div>
-     {list.length===0?<span className="mlNoEvent">—</span>:list.map((node,j)=><React.Fragment key={node.id}>{j>0&&<div aria-hidden="true" className="mlVerticalArrow">↓</div>}<button type="button" data-node={node.id} className={'mlNode'+(node.final?' mlFinal':'')} style={{'--node-color':node.sequences.length===1?seqColor(node.sequences[0]):'var(--ml-muted)'} as React.CSSProperties}
+     {list.length===0?<span className="mlNoEvent">—</span>:list.map((node,j)=><React.Fragment key={node.id}>{j>0&&<div aria-hidden="true" className="mlVerticalArrow">↓</div>}<QualityNode node={node} quality={quality}><button type="button" data-node={node.id} className={'mlNode'+(node.final?' mlFinal':'')} style={{'--node-color':node.sequences.length===1?seqColor(node.sequences[0]):'var(--ml-muted)'} as React.CSSProperties}
        aria-label={node.action+', '+dateLabel(node.day)+', '+node.sequences.map(seqLabel).join(', ')+', '+node.events.length+' events'}
-       onPointerEnter={e=>showTooltip(node,e.currentTarget)} onFocus={e=>showTooltip(node,e.currentTarget)} onClick={e=>showTooltip(node,e.currentTarget)}>
+       aria-expanded={node.stage===11&&!node.final?quality.activeNodeId===node.id:undefined} aria-controls={node.stage===11&&!node.final&&quality.activeNodeId===node.id?'ml-disposition-quality':undefined}
+       onPointerEnter={e=>showTooltip(node,e.currentTarget)} onFocus={e=>showTooltip(node,e.currentTarget)} onClick={e=>node.stage===11&&!node.final?quality.onQuality(node):showTooltip(node,e.currentTarget)}>
        <div className="mlNodeTitle"><span className="mlStageNumber">{node.final?'✓':node.stage}</span><span>{node.final?'Final sample':SHORT[node.stage-1]}</span>{node.events.length>1&&<small className="mlRepeat">×{node.events.length}</small>}</div>
-       <div className="mlNodeSequences">{node.sequences.map(s=><Sequence key={s} seq={s}/>)}</div></button></React.Fragment>)}
+       <div className="mlNodeSequences">{node.sequences.map(s=><Sequence key={s} seq={s}/>)}</div></button></QualityNode></React.Fragment>)}
     </div>)}
    </div>
  </div>;
@@ -92,7 +101,7 @@ function StageLegend(){
  return <div className="mlStageLegend" aria-label="Stage colour legend"><strong>Stage legend</strong><div className="mlStageLegendItems">{SHORT.map((label,i)=><span key={label}><b style={{'--stage-color':STAGE_COLORS[i]} as React.CSSProperties}>{i+1}</b>{label}</span>)}<span><b style={{'--stage-color':'#187b45'} as React.CSSProperties}>✓</b>Final sample</span></div></div>
 }
 
-function CompactWeekCalendar({week,daysCount,nodes,previous,next,showTooltip}:{week:string;daysCount:number;nodes:Node[];previous:Node|null;next:Node|null;showTooltip:(node:Node,anchor:HTMLElement)=>void}){
+function CompactWeekCalendar({week,daysCount,nodes,previous,next,showTooltip,quality}:{week:string;daysCount:number;nodes:Node[];previous:Node|null;next:Node|null;showTooltip:(node:Node,anchor:HTMLElement)=>void;quality:QualityControls}){
  const ref=useRef<HTMLDivElement>(null);
  const [columns,setColumns]=useState(3);
  const [paths,setPaths]=useState<string[]>([]);
@@ -136,19 +145,28 @@ function CompactWeekCalendar({week,daysCount,nodes,previous,next,showTooltip}:{w
     {byDay.map(({day,nodes:list})=><div className={'mlDay'+(list.length?' mlDayActive':'')} key={day}><div className="mlDayHead"><span>{WEEKDAYS[(new Date(day+'T00:00:00Z').getUTCDay()+6)%7]}</span><b>{dateLabel(day)}</b>{list.length>0&&<small>{list.length}</small>}</div>
      {list.length===0?<span className="mlNoEvent">—</span>:<div className="mlCompactNodeGrid" style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`}}>{list.map((node,i)=>{
       const row=Math.floor(i/columns),col=i%columns,gridColumn=row%2===0?col+1:columns-col;
-      return <button type="button" key={node.id} data-node={node.id} className="mlCompactNode" style={{gridRow:row+1,gridColumn,'--stage-color':stageColor(node)} as React.CSSProperties}
+      return <QualityNode key={node.id} node={node} quality={quality} style={{gridRow:row+1,gridColumn}}><button type="button" data-node={node.id} className="mlCompactNode" style={{gridRow:row+1,gridColumn,'--stage-color':stageColor(node)} as React.CSSProperties}
        aria-label={node.action+', '+dateLabel(node.day)+', '+node.sequences.map(seqLabel).join(', ')+', '+node.events.length+' events'}
-       onPointerEnter={e=>showTooltip(node,e.currentTarget)} onFocus={e=>showTooltip(node,e.currentTarget)} onClick={e=>showTooltip(node,e.currentTarget)}>
+       aria-expanded={node.stage===11&&!node.final?quality.activeNodeId===node.id:undefined} aria-controls={node.stage===11&&!node.final&&quality.activeNodeId===node.id?'ml-disposition-quality':undefined}
+       onPointerEnter={e=>showTooltip(node,e.currentTarget)} onFocus={e=>showTooltip(node,e.currentTarget)} onClick={e=>node.stage===11&&!node.final?quality.onQuality(node):showTooltip(node,e.currentTarget)}>
        <span className="mlCompactNumber">{node.final?'✓':node.stage}</span>{node.events.length>1&&<small className="mlCompactRepeat">×{node.events.length}</small>}
-       <div className="mlCompactSequences">{node.sequences.map(seq=><Sequence key={seq} seq={seq}/>)}</div></button>
+       <div className="mlCompactSequences">{node.sequences.map(seq=><Sequence key={seq} seq={seq}/>)}</div></button></QualityNode>
      })}</div>}
     </div>)}
    </div>
  </div>;
 }
 
-function FamilyCalendar({family,index,showTooltip,remove,compact=false}:{family:Family;index:number;showTooltip:(node:Node,anchor:HTMLElement)=>void;remove:()=>void;compact?:boolean}){
+function FamilyCalendar({family,index,showTooltip,remove,quality,api,fetcher,closeQuality,compact=false}:{family:Family;index:number;showTooltip:(node:Node,anchor:HTMLElement)=>void;remove:()=>void;quality:QualityControls;api:string;fetcher:typeof fetch;closeQuality:()=>void;compact?:boolean}){
  const nodes=useMemo(()=>nodesFor(family),[family]),first=nodes[0]?.day,last=nodes[nodes.length-1]?.day, weeks=useMemo(()=>first?[...new Set(nodes.map(n=>windowStart(first,n.day)))]:[],[nodes,first]);
+ const activeNode=nodes.find(n=>n.id===quality.activeNodeId);
+ const qualitySets=useMemo<QualitySampleSet[]>(()=>{
+  const bySequence=new Map<number,QualitySampleSet>(family.sequences.map(s=>[s.sequence,{sequence:s.sequence,receipt_no:s.receipt_no,events:[]}]));
+  for(const event of family.events){
+   if(event.stage===11&&!event.final_mark)bySequence.get(event.sequence)?.events.push(event);
+  }
+  return [...bySequence.values()].sort((a,b)=>a.sequence-b.sequence);
+ },[family]);
  const records=family.events.length;
  const Calendar=compact?CompactWeekCalendar:WeekCalendar;
  return <article className="mlCalendarCard" aria-label={'Lifecycle of '+family.mid}>
@@ -157,7 +175,7 @@ function FamilyCalendar({family,index,showTooltip,remove,compact=false}:{family:
   <div className="mlFamilySummary"><span className="mlStatus">{fmt(family.latest_status)}</span><span>Original receipt: {dateLabel(family.receipt_date)}</span>{nodes.length>0&&<span>Event range: {dateLabel(nodes[0].day)} – {dateLabel(nodes[nodes.length-1].day)}</span>}
    <div className="mlSequenceLegend">{family.sequences.map(s=><span key={s.sequence}><Sequence seq={s.sequence}/><span title={s.receipt_no+' · '+fmt(s.status)}>{s.recorded_stages.length}/11 stages</span></span>)}</div>
   </div>
-  {nodes.length===0?<div className="mlEmpty">No timestamped workflow events recorded; no stage dates are inferred.</div>:<div className="mlCalendarScroll">{weeks.map((week,i)=><React.Fragment key={week}>{i>0&&Date.parse(week)-Date.parse(weeks[i-1])>7*86400000&&<div className="mlSkipped">⋯ {Math.round((Date.parse(week)-Date.parse(weeks[i-1]))/(7*86400000))-1} inactive week(s) omitted · no recorded events</div>}<Calendar week={week} daysCount={Math.min(7,Math.round((Date.parse(last)-Date.parse(week))/86400000)+1)} nodes={nodes.filter(n=>windowStart(first,n.day)===week)} previous={i>0?nodes.filter(n=>n.day<week).slice(-1)[0]:null} next={i<weeks.length-1?nodes.find(n=>n.day>=weeks[i+1])||null:null} showTooltip={showTooltip}/></React.Fragment>)}</div>}
+  {nodes.length===0?<div className="mlEmpty">No timestamped workflow events recorded; no stage dates are inferred.</div>:<div className="mlCalendarScroll">{weeks.map((week,i)=><React.Fragment key={week}>{i>0&&Date.parse(week)-Date.parse(weeks[i-1])>7*86400000&&<div className="mlSkipped">⋯ {Math.round((Date.parse(week)-Date.parse(weeks[i-1]))/(7*86400000))-1} inactive week(s) omitted · no recorded events</div>}<Calendar week={week} daysCount={Math.min(7,Math.round((Date.parse(last)-Date.parse(week))/86400000)+1)} nodes={nodes.filter(n=>windowStart(first,n.day)===week)} previous={i>0?nodes.filter(n=>n.day<week).slice(-1)[0]:null} next={i<weeks.length-1?nodes.find(n=>n.day>=weeks[i+1])||null:null} showTooltip={showTooltip} quality={quality}/>{activeNode&&windowStart(first,activeNode.day)===week&&<DispositionQuality key={activeNode.id} mid={family.mid} sets={qualitySets} initialSequence={activeNode.events[0].sequence} initialEventId={activeNode.events[0].id} api={api} fetcher={fetcher} onClose={closeQuality}/>}</React.Fragment>)}</div>}
   {family.missing_timestamps>0&&<p className="mlFootnote">{family.missing_timestamps} records have no date and cannot be plotted.</p>}
  </article>;
 }
@@ -169,6 +187,7 @@ export default function MidLifecycleReport({userId,api,fetcher,compact=false}:{u
  const [page,setPage]=useState(1),[matches,setMatches]=useState<Match[]>([]),[hasNext,setHasNext]=useState(false),[searchBusy,setSearchBusy]=useState(true),[searchError,setSearchError]=useState('');
  const [selected,setSelected]=useState<Match[]>([]),[families,setFamilies]=useState<Family[]>([]),[lifeBusy,setLifeBusy]=useState(false),[lifeError,setLifeError]=useState(''),[expanded,setExpanded]=useState(true);
  const [tip,setTip]=useState<{node:Node;anchor:HTMLElement}|null>(null);
+ const [qualitySelection,setQualitySelection]=useState<{mid:string;nodeId:string}|null>(null);
  const selectedKey=selected.map(x=>x.mid).join('|');
  const [columns,setColumns]=useState<Filters>({});
  const params=new URLSearchParams({date_from:applied.from,date_to:applied.to,search:applied.search,filters:JSON.stringify(applied.rules),page:String(page),size:'8'});
@@ -191,7 +210,7 @@ export default function MidLifecycleReport({userId,api,fetcher,compact=false}:{u
   return()=>{active=false;controller.abort()};
  },[gridUrl,columns,fetcher]);
  useEffect(()=>{
-  setTip(null);if(!selectedKey){setFamilies([]);setLifeBusy(false);setLifeError('');return}
+  setTip(null);setQualitySelection(null);if(!selectedKey){setFamilies([]);setLifeBusy(false);setLifeError('');return}
   const controller=new AbortController(),params=new URLSearchParams();selected.forEach(x=>params.append('mids',x.mid));
   let active=true;setLifeBusy(true);setLifeError('');
   fetcher(api+'/reports/mid-lifecycle?'+params,{signal:controller.signal}).then(async r=>{const b=await r.json();if(!r.ok)throw Error(typeof b.detail==='string'?b.detail:'Unable to load lifecycle');return b}).then(b=>{if(active)setFamilies(b.mids)}).catch(e=>{if(active){setLifeError(e.message);setFamilies([])}}).finally(()=>{if(active)setLifeBusy(false)});
@@ -219,9 +238,9 @@ export default function MidLifecycleReport({userId,api,fetcher,compact=false}:{u
   </section>
   <section className="mlSelectionBar"><div><b>Lifecycle calendar</b><small>{selected.length} of 5 selected · complete date range · one node per stage / day / MID</small></div>{selected.length>0&&<button onClick={()=>{setSelected([]);setTip(null)}}>Clear selection</button>}</section>
   {selected.length===0?<div className="mlEmpty mlSelectPrompt">Select one or more matching MIDs to view their lifecycle calendars.</div>:<><div className="mlSelectedChips">{selected.map((m,i)=><span key={m.mid} title={m.mid}><b>{i+1}</b>{m.material} · {m.receipt_no}<button onClick={()=>toggle(m)} aria-label={'Remove selected '+m.mid}>×</button></span>)}</div>
-   {compact&&<StageLegend/>}<div className="mlGraphNote"><span><Sequence seq={0}/> Initial</span><span><Sequence seq={1}/> First resampling</span><span><Sequence seq={2}/> Second resampling</span><span>↓ / → First occurrence order</span><span>×n · Repeated actions grouped</span><span>Hover or tap nodes for exact event history.</span></div>
+   {compact&&<StageLegend/>}<div className="mlGraphNote"><span><Sequence seq={0}/> Initial</span><span><Sequence seq={1}/> First resampling</span><span><Sequence seq={2}/> Second resampling</span><span>↓ / → First occurrence order</span><span>×n · Repeated actions grouped</span><span>Hover or tap nodes for exact event history.</span><QualityCheckLegend/></div>
    {lifeError&&<div role="alert" className="mlEmpty">{lifeError}</div>}
-   {lifeBusy?<div role="status" className="mlEmpty">Loading selected lifecycle histories…</div>:families.map((family,i)=><FamilyCalendar key={family.mid} family={family} index={i} compact={compact} showTooltip={(node,anchor)=>setTip({node,anchor})} remove={()=>setSelected(old=>old.filter(m=>m.mid!==family.mid))}/>)}
+   {lifeBusy?<div role="status" className="mlEmpty">Loading selected lifecycle histories…</div>:families.map((family,i)=><FamilyCalendar key={family.mid} family={family} index={i} compact={compact} showTooltip={(node,anchor)=>setTip({node,anchor})} remove={()=>setSelected(old=>old.filter(m=>m.mid!==family.mid))} api={api} fetcher={fetcher} quality={{activeNodeId:qualitySelection?.mid===family.mid?qualitySelection.nodeId:null,onQuality:node=>{setTip(null);setQualitySelection(old=>old?.mid===family.mid&&old.nodeId===node.id?null:{mid:family.mid,nodeId:node.id})}}} closeQuality={()=>{document.querySelector<HTMLButtonElement>('.midLifecycle .mlQualityButton[aria-expanded=true]')?.focus();setQualitySelection(null)}}/>)}
    <p className="mlFootnote">Graph arrows connect distinct stage nodes by their first recorded timestamp. Repeated actions on the same date are grouped, not lost; colours and sequence labels distinguish resampling. Later repeated events are in the node details. Only recorded, timestamped events are plotted. Empty dates are not inferred.</p>
   </>}
   {tip&&<NodeTooltip node={tip.node} anchor={tip.anchor} onClose={()=>setTip(null)}/>}

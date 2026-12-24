@@ -130,3 +130,109 @@ class MidLifecycleTests(unittest.TestCase):
             lifecycle(['missing'],db=self.db)
         with self.assertRaises(HTTPException):
             search_mids(self.anchor.date(),self.anchor.date(),filters='[{"field":"bogus","operator":"contains","value":"x"}]',page=1,size=10,db=self.db)
+
+
+class DispositionQualityTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.db = sessionmaker(bind=self.engine)()
+        load_demo_data(self.db, sample_count=25, anchor=datetime(2026, 12, 22))
+        from app.disposition_quality import is_disposition
+        self.decision = next(log for log in self.db.query(ReceiptWorkflowLog).filter_by(stage=11)
+                             if is_disposition(log))
+        self.receipt = self.db.get(Receipt, self.decision.receipt_id)
+        self.sample = self.db.get(Sample, self.decision.sample_id)
+        self.day = (self.decision.changed_at + timedelta(hours=5, minutes=30)).date()
+
+    def tearDown(self):
+        self.db.close()
+        self.engine.dispose()
+
+    def detail(self):
+        from app.mid_lifecycle import disposition_quality
+        return next(e for e in disposition_quality(self.receipt.material_identity, self.day, db=self.db)["events"]
+                    if e["event_id"] == self.decision.id)
+
+    def status(self):
+        return next(e["quality_status"] for e in lifecycle([self.receipt.material_identity], db=self.db)["mids"][0]["events"]
+                    if e["id"] == self.decision.id)
+
+    def test_comparison_matches_sampling_workflow_and_status_for_each_sequence(self):
+        from app.main import required_tests
+        from app.mid_lifecycle import disposition_quality
+        from app.disposition_quality import is_disposition
+        all_decisions = [log for log in self.db.query(ReceiptWorkflowLog).filter_by(stage=11) if is_disposition(log)]
+        statuses = set()
+        for log in all_decisions:
+            receipt = self.db.get(Receipt, log.receipt_id)
+            sample = self.db.get(Sample, log.sample_id)
+            day = (log.changed_at + timedelta(hours=5, minutes=30)).date()
+            event = next(e for e in disposition_quality(receipt.material_identity, day, db=self.db)["events"] if e["event_id"] == log.id)
+            self.assertEqual(event["receipt_no"], receipt.receipt_no)
+            self.assertEqual(event["sequence"], receipt.resample_sequence)
+            self.assertEqual([s["sample_id"] for s in event["samples"]], [sample.id])
+            actual = event["samples"][0]["tests"]
+            expected = required_tests(sample.id, self.db)
+            self.assertEqual(actual, [{key: row[key] for key in actual[0]} for row in expected])
+            statuses.add(event["status"])
+            history = lifecycle([receipt.material_identity], db=self.db)["mids"][0]["events"]
+            self.assertEqual(next(e["quality_status"] for e in history if e["id"] == log.id), event["status"])
+            self.assertFalse(any("quality_status" in e for e in history if e["final_mark"] or e["stage"] != 11))
+        self.assertEqual(statuses, {"PASS", "FAIL"})
+
+    def test_receipt_level_history_does_not_pick_later_or_unrelated_samples(self):
+        from app.models import TestResult
+        # Live disposition logs are receipt-level; demo logs carry an explicit sample ID.
+        self.decision.sample_id = None
+        self.decision.sample_no = None
+        later = Sample(receipt_id=self.receipt.id, sample_no="LATER-APPROVED", sample_status="RESULTS_APPROVED",
+                       sample_datetime=self.decision.changed_at + timedelta(days=1))
+        self.db.add(later)
+        self.db.flush()
+        self.db.add(ReceiptWorkflowLog(receipt_id=self.receipt.id, stage=10, sample_id=later.id,
+                                      changed_at=self.decision.changed_at + timedelta(days=1),
+                                      changes_json='[{"field":"Sample status","after":"RESULTS_APPROVED"}]'))
+        original = self.db.query(TestResult).filter_by(sample_id=self.sample.id).first()
+        self.db.add(TestResult(sample_id=later.id, specification_attribute_id=original.specification_attribute_id,
+                               numeric_result=0, evaluation_status="FAIL", result_status="APPROVED",
+                               entered_at=self.decision.changed_at + timedelta(days=1)))
+        self.db.flush()
+        self.assertEqual([s["sample_id"] for s in self.detail()["samples"]], [self.sample.id])
+
+    def test_missing_pending_failure_and_all_pass_statuses(self):
+        from app.models import TestResult
+        results = self.db.query(TestResult).filter_by(sample_id=self.sample.id).all()
+        for result in results:
+            result.evaluation_status = "PASS"
+        self.db.flush()
+        self.assertEqual(self.status(), "PASS")
+        self.db.delete(results[0])
+        self.db.flush()
+        self.assertEqual(self.status(), "PENDING")
+        self.assertEqual(self.detail()["status"], "PENDING")
+        results[1].evaluation_status = "FAIL"
+        self.db.flush()
+        self.assertEqual(self.status(), "FAIL")
+        self.assertEqual(self.detail()["status"], "FAIL")
+        for result in results[1:]:
+            self.db.delete(result)
+        self.db.flush()
+        self.assertEqual(self.status(), "NO_DATA")
+        self.assertEqual(self.detail()["status"], "NO_DATA")
+
+    def test_unrecorded_approval_does_not_infer_quality_from_disposition_or_final_mark(self):
+        self.db.query(ReceiptWorkflowLog).filter_by(receipt_id=self.receipt.id, stage=10).delete()
+        self.db.add(ReceiptWorkflowLog(receipt_id=self.receipt.id, stage=10, sample_id=self.sample.id,
+                                      changed_at=self.decision.changed_at - timedelta(minutes=1),
+                                      changes_json='[{"field":"Final sample","after":"True"}]'))
+        self.db.flush()
+        self.assertEqual(self.status(), "NO_DATA")
+        self.assertEqual(self.detail()["samples"], [])
+
+    def test_quality_endpoint_uses_report_permissions(self):
+        from app.page_access import permits
+        path = "/api/v1/reports/mid-lifecycle/disposition-quality"
+        for grant in ("report", "report:mid-lifecycle", "report:mid-lifecycle-v2"):
+            self.assertTrue(permits({grant}, path, "GET", {"report"}))
+        self.assertFalse(permits({"report:ilog"}, path, "GET", {"report"}))

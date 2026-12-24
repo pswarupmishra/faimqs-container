@@ -11,6 +11,7 @@ from .tat_report import TERMINAL
 from .models import Disposition, Receipt, Sample, Material, Supplier, ReceiptWorkflowLog
 from .report_scope import parse_scope
 from .workflow_log import STAGES, utc_iso
+from .disposition_quality import comparisons
 
 router = APIRouter(prefix="/api/v1/reports/mid-lifecycle", tags=["MID Lifecycle"])
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -168,6 +169,7 @@ def lifecycle(mids: list[str] = Query(..., min_length=1, max_length=5), db: Sess
     for log in db.query(ReceiptWorkflowLog).filter(ReceiptWorkflowLog.receipt_id.in_([r.id for r in receipts])).order_by(
             ReceiptWorkflowLog.changed_at, ReceiptWorkflowLog.id):
         logs[log.receipt_id].append(log)
+    quality = comparisons(db, receipts, logs)
     families = []
     for mid in mids:
         chain = by_mid[mid]
@@ -196,7 +198,8 @@ def lifecycle(mids: list[str] = Query(..., min_length=1, max_length=5), db: Sess
                                "actor": log.display_name or log.username, "changes": changes,
                                "spec_version": r.specification.version, "supplier_batch": r.supplier_batch_no,
                                "internal_batch": r.internal_batch_no, "grn": r.grn_no,
-                               "receipt_status": r.inspection_status})
+                               "receipt_status": r.inspection_status,
+                               **({"quality_status": quality[log.id]["status"]} if log.id in quality else {})})
             sequences.append({"sequence": r.resample_sequence, "receipt_no": r.receipt_no,
                               "status": r.inspection_status, "recorded_stages": sorted(observed)})
         events.sort(key=lambda e: (datetime.fromisoformat(e["changed_at"]), e["sequence"], e["stage"], e["id"]))
@@ -206,3 +209,22 @@ def lifecycle(mids: list[str] = Query(..., min_length=1, max_length=5), db: Sess
                          "latest_status": chain[-1].inspection_status, "sequences": sequences, "events": events,
                          "missing_timestamps": missing_timestamps})
     return {"mids": families, "timezone": "Asia/Kolkata", "stages": list(STAGES)}
+
+@router.get("/disposition-quality")
+def disposition_quality(mid: str, day: date, db: Session = Depends(get_db)):
+    """Read comparisons on demand for one grouped disposition node (MID / IST day)."""
+    if not 0 < len(mid) <= 200:
+        raise HTTPException(400, "Select a valid MID.")
+    receipts = db.query(Receipt).options(joinedload(Receipt.specification)).filter(
+        Receipt.material_identity == mid).all()
+    if not receipts or not any(r.resample_sequence == 0 for r in receipts):
+        raise HTTPException(404, "MID not found.")
+    logs = defaultdict(list)
+    for log in db.query(ReceiptWorkflowLog).filter(
+            ReceiptWorkflowLog.receipt_id.in_([r.id for r in receipts]),
+            ReceiptWorkflowLog.stage.in_([10, 11])).order_by(
+            ReceiptWorkflowLog.changed_at, ReceiptWorkflowLog.id):
+        logs[log.receipt_id].append(log)
+    events = list(comparisons(db, receipts, logs, detail=True, day=(day, IST)).values())
+    events.sort(key=lambda e: (e["changed_at"], e["sequence"], e["event_id"]))
+    return {"events": events}

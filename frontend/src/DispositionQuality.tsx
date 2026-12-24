@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useId, useRef, useState} from 'react';
 import FilterableTable from './FilterableTable';
 
 export type QualityStatus = 'PASS' | 'FAIL' | 'PENDING' | 'NO_DATA';
@@ -39,39 +39,76 @@ function ComparisonTable({tests}:{tests:Test[]}){
   </tr>)}</tbody></FilterableTable>{!tests.length&&<div className="mlEmpty">No quality attributes are available for comparison.</div>}</div>;
 }
 
-export function DispositionQuality({mid,day,api,fetcher,onClose}:{mid:string;day:string;api:string;fetcher:typeof fetch;onClose:()=>void}){
- const [events,setEvents]=useState<Decision[]>([]),[busy,setBusy]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0);
- const panel=useRef<HTMLElement>(null);
+export type QualityEventRef={id:string;day:string;changed_at:string;sample_no:string|null;quality_status?:QualityStatus};
+export type QualitySampleSet={sequence:number;receipt_no:string;events:QualityEventRef[]};
+type TabItem={id:string;label:string;detail?:string;title?:string};
+
+function QualityTabs({items,activeId,onSelect,label,baseId,panelId}:{items:TabItem[];activeId:string;onSelect:(id:string)=>void;label:string;baseId:string;panelId:string}){
+ return <div className="mlQualityTabs" role="tablist" aria-label={label} onKeyDown={e=>{
+  const buttons=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const index=buttons.indexOf(e.target as HTMLButtonElement);
+  if(index<0)return;
+  const next=e.key==='ArrowRight'?(index+1)%items.length:e.key==='ArrowLeft'?(index-1+items.length)%items.length:e.key==='Home'?0:e.key==='End'?items.length-1:-1;
+  if(next<0)return;
+  e.preventDefault();onSelect(items[next].id);buttons[next].focus();
+ }}>
+  {items.map(item=><button key={item.id} id={baseId+'-'+item.id} type="button" role="tab" aria-selected={item.id===activeId} aria-controls={panelId} tabIndex={item.id===activeId?0:-1} className="mlQualityTab" title={item.title} onClick={()=>onSelect(item.id)}>
+   <span>{item.label}</span>{item.detail&&<small>{item.detail}</small>}
+  </button>)}
+ </div>;
+}
+
+export function DispositionQuality({mid,sets,initialSequence,initialEventId,api,fetcher,onClose}:{mid:string;sets:QualitySampleSet[];initialSequence:number;initialEventId:string;api:string;fetcher:typeof fetch;onClose:()=>void}){
+ const panel=useRef<HTMLElement>(null),uid=useId();
+ const [activeSequence,setActiveSequence]=useState(initialSequence);
+ const [eventIds,setEventIds]=useState<Record<number,string>>({[initialSequence]:initialEventId});
+ const [sampleIds,setSampleIds]=useState<Record<string,string>>({});
+ const activeSet=sets.find(s=>s.sequence===activeSequence);
+ // Preserve the exact clicked event. Other sets default to their latest recorded disposition.
+ const selectedEvent=activeSet?.events.find(e=>e.id===eventIds[activeSequence])||activeSet?.events.slice(-1)[0];
+ const day=selectedEvent?.day;
+ const [responses,setResponses]=useState<Record<string,{events:Decision[];error?:string}>>({});
+ const response=day?responses[day]:undefined;
+ const event=response?.events.find(e=>e.event_id===selectedEvent?.id&&e.sequence===activeSequence);
+ const sample=event?.samples.find(s=>s.sample_id===sampleIds[event.event_id])||
+  event?.samples.find(s=>s.sample_no===selectedEvent?.sample_no)||event?.samples[0];
+ const busy=!!day&&!response;
  useEffect(()=>{panel.current?.scrollIntoView({block:'nearest',inline:'nearest'})},[]);
- const [eventId,setEventId]=useState(''),[sampleId,setSampleId]=useState('');
  useEffect(()=>{
+  if(!day||responses[day])return;
   const controller=new AbortController();let active=true;
-  setBusy(true);setError('');setEvents([]);setEventId('');setSampleId('');
   fetcher(api+'/reports/mid-lifecycle/disposition-quality?'+new URLSearchParams({mid,day}),{signal:controller.signal})
    .then(async r=>{const body=await r.json();if(!r.ok)throw Error(typeof body.detail==='string'?body.detail:'Unable to load quality comparison');return body.events as Decision[]})
-   .then(items=>{if(active){setEvents(items);setEventId(items[0]?.event_id||'')}})
-   .catch(e=>{if(active)setError(e.message||'Unable to load quality comparison')})
-   .finally(()=>{if(active)setBusy(false)});
+   .then(items=>{if(active)setResponses(old=>({...old,[day]:{events:items}}))})
+   .catch(e=>{if(active)setResponses(old=>({...old,[day]:{events:[],error:e.message||'Unable to load quality comparison'}}))});
   return()=>{active=false;controller.abort()};
- },[mid,day,api,fetcher,retry]);
- const event=events.find(e=>e.event_id===eventId),sample=event?.samples.find(s=>s.sample_id===sampleId)||event?.samples[0];
+ },[mid,day,api,fetcher,responses]);
+ const setTabs=sets.map(s=>{
+  const reference=s.events.find(e=>e.id===eventIds[s.sequence])||s.events.slice(-1)[0];
+  return {id:String(s.sequence),label:sequence(s.sequence),detail:reference?.sample_no||undefined,title:s.receipt_no+(reference?' · '+dateTime(reference.changed_at):' · No recorded disposition')};
+ });
+ const setTabId=uid+'-set',setPanelId=uid+'-set-panel',sampleTabId=uid+'-sample',samplePanelId=uid+'-sample-panel';
+ const retry=()=>{if(day)setResponses(old=>{const next={...old};delete next[day];return next})};
  return <section ref={panel} id="ml-disposition-quality" className="mlQualityPanel" aria-label="Disposition quality check" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
-  <header className="mlQualityHeader"><div><h3>Specification vs Actual</h3>{event&&<p>{sample&&sample.sample_no+' · '}{event.receipt_no}</p>}</div>
+  <header className="mlQualityHeader"><div><h3>Specification vs Actual</h3>{activeSet&&<p>{sample&&sample.sample_no+' · '}{activeSet.receipt_no}</p>}</div>
    {event&&<span className="mlQualityStatus" data-quality={event.status}>{qualityLabel[event.status]}</span>}
    <button type="button" className="mlQualityClose" onClick={onClose} aria-label="Close quality comparison">×</button>
   </header>
-  {busy?<div className="mlEmpty" role="status">Loading quality comparison…</div>:error?<div className="mlEmpty" role="alert">{error} <button type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:!event?<div className="mlEmpty">No recorded disposition quality data is available.</div>:<>
-   {(events.length>1||event.samples.length>1)&&<div className="mlQualitySelectors">
-    {events.length>1&&<label>Disposition event <select value={eventId} onChange={e=>{setEventId(e.target.value);setSampleId('')}}>{events.map(e=><option key={e.event_id} value={e.event_id}>{sequence(e.sequence)} · {e.receipt_no} · {dateTime(e.changed_at)} · {qualityLabel[e.status]}</option>)}</select></label>}
-    {event.samples.length>1&&<label>Sample <select value={sample?.sample_id||''} onChange={e=>setSampleId(e.target.value)}>{event.samples.map(s=><option key={s.sample_id} value={s.sample_id}>{s.sample_no} · {qualityLabel[s.status]}</option>)}</select></label>}
-   </div>}
-   <dl className="mlQualityInfo">
-    <div><dt>Specification version</dt><dd>{event.spec_version}</dd></div>
-    <div><dt>Sequence</dt><dd>{sequence(event.sequence)}</dd></div>
-    <div><dt>Disposition date (IST)</dt><dd><time dateTime={event.changed_at}>{dateTime(event.changed_at).replace(/ IST$/,'')}</time></dd></div>
-    {sample&&sample.status!==event.status&&<div className="mlQualitySampleStatus"><dt>Sample evaluation</dt><dd><span className="mlQualityStatus" data-quality={sample.status}>{qualityLabel[sample.status]}</span></dd></div>}
-   </dl>
-   {sample?<ComparisonTable key={event.event_id+'-'+sample.sample_id} tests={sample.tests}/>:<div className="mlEmpty">No sample approval was recorded for this disposition. No quality result has been inferred.</div>}
-  </>}
+  <QualityTabs items={setTabs} activeId={String(activeSequence)} onSelect={id=>setActiveSequence(Number(id))} label="Sample sets" baseId={setTabId} panelId={setPanelId}/>
+  <div className="mlQualityTabPanel" id={setPanelId} role="tabpanel" aria-labelledby={setTabId+'-'+activeSequence}>
+   {activeSet&&activeSet.events.length>1&&<div className="mlQualitySelectors"><label>Disposition event <select value={selectedEvent?.id||''} onChange={e=>setEventIds(old=>({...old,[activeSequence]:e.target.value}))}>{activeSet.events.map(e=><option key={e.id} value={e.id}>{dateTime(e.changed_at)}{e.sample_no?' · '+e.sample_no:''} · {qualityLabel[e.quality_status||'NO_DATA']}</option>)}</select></label></div>}
+   {busy?<div className="mlEmpty" role="status">Loading quality comparison…</div>:response?.error?<div className="mlEmpty" role="alert">{response.error} <button type="button" onClick={retry}>Retry</button></div>:!event?<div className="mlEmpty">{selectedEvent?'No recorded quality comparison is available for this disposition.':'No disposition has been recorded for this sample set.'}</div>:<>
+    {event.samples.length>1&&<QualityTabs items={event.samples.map(s=>({id:s.sample_id,label:s.sample_no,title:qualityLabel[s.status]}))} activeId={sample?.sample_id||''} onSelect={id=>setSampleIds(old=>({...old,[event.event_id]:id}))} label="Samples in selected set" baseId={sampleTabId} panelId={samplePanelId}/>}
+    <div className="mlQualityTabPanel" id={event.samples.length>1?samplePanelId:undefined} role={event.samples.length>1?'tabpanel':undefined} aria-labelledby={event.samples.length>1?sampleTabId+'-'+sample?.sample_id:undefined}>
+     <dl className="mlQualityInfo">
+      <div><dt>Specification version</dt><dd>{event.spec_version}</dd></div>
+      <div><dt>Sequence</dt><dd>{sequence(event.sequence)}</dd></div>
+      <div><dt>Disposition date (IST)</dt><dd><time dateTime={event.changed_at}>{dateTime(event.changed_at).replace(/ IST$/,'')}</time></dd></div>
+      {sample&&sample.status!==event.status&&<div className="mlQualitySampleStatus"><dt>Sample evaluation</dt><dd><span className="mlQualityStatus" data-quality={sample.status}>{qualityLabel[sample.status]}</span></dd></div>}
+     </dl>
+     {sample?<ComparisonTable key={event.event_id+'-'+sample.sample_id} tests={sample.tests}/>:<div className="mlEmpty">No sample approval was recorded for this disposition. No quality result has been inferred.</div>}
+    </div>
+   </>}
+  </div>
  </section>;
 }

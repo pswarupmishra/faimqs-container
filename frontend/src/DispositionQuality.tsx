@@ -40,7 +40,7 @@ function DispositionStatusBadge({event}:{event:QualityEventRef|undefined}){
  // Use the recorded inspection status transition for this event, not today's receipt status or test evaluation.
  const recorded=event?.changes.find(c=>c.field==='Inspection status')?.after;
  const status=recorded&&Object.prototype.hasOwnProperty.call(dispositionLabels,recorded)?recorded as DispositionStatus:null;
- return <span className="mlQualityDisposition">Quality disposition: <span className="mlQualityStatus" data-disposition={status??'NOT_RECORDED'}>{status?dispositionLabels[status]:'Not recorded'}</span></span>;
+ return <span className="mlQualityDisposition" role="status" aria-label="Quality disposition"><span className="mlQualityStatus" data-disposition={status??'NOT_RECORDED'}>{status?dispositionLabels[status]:'Not recorded'}</span></span>;
 }
 
 function ComparisonTable({tests}:{tests:Test[]}){

@@ -97,7 +97,7 @@ export function DispositionQuality({mid,sets,initialSequence,initialEventId,api,
  },[mid,day,api,fetcher,responses]);
  const setTabs=sets.map(s=>{
   const reference=s.events.find(e=>e.id===eventIds[s.sequence])||s.events.slice(-1)[0];
-  return {id:String(s.sequence),label:sequence(s.sequence),detail:reference?.sample_no||undefined,title:s.receipt_no+(reference?' · '+dateTime(reference.changed_at):' · No recorded disposition')};
+  return {id:String(s.sequence),label:sequence(s.sequence),title:s.receipt_no+(reference?' · '+dateTime(reference.changed_at):' · No recorded disposition')};
  });
  const setTabId=uid+'-set',setPanelId=uid+'-set-panel',sampleTabId=uid+'-sample',samplePanelId=uid+'-sample-panel';
  const retry=()=>{if(day)setResponses(old=>{const next={...old};delete next[day];return next})};

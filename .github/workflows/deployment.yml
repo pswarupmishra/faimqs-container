@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./deploy.sh
+      - name: Verify Lab Performance SQL and document exports on PostgreSQL
+        run: docker compose exec -T backend python -c "from datetime import datetime; from app.date_scope import IST_OFFSET; from app.database import SessionLocal; from app.lab_performance import report_data; from app.lab_performance_export import pdf,pptx,xlsx; db=SessionLocal(); r=report_data(db,(datetime.utcnow()+IST_OFFSET).date(),'fy'); r['locations']=[]; assert pdf(r,'mtd').startswith(b'%PDF'); assert pptx(r,'mtd').startswith(b'PK'); assert xlsx(r,'mtd').startswith(b'PK'); db.close()"
       - name: Verify native Superset authoring and restricted dataset access
         run: docker compose exec -T backend python -m app.reporting.smoke
       - name: Verify persistent data and configuration across container recreation

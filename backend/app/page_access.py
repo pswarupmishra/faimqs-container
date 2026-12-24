@@ -6,7 +6,7 @@ CHILDREN = {
         "resampling-workload":"Resampling Workload","daily":"Daily Report","calendar":"MID Calendar",
         "tat-summary":"TAT Summary","tat":"TAT Report","supplier":"Supplier Performance",
         "ilog":"iLog","mid-lifecycle":"MID Lifecycle","mid-lifecycle-v2":"MID Lifecycle v2",
-        "day-review":"Day in Review","elements":"Element Reports","self-service":"Self Service Reporting"},
+        "day-review":"Day in Review","lab-performance":"Lab Performance Report","elements":"Element Reports","self-service":"Self Service Reporting"},
     "sqi":{"documents":"Documents","workbook":"Workbook"},
     "attention":{"documents":"Documents","workbook":"Workbook"},
     "config":{"locations":"Plant","materials":"Material","suppliers":"Supplier","attributes":"Quality Attributes",
@@ -20,7 +20,7 @@ CHILDREN = {
 
 REPORTS = {"material-quality-register":"sample","supplier-performance":"supplier","mid-calendar":"calendar",
            "element-reports":"elements", **{k:k for k in ("tat","tat-summary","worklist","daily","pending-jobs",
-           "day-review","resampling-workload","ilog","self-service")}}
+           "day-review","resampling-workload","ilog","self-service","lab-performance")}}
 CONFIG = {"plants":"locations","store-locations":"locations","sms-locations":"locations",
           "materials":"materials","suppliers":"suppliers","attribute-groups":"attributes",
           "quality-attributes":"attributes","specifications":"specs","specification-version-logs":"specs",

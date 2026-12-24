@@ -1,3 +1,4 @@
+import LabPerformanceReport from "./LabPerformanceReport";
 import UserLocationSelect,{type UserSite} from './UserLocationSelect';
 import './popup-layout.css';
 import {useAnalysisReport, AnalysisScope, ReferenceGrid} from './AnalysisReport';
@@ -1745,6 +1746,7 @@ function SupplierPerformanceReport({ materials, suppliers, scopeQuery }: any) {
 
 function ReportPage({section,...props}:any){
  if(section==='resampling-workload')return <ResamplingWorkload userId={props.userId} api={API} fetcher={apiFetch}/>;
+ if(section==='lab-performance')return <LabPerformanceReport userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='day-review')return <DayReview userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='pending-jobs')return <PendingJobs userId={props.userId} api={API} fetcher={apiFetch}/>;
  if(section==='worklist')return <WorklistReport userId={props.userId} api={API} fetcher={apiFetch}/>;

@@ -17,6 +17,7 @@ export const reportGroups = [
     ['tat-summary','TAT Summary'],
     ['tat','TAT Report'],
     ['supplier','Supplier Performance'],
+    ['lab-performance','Lab Performance Report'],
   ]},
   {label:'Logs', icon:'report', items:[
     ['ilog','iLog'],

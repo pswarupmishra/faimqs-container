@@ -44,6 +44,7 @@ from .daily_report import router as daily_report_router
 from .location_access import assigned
 from .page_access import children, permits
 from .day_review import router as day_review_router
+from .lab_performance import router as lab_performance_router
 from .pending_jobs import router as pending_jobs_router
 from .worklist_report import router as worklist_report_router
 from .resampling_workload import router as resampling_workload_router
@@ -81,6 +82,7 @@ app.include_router(daily_report_router)
 app.include_router(worklist_report_router)
 app.include_router(pending_jobs_router)
 app.include_router(day_review_router)
+app.include_router(lab_performance_router)
 app.include_router(resampling_workload_router)
 app.include_router(element_report_router)
 app.include_router(executive_resampling_router)

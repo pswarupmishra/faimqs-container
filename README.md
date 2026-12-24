@@ -182,3 +182,12 @@ See [the WSL2/RHEL deployment guide](docs/DEPLOYMENT-WSL-RHEL.md) for platform p
 ### Native self-service reporting
 
 **Report → Self Service Reporting** opens Apache Superset with one read-only, complete sample-history dataset. Users create and edit owned charts/dashboards using native Superset. Dataset/database creation, uploads and SQL Lab are disabled; a dedicated PostgreSQL reader enforces source isolation. `./deploy.sh` also starts Superset on localhost:8088 using the active application database for metadata. See [self-service reporting setup and external PostgreSQL requirements](docs/SELF-SERVICE-REPORTING.md).
+
+## Lab Performance Report
+
+Open **Reports → Performance Summary → Lab Performance Report** for independent
+receipt/final-marking date bases, selected-day backlog aging, quality disposition
+outcomes, supplier/material breakdowns, element deviations and full lifecycle
+turnaround. Switch between executive dashboard and tabular view; Print / Export
+Report generates PDF, editable PowerPoint and printable Excel on the server.
+See [metric definitions and API documentation](docs/LAB-PERFORMANCE.md).

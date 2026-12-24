@@ -24,3 +24,9 @@ The Report → MID Lifecycle screen shows the recorded lifecycle of one to five 
 
 ## Version 2 (compact)
 The distinct Report → MID Lifecycle v2 option shares the same search, read-only backend, and grouping semantics as v1. It uses numbered coloured stage symbols with a single stage legend rather than repeating labels. The small S0/Rn badges retain sequence identity, and repeated occurrences retain their count and exact tooltip evidence. Graph arrows follow a serpentine compact layout inside each active day and route to the next date without crossing other MIDs. Version 1 remains available unchanged.
+
+## Disposition quality check (both versions)
+- Each recorded disposition node has a small quality-check icon. Green means all displayed quality attributes passed, red means at least one failed, amber means results are incomplete, and grey means no approved result data is available. A grouped node shows the most adverse result across its contributing disposition events; mixed available/missing data is incomplete unless a failure exists. Final-sample marks are not dispositions.
+- Click the icon to expand the read-only Specification vs Actual table below that calendar week. It uses the Sampling Workflow's seven comparison columns and stored evaluations, with column-header filters. Only one comparison can be open across the report.
+- The initial lifecycle response includes the status only. The comparison is fetched when opened. For repeated/grouped dispositions, select the recorded event, then a sample if needed. Results are tied to the event's receipt, locked specification and sample approval recorded no later than the decision; receipt-level events use all qualifying samples on that receipt. No later resample is substituted, and missing approval evidence is displayed as unavailable rather than inferred from the disposition outcome.
+- There are no database schema changes and no changes to the quality or release workflow.

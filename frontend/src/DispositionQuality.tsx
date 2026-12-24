@@ -30,6 +30,18 @@ type Sample={sample_id:string;sample_no:string;status:QualityStatus;tests:Test[]
 type Decision={event_id:string;receipt_no:string;sequence:number;spec_version:string;changed_at:string;status:QualityStatus;samples:Sample[]};
 const dateTime=(value:string)=>new Date(value).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' IST';
 const sequence=(n:number)=>n===0?'S0':'R'+n;
+const dispositionLabels={
+ ACCEPTED:'Accepted', REJECTED:'Rejected', ACCEPTED_WITH_DEVIATION:'Accepted with deviation',
+ CONDITIONALLY_ACCEPTED:'Conditionally accepted', ON_HOLD:'On hold'
+} as const;
+type DispositionStatus=keyof typeof dispositionLabels;
+
+function DispositionStatusBadge({event}:{event:QualityEventRef|undefined}){
+ // Use the recorded inspection status transition for this event, not today's receipt status or test evaluation.
+ const recorded=event?.changes.find(c=>c.field==='Inspection status')?.after;
+ const status=recorded&&Object.prototype.hasOwnProperty.call(dispositionLabels,recorded)?recorded as DispositionStatus:null;
+ return <span className="mlQualityDisposition">Quality disposition: <span className="mlQualityStatus" data-disposition={status??'NOT_RECORDED'}>{status?dispositionLabels[status]:'Not recorded'}</span></span>;
+}
 
 function ComparisonTable({tests}:{tests:Test[]}){
  return <div className="tablewrap mlQualityTableScroll"><FilterableTable className="mlQualityTable">
@@ -39,7 +51,7 @@ function ComparisonTable({tests}:{tests:Test[]}){
   </tr>)}</tbody></FilterableTable>{!tests.length&&<div className="mlEmpty">No quality attributes are available for comparison.</div>}</div>;
 }
 
-export type QualityEventRef={id:string;day:string;changed_at:string;sample_no:string|null;quality_status?:QualityStatus};
+export type QualityEventRef={id:string;day:string;changed_at:string;sample_no:string|null;quality_status?:QualityStatus;changes:{field:string;before:string|null;after:string|null}[]};
 export type QualitySampleSet={sequence:number;receipt_no:string;events:QualityEventRef[]};
 type TabItem={id:string;label:string;detail?:string;title?:string};
 
@@ -90,7 +102,7 @@ export function DispositionQuality({mid,sets,initialSequence,initialEventId,api,
  const setTabId=uid+'-set',setPanelId=uid+'-set-panel',sampleTabId=uid+'-sample',samplePanelId=uid+'-sample-panel';
  const retry=()=>{if(day)setResponses(old=>{const next={...old};delete next[day];return next})};
  return <section ref={panel} id="ml-disposition-quality" className="mlQualityPanel" aria-label="Disposition quality check" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
-  <header className="mlQualityHeader"><div><h3>Specification vs Actual</h3>{activeSet&&<p>{sample&&sample.sample_no+' · '}{activeSet.receipt_no}</p>}</div>
+  <header className="mlQualityHeader"><div><h3>Specification vs Actual</h3>{activeSet&&<p className="mlQualitySubtitle"><span>{sample&&sample.sample_no+' · '}{activeSet.receipt_no}</span><DispositionStatusBadge event={selectedEvent}/></p>}</div>
    {event&&<span className="mlQualityStatus" data-quality={event.status}>{qualityLabel[event.status]}</span>}
    <button type="button" className="mlQualityClose" onClick={onClose} aria-label="Close quality comparison">×</button>
   </header>
